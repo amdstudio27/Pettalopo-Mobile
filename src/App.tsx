@@ -67,7 +67,7 @@ export default function App() {
   const [allMembers, setAllMembers] = useState<UserAccount[]>([]);
   const [dewanPositions, setDewanPositions] = useState<Dewan8Position[]>(() => get8DewanPositions());
 
-  // User Account State: Pertahankan login yang berhasil dari localStorage
+  // User Account State: Supabase Auth is the only source of identity
   const [user, setUser] = useState<UserAccount>(() => ({
     ...DEFAULT_ADMIN_ACCOUNT,
     uid: '',

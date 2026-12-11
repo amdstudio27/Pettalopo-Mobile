@@ -257,6 +257,7 @@ export default function App() {
     };
   }, [user.uid, refreshSequence]);
 
+  // Standard Android/WebView pull-to-refresh: refresh as soon as the user releases a 72px pull.
   const handlePullStart = (event: React.TouchEvent<HTMLElement>) => {
     if (mainScrollRef.current?.scrollTop !== 0 || isRefreshing) return;
     const target = event.target as HTMLElement;
@@ -562,4 +563,5 @@ export default function App() {
     </div>
   );
 }
+
 

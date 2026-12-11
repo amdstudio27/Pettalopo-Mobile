@@ -165,7 +165,7 @@ export const AkunView: React.FC<AkunViewProps> = ({
         foto: form.foto || photoUrl || '',
         fotoUrl: form.foto || photoUrl || '',
         usia,
-        uid: signedInUser.uid
+        uid: signedInUser.id
       };
       const profileData = {
         namaPanggilan: updatedUser.namaPanggilan || '',
@@ -211,17 +211,12 @@ export const AkunView: React.FC<AkunViewProps> = ({
       setForm(updatedUser);
       setPhotoPreview(updatedUser.foto);
 
-      try {
-        await setDoc(doc(db, 'public_members', signedInUser.uid), publicProfile, { merge: true });
-      } catch (directoryError) {
-        console.warn('[AkunView] Profil pribadi tersimpan; sinkronisasi direktori publik tertunda:', directoryError);
-      }
 
       setSaveSuccess('Perubahan profil berhasil disimpan.');
     } catch (error: any) {
       console.error('[AkunView] Gagal menyimpan profil:', error);
       const code = String(error?.code || 'unknown');
-      const message = code === 'permission-denied'
+      const message = code === 'permission-denied' || code === '42501'
         ? 'Penyimpanan ditolak oleh kebijakan akses Supabase. Data profil belum tersimpan.'
         : code === 'unavailable' || code === 'deadline-exceeded'
         ? 'Koneksi ke Supabase terputus. Periksa internet lalu coba simpan kembali.'

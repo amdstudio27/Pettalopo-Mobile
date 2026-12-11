@@ -1,654 +1,250 @@
+import { supabase } from '../lib/supabase';
 import {
-  collection,
-  doc,
-  setDoc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  query,
-  where,
-  orderBy,
-  deleteDoc,
-  updateDoc
-} from 'firebase/firestore';
-import { db, auth, handleFirestoreError, OperationType } from '../firebase/config';
-import {
-  ProgramKerjaItem,
-  AttendanceSession,
-  AttendanceRecord,
-  UserAccount,
-  MateriBelajar
+  ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount,
+  ChatMessage, ActiveKegiatanSession, KegiatanEvaluation, AmbalanNotificationItem
 } from '../types';
-
-/* ==========================================================
- *  1. ATTENDANCE SESSIONS & RECORDS
- * ========================================================== */
-
-const SESSIONS_PATH = 'attendance_sessions';
-const RECORDS_PATH = 'attendance_records';
-const PROKER_PATH = 'program_kerja';
-const USERS_PATH = 'users';
-const PUBLIC_MEMBERS_PATH = 'public_members';
-
-// Realtime active attendance session
-export function subscribeToActiveSession(
-  callback: (session: AttendanceSession | null) => void,
-  onError?: (err: unknown) => void
-) {
-  try {
-    const q = query(collection(db, SESSIONS_PATH));
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        let active: AttendanceSession | null = null;
-        snapshot.forEach((docSnap) => {
-          const data = docSnap.data() as AttendanceSession;
-          if (data.isOpen) {
-            active = { ...data, id: docSnap.id };
-          }
-        });
-        callback(active);
-      },
-      (error) => {
-        if (onError) onError(error);
-        handleFirestoreError(error, OperationType.GET, SESSIONS_PATH);
-      }
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, SESSIONS_PATH);
-  }
-}
-
-// Toggle or Create Attendance Session (Admin only)
-export async function toggleAttendanceSession(
-  sessionId: string,
-  isOpen: boolean,
-  sessionData?: Partial<AttendanceSession>
-): Promise<void> {
-  const path = `${SESSIONS_PATH}/${sessionId}`;
-  try {
-    const docRef = doc(db, SESSIONS_PATH, sessionId);
-    const existingSnap = await getDoc(docRef);
-
-    if (existingSnap.exists()) {
-      await updateDoc(docRef, {
-        isOpen,
-        ...(isOpen ? { openedAt: new Date().toISOString() } : { closedAt: new Date().toISOString() }),
-        ...sessionData
-      });
-    } else {
-      const newSession: AttendanceSession = {
-        id: sessionId,
-        title: sessionData?.title || 'Latihan Rutin Pramuka Penegak',
-        date: sessionData?.date || new Date().toISOString().split('T')[0],
-        isOpen,
-        openedAt: new Date().toISOString(),
-        openedBy: auth.currentUser?.email || 'admin',
-        tipe: sessionData?.tipe || 'Latihan Rutin'
-      };
-      await setDoc(docRef, newSession);
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
-}
-
-// Subscribe to Attendance Records for a session
-export function subscribeToSessionRecords(
-  sessionId: string,
-  callback: (records: AttendanceRecord[]) => void,
-  onError?: (err: unknown) => void
-) {
-  try {
-    const q = query(
-      collection(db, RECORDS_PATH),
-      where('sessionId', '==', sessionId)
-    );
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        const records: AttendanceRecord[] = [];
-        snapshot.forEach((docSnap) => {
-          records.push({ ...docSnap.data(), id: docSnap.id } as AttendanceRecord);
-        });
-        callback(records);
-      },
-      (error) => {
-        if (onError) onError(error);
-        handleFirestoreError(error, OperationType.GET, RECORDS_PATH);
-      }
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, RECORDS_PATH);
-  }
-}
-
-// Submit Attendance (By Member themselves or Admin)
-export async function recordAttendance(record: Omit<AttendanceRecord, 'id'>, customId?: string): Promise<string> {
-  const recordId = customId || `${record.sessionId}_${record.userId}`;
-  const path = `${RECORDS_PATH}/${recordId}`;
-  try {
-    const docRef = doc(db, RECORDS_PATH, recordId);
-    const fullRecord: AttendanceRecord = {
-      ...record,
-      id: recordId,
-      timestamp: record.timestamp || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-    };
-    await setDoc(docRef, fullRecord, { merge: true });
-    return recordId;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-    return '';
-  }
-}
-
-/* ==========================================================
- *  2. PROGRAM KERJA REAL-TIME FIRESTORE SYNC
- * ========================================================== */
-
 import { DEFAULT_PROGRAM_KERJA_ITEMS } from '../data/defaultProgramKerja';
 
-export async function seedDefaultProgramKerja(items: ProgramKerjaItem[]): Promise<void> {
-  try {
-    for (const item of items) {
-      const docRef = doc(db, PROKER_PATH, item.id);
-      await setDoc(docRef, item, { merge: true });
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, PROKER_PATH);
-  }
+const noOp = () => {};
+const mapMember = (row: any): UserAccount => ({
+  uid: row.uid,
+  username: row.email?.split('@')[0] || row.uid,
+  email: row.email || '',
+  nama: row.nama || row.nama_lengkap || 'Anggota Ambalan',
+  role: row.role === 'admin' ? 'admin' : row.role === 'dewan' || row.is_dewan ? 'dewan' : 'anggota',
+  isDewan: row.is_dewan === true,
+  dewanJabatan: row.dewan_jabatan || '',
+  gudep: row.gudep || '10-035',
+  satuan: row.satuan || 'Putra',
+  tingkat: row.tingkat || 'Calon Bantara',
+  sangga: row.sangga || 'Perintis',
+  jabatan: row.jabatan || 'Anggota Sangga',
+  nomorKta: row.nia || '',
+  foto: row.foto || row.foto_url || '',
+  createdAt: row.created_at || ''
+});
+
+export const DEFAULT_ADMIN_ACCOUNT: UserAccount = {
+  uid: '',
+  username: '',
+  email: '',
+  nama: 'Tamu Ambalan',
+  role: 'anggota',
+  gudep: '10-035',
+  satuan: 'Putra',
+  tingkat: 'Calon Bantara',
+  sangga: 'Perintis',
+  jabatan: 'Anggota Sangga',
+  nomorKta: '',
+  createdAt: ''
+};
+export const DEFAULT_SEED_MEMBERS: UserAccount[] = [];
+export const DEFAULT_INITIAL_CHATS: ChatMessage[] = [];
+
+export async function seedDefaultMembers(): Promise<void> { return; }
+export async function seedDefaultChats(): Promise<void> { return; }
+
+export async function subscribeToActiveSession(callback: (session: AttendanceSession | null) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('attendance_sessions').select('id,payload,is_open').eq('is_open', true).limit(1).maybeSingle();
+    if (error) { onError?.(error); return callback(null); }
+    callback(data ? { ...(data.payload as AttendanceSession), id: data.id, isOpen: data.is_open } : null);
+  };
+  await load();
+  const channel = supabase.channel('attendance-sessions').on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_sessions' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
 }
 
-export function subscribeToProgramKerja(
-  callback: (list: ProgramKerjaItem[]) => void,
-  onError?: (err: unknown) => void
-) {
-  try {
-    const q = query(collection(db, PROKER_PATH));
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        const items: ProgramKerjaItem[] = [];
-        snapshot.forEach((docSnap) => {
-          items.push({ ...docSnap.data(), id: docSnap.id } as ProgramKerjaItem);
-        });
-        if (items.length < 24 && DEFAULT_PROGRAM_KERJA_ITEMS.length > 0) {
-          // Combine existing with missing defaults
-          const existingIds = new Set(items.map(i => i.id));
-          const combined = [...items, ...DEFAULT_PROGRAM_KERJA_ITEMS.filter(d => !existingIds.has(d.id))];
-          callback(combined);
-        } else {
-          callback(items);
-        }
-      },
-      (error) => {
-        if (onError) onError(error);
-        handleFirestoreError(error, OperationType.GET, PROKER_PATH);
-      }
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, PROKER_PATH);
-  }
+export async function toggleAttendanceSession(sessionId: string, isOpen: boolean, sessionData?: Partial<AttendanceSession>): Promise<void> {
+  const { data: current } = await supabase.from('attendance_sessions').select('payload').eq('id', sessionId).maybeSingle();
+  const payload = { ...(current?.payload || {}), ...sessionData, id: sessionId, isOpen,
+    ...(isOpen ? { openedAt: new Date().toISOString() } : { closedAt: new Date().toISOString() }) };
+  const { error } = await supabase.from('attendance_sessions').upsert({
+    id: sessionId, payload, is_open: isOpen, opened_by: (await supabase.auth.getUser()).data.user?.id || null
+  });
+  if (error) throw error;
+}
+
+export async function subscribeToSessionRecords(sessionId: string, callback: (records: AttendanceRecord[]) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('attendance_records').select('id,payload').eq('session_id', sessionId);
+    if (error) { onError?.(error); return; }
+    callback((data || []).map(row => ({ ...(row.payload as AttendanceRecord), id: row.id })));
+  };
+  await load();
+  const channel = supabase.channel('attendance-records-'+sessionId).on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'session_id=eq.'+sessionId }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export async function recordAttendance(record: Omit<AttendanceRecord, 'id'>, customId?: string): Promise<string> {
+  const userId = record.userId || (await supabase.auth.getUser()).data.user?.id;
+  if (!record.sessionId || !userId) throw new Error('Sesi presensi dan akun anggota wajib tersedia.');
+  const id = customId || record.id || record.sessionId+'_'+userId;
+  const payload = { ...record, userId, id, timestamp: record.timestamp || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
+  const { error } = await supabase.from('attendance_records').upsert({ id, session_id: record.sessionId, user_id: userId, payload });
+  if (error) throw error;
+  return id;
+}
+
+export async function seedDefaultProgramKerja(items: ProgramKerjaItem[]): Promise<void> {
+  const { error } = await supabase.from('program_kerja').upsert(items.map(item => ({ id: item.id, payload: item })));
+  if (error) throw error;
+}
+
+export async function subscribeToProgramKerja(callback: (list: ProgramKerjaItem[]) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('program_kerja').select('id,payload');
+    if (error) { onError?.(error); return; }
+    const items = (data || []).map(row => ({ ...(row.payload as ProgramKerjaItem), id: row.id }));
+    const existing = new Set(items.map(item => item.id));
+    callback(items.length < 24 ? [...items, ...DEFAULT_PROGRAM_KERJA_ITEMS.filter(item => !existing.has(item.id))] : items);
+  };
+  await load();
+  const channel = supabase.channel('program-kerja').on('postgres_changes', { event: '*', schema: 'public', table: 'program_kerja' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
 }
 
 export async function saveProgramKerjaItem(item: ProgramKerjaItem): Promise<void> {
-  const path = `${PROKER_PATH}/${item.id}`;
-  try {
-    const docRef = doc(db, PROKER_PATH, item.id);
-    await setDoc(docRef, item, { merge: true });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
+  const { error } = await supabase.from('program_kerja').upsert({ id: item.id, payload: item });
+  if (error) throw error;
 }
-
 export async function deleteProgramKerjaItem(id: string): Promise<void> {
-  const path = `${PROKER_PATH}/${id}`;
-  try {
-    await deleteDoc(doc(db, PROKER_PATH, id));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
-}
-
-/* ==========================================================
- *  3. USER PROFILES & AMBALAN ACCOUNT SYSTEM
- * ========================================================== */
-
-export const DEFAULT_ADMIN_ACCOUNT: UserAccount = {
-  uid: "admin_pembina_01",
-  username: "admin",
-  password: "ambalan10035",
-  email: "admin@ambalan-pettalopo.sch.id",
-  nama: "Pembina Gugus Depan",
-  role: "admin",
-  gudep: "10-035",
-  satuan: "Putra",
-  tingkat: "Penegak Garuda",
-  sangga: "Perintis",
-  jabatan: "Pembina Gugus Depan",
-  nomorKta: "10.035.1985.001",
-  usia: 38,
-  keaktifan: "Sangat Aktif",
-  createdAt: "2026-07-01"
-};
-
-// The replacement Firebase project starts empty; never seed a fictitious admin/member.
-export const DEFAULT_SEED_MEMBERS: UserAccount[] = [];
-
-export async function seedDefaultMembers(): Promise<void> {
-  try {
-    for (const member of DEFAULT_SEED_MEMBERS) {
-      const docRef = doc(db, USERS_PATH, member.uid!);
-      await setDoc(docRef, member, { merge: true });
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, USERS_PATH);
-  }
+  const { error } = await supabase.from('program_kerja').delete().eq('id', id);
+  if (error) throw error;
 }
 
 export async function syncUserProfile(user: UserAccount): Promise<void> {
-  // Never write placeholder/local preview accounts or another user's profile.
-  const signedInUser = auth.currentUser;
-  if (!signedInUser || !user.uid || signedInUser.uid !== user.uid) return;
-
-  const uid = user.uid;
-  const path = `${USERS_PATH}/${uid}`;
-  const publicProfile = {
-    uid,
-    nama: user.nama || '',
-    namaLengkap: user.nama || '',
-    gudep: user.gudep || '',
-    satuan: user.satuan || '',
-    tingkat: user.tingkat || '',
-    sangga: user.sangga || '',
-    jabatan: user.jabatan || '',
-    foto: (user as any).foto || '',
-    fotoUrl: (user as any).foto || '',
-    updatedAt: Date.now()
+  if (!user.uid) return;
+  const safe = {
+    uid: user.uid, nama: user.nama || '', nama_lengkap: user.nama || '',
+    gudep: user.gudep || '', satuan: user.satuan || '', tingkat: user.tingkat || '',
+    sangga: user.sangga || '', jabatan: user.jabatan || '',
+    foto: user.foto || '', foto_url: user.foto || ''
   };
-
-  try {
-    await setDoc(doc(db, USERS_PATH, uid), { ...user, uid }, { merge: true });
-    await setDoc(doc(db, PUBLIC_MEMBERS_PATH, uid), publicProfile, { merge: true });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
+  const { error } = await supabase.from('public_members').upsert(safe);
+  if (error) throw error;
+  const { error: profileError } = await supabase.from('member_profiles').update({
+    profile_data: { ...user, password: undefined }, full_name: user.nama || ''
+  }).eq('id', user.uid);
+  if (profileError) throw profileError;
 }
 
-export async function registerAmbalanUser(userData: Omit<UserAccount, 'uid'> & { uid?: string }): Promise<UserAccount> {
-  const cleanUsername = userData.username.trim().toLowerCase().replace(/\s+/g, '_');
-  const uid = userData.uid || `user_${cleanUsername}_${Date.now()}`;
-  const path = `${USERS_PATH}/${uid}`;
-  
-  const newUser: UserAccount = {
-    ...userData,
-    uid,
-    username: cleanUsername,
-    createdAt: userData.createdAt || new Date().toISOString().split('T')[0]
-  };
-
-  try {
-    const docRef = doc(db, USERS_PATH, uid);
-    await setDoc(docRef, newUser);
-    return newUser;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-    return newUser;
-  }
+export async function registerAmbalanUser(_userData: Omit<UserAccount, 'uid'> & { uid?: string }): Promise<UserAccount> {
+  throw new Error('Pendaftaran menggunakan email dan kata sandi melalui Supabase Auth.');
 }
-
-export async function deleteUserAccount(uid: string): Promise<void> {
-  const path = `${USERS_PATH}/${uid}`;
-  try {
-    await deleteDoc(doc(db, USERS_PATH, uid));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+export async function deleteUserAccount(_uid: string): Promise<void> {
+  throw new Error('Penghapusan akun Auth harus dilakukan melalui proses admin server yang aman.');
 }
 
 export async function fetchUserProfile(uid: string): Promise<UserAccount | null> {
-  const path = `${USERS_PATH}/${uid}`;
-  try {
-    const docSnap = await getDoc(doc(db, USERS_PATH, uid));
-    if (docSnap.exists()) {
-      return docSnap.data() as UserAccount;
+  const { data: profile, error } = await supabase.from('member_profiles').select('*').eq('id', uid).maybeSingle();
+  if (error) throw error;
+  if (!profile) return null;
+  const { data: directory } = await supabase.from('public_members').select('*').eq('uid', uid).maybeSingle();
+  return { ...mapMember({ ...(directory || {}), uid, email: profile.email, nia: profile.nia, created_at: profile.created_at }),
+    ...(profile.profile_data || {}), uid, email: profile.email, nama: directory?.nama || profile.full_name,
+    role: profile.role === 'admin' ? 'admin' : profile.role === 'dewan' ? 'dewan' : 'anggota',
+    nomorKta: profile.nia || ''
+  };
+}
+
+export async function subscribeToAllMembers(callback: (members: UserAccount[]) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('public_members').select('*').order('nama');
+    if (error) { onError?.(error); return; }
+    callback((data || []).map(mapMember));
+  };
+  await load();
+  const channel = supabase.channel('public-members').on('postgres_changes', { event: '*', schema: 'public', table: 'public_members' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export async function subscribeToAmbalanChats(callback: (messages: ChatMessage[]) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('ambalan_chats').select('id,payload').order('created_at_number');
+    if (error) { onError?.(error); return; }
+    callback((data || []).map(row => ({ ...(row.payload as ChatMessage), id: row.id })));
+  };
+  await load();
+  const channel = supabase.channel('ambalan-chats').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_chats' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export async function sendAmbalanChatMessage(message: ChatMessage): Promise<void> {
+  const userId = (await supabase.auth.getUser()).data.user?.id;
+  if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
+  const { error } = await supabase.from('ambalan_chats').insert({ id: message.id, sender_id: userId, payload: message, created_at_number: message.createdAtNumber || Date.now() });
+  if (error) throw error;
+}
+export async function updateAmbalanChatList(chatId: string, updatedListItems: import('../types').ChatListItem[], bumpToBottom = true): Promise<void> {
+  const { data, error: readError } = await supabase.from('ambalan_chats').select('payload').eq('id', chatId).single();
+  if (readError) throw readError;
+  const payload = { ...(data.payload as ChatMessage), listItems: updatedListItems, timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }), ...(bumpToBottom ? { createdAtNumber: Date.now() } : {}) };
+  const { error } = await supabase.from('ambalan_chats').update({ payload, created_at_number: payload.createdAtNumber }).eq('id', chatId);
+  if (error) throw error;
+}
+
+export async function subscribeToActiveKegiatanSession(callback: (session: ActiveKegiatanSession | null) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('active_kegiatan').select('payload').eq('id', 'current_session').maybeSingle();
+    if (error) {
+      const saved = localStorage.getItem('pettalopo_active_kegiatan');
+      callback(saved ? JSON.parse(saved) : null); return;
     }
-    return null;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
-    return null;
-  }
+    callback(data?.payload as ActiveKegiatanSession || null);
+  };
+  await load();
+  const channel = supabase.channel('active-kegiatan').on('postgres_changes', { event: '*', schema: 'public', table: 'active_kegiatan', filter: 'id=eq.current_session' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
 }
-
-export function subscribeToAllMembers(
-  callback: (members: UserAccount[]) => void,
-  onError?: (err: unknown) => void
-) {
-  // The directory is a deliberately limited public projection. Private fields
-  // (birth date, WhatsApp, address and other account data) stay in users/{uid}.
-  if (!auth.currentUser) {
-    callback([]);
-    return () => {};
-  }
-
-  try {
-    const q = query(collection(db, PUBLIC_MEMBERS_PATH));
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        const members: UserAccount[] = [];
-        snapshot.forEach((docSnap) => {
-          members.push({ ...docSnap.data(), uid: docSnap.id } as UserAccount);
-        });
-        callback(members);
-      },
-      (error) => {
-        if (onError) onError(error);
-        handleFirestoreError(error, OperationType.LIST, PUBLIC_MEMBERS_PATH);
-      }
-    );
-  } catch (error) {
-    if (onError) onError(error);
-    handleFirestoreError(error, OperationType.LIST, PUBLIC_MEMBERS_PATH);
-  }
-}
-
-/* ==========================================================
- *  4. AMBALAN GROUP CHAT & ANTI-SPAM LIST MESSAGES
- * ========================================================== */
-
-const CHATS_PATH = 'ambalan_chats';
-
-export const DEFAULT_INITIAL_CHATS: import('../types').ChatMessage[] = [
-  {
-    id: 'chat_welcome_01',
-    senderId: 'admin_pembina_01',
-    senderName: 'Amiruddin S., S.Pd.',
-    senderGudep: '10-035',
-    senderSangga: 'Perintis',
-    senderRole: 'admin',
-    type: 'text',
-    text: 'Salam Pramuka! Selamat datang di grup obrolan resmi Ambalan La Surullah Petta Lopo. Gunakan wadah ini untuk koordinasi kegiatan sangga, sharing materi, dan absensi.',
-    timestamp: '08:00',
-    createdAtNumber: 1700000000000
-  },
-  {
-    id: 'chat_list_kegiatan_01',
-    senderId: 'member_pradana_putra',
-    senderName: 'Muhammad Fadli Pratama',
-    senderGudep: '10-035',
-    senderSangga: 'Perintis',
-    senderRole: 'anggota',
-    type: 'list',
-    listTitle: 'Daftar Hadir Latihan Rutin & Bakti Sanggar',
-    listItems: [
-      { id: 'item_1', name: 'Muhammad Fadli Pratama', userGudep: '10-035', userSangga: 'Perintis', addedAt: '08:15', note: 'Siap memimpin latihan pionering' },
-      { id: 'item_2', name: 'Nurul Aisyah Wardani', userGudep: '10-036', userSangga: 'Penegas', addedAt: '08:20', note: 'Membawa perlengkapan P3K' },
-      { id: 'item_3', name: 'Andi Tenri Sumpala', userGudep: '10-036', userSangga: 'Pendobrak', addedAt: '08:25', note: 'Notulensi & buku presensi siap' }
-    ],
-    timestamp: '08:15',
-    createdAtNumber: 1700000010000
-  }
-];
-
-export function subscribeToAmbalanChats(
-  callback: (messages: import('../types').ChatMessage[]) => void,
-  onError?: (err: unknown) => void
-) {
-  try {
-    const q = query(collection(db, CHATS_PATH));
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        const messages: import('../types').ChatMessage[] = [];
-        snapshot.forEach((docSnap) => {
-          messages.push({ ...docSnap.data(), id: docSnap.id } as import('../types').ChatMessage);
-        });
-        if (messages.length === 0) {
-          // Do not seed demonstration conversations into the new production database.
-          callback([]);
-        } else {
-          messages.sort((a, b) => (a.createdAtNumber || 0) - (b.createdAtNumber || 0));
-          callback(messages);
-        }
-      },
-      (error) => {
-        if (onError) onError(error);
-        handleFirestoreError(error, OperationType.GET, CHATS_PATH);
-      }
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, CHATS_PATH);
-  }
-}
-
-export async function seedDefaultChats(): Promise<void> {
-  try {
-    for (const msg of DEFAULT_INITIAL_CHATS) {
-      const docRef = doc(db, CHATS_PATH, msg.id);
-      await setDoc(docRef, msg, { merge: true });
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, CHATS_PATH);
-  }
-}
-
-export async function sendAmbalanChatMessage(message: import('../types').ChatMessage): Promise<void> {
-  const path = `${CHATS_PATH}/${message.id}`;
-  try {
-    const docRef = doc(db, CHATS_PATH, message.id);
-    await setDoc(docRef, message);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
-}
-
-export async function updateAmbalanChatList(
-  chatId: string, 
-  updatedListItems: import('../types').ChatListItem[],
-  bumpToBottom: boolean = true
-): Promise<void> {
-  const path = `${CHATS_PATH}/${chatId}`;
-  try {
-    const docRef = doc(db, CHATS_PATH, chatId);
-    const updates: Record<string, any> = {
-      listItems: updatedListItems,
-      timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-    };
-    if (bumpToBottom) {
-      updates.createdAtNumber = Date.now();
-    }
-    await updateDoc(docRef, updates);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
-}
-
-/* ==========================================================
- *  5. ACTIVE KEGIATAN, EVALUASI & PRESENSI, NOTIFICATIONS
- * ========================================================== */
-
-const ACTIVE_KEGIATAN_PATH = 'active_kegiatan';
-const EVALUATIONS_PATH = 'kegiatan_evaluations';
-const NOTIFICATIONS_PATH = 'ambalan_notifications';
-
-export function subscribeToActiveKegiatanSession(
-  callback: (session: import('../types').ActiveKegiatanSession | null) => void
-) {
-  try {
-    const docRef = doc(db, ACTIVE_KEGIATAN_PATH, 'current_session');
-    return onSnapshot(
-      docRef,
-      (docSnap) => {
-        if (docSnap.exists()) {
-          callback(docSnap.data() as import('../types').ActiveKegiatanSession);
-        } else {
-          // Check local storage fallback
-          const saved = localStorage.getItem('pettalopo_active_kegiatan');
-          if (saved) {
-            try { callback(JSON.parse(saved)); return; } catch {}
-          }
-          callback(null);
-        }
-      },
-      () => {
-        const saved = localStorage.getItem('pettalopo_active_kegiatan');
-        if (saved) {
-          try { callback(JSON.parse(saved)); return; } catch {}
-        }
-        callback(null);
-      }
-    );
-  } catch {
-    const saved = localStorage.getItem('pettalopo_active_kegiatan');
-    if (saved) {
-      try { callback(JSON.parse(saved)); } catch {}
-    }
-  }
-}
-
-export async function saveActiveKegiatanSession(
-  session: import('../types').ActiveKegiatanSession
-): Promise<void> {
+export async function saveActiveKegiatanSession(session: ActiveKegiatanSession): Promise<void> {
   localStorage.setItem('pettalopo_active_kegiatan', JSON.stringify(session));
-  try {
-    const docRef = doc(db, ACTIVE_KEGIATAN_PATH, 'current_session');
-    await setDoc(docRef, session);
-  } catch (error) {
-    console.warn('Fallback saving active kegiatan locally:', error);
-  }
+  const { error } = await supabase.from('active_kegiatan').upsert({ id: 'current_session', payload: session });
+  if (error) throw error;
 }
-
 export async function stopActiveKegiatanSession(): Promise<void> {
   localStorage.removeItem('pettalopo_active_kegiatan');
-  try {
-    const docRef = doc(db, ACTIVE_KEGIATAN_PATH, 'current_session');
-    await deleteDoc(docRef);
-  } catch (error) {
-    console.warn('Fallback stopping active kegiatan locally:', error);
-  }
+  const { error } = await supabase.from('active_kegiatan').delete().eq('id', 'current_session');
+  if (error) throw error;
 }
 
-export async function saveKegiatanEvaluation(
-  evalData: import('../types').KegiatanEvaluation
-): Promise<void> {
-  // Save locally
+export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Promise<void> {
+  const userId = (await supabase.auth.getUser()).data.user?.id;
+  if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
   const saved = localStorage.getItem('pettalopo_evaluations_list');
-  let currentList: import('../types').KegiatanEvaluation[] = [];
-  if (saved) {
-    try { currentList = JSON.parse(saved); } catch {}
-  }
-  // Remove duplicate if same member & kegiatan
-  currentList = currentList.filter(
-    (e) => !(e.kegiatanId === evalData.kegiatanId && e.memberName === evalData.memberName)
-  );
-  currentList.unshift(evalData);
-  localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(currentList));
-
-  // Sync to firestore
-  try {
-    const docRef = doc(db, EVALUATIONS_PATH, evalData.id);
-    await setDoc(docRef, evalData);
-  } catch (error) {
-    console.warn('Saved evaluation locally:', error);
-  }
+  let current: KegiatanEvaluation[] = saved ? JSON.parse(saved) : [];
+  current = [evalData, ...current.filter(e => !(e.kegiatanId === evalData.kegiatanId && e.memberName === evalData.memberName))];
+  localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(current));
+  const { error } = await supabase.from('kegiatan_evaluations').upsert({ id: evalData.id, user_id: userId, payload: evalData, evaluation_timestamp: evalData.timestamp || Date.now() });
+  if (error) throw error;
+}
+export async function subscribeToKegiatanEvaluations(callback: (evals: KegiatanEvaluation[]) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('kegiatan_evaluations').select('payload').order('evaluation_timestamp', { ascending: false });
+    if (error) { callback([]); return; }
+    const rows = (data || []).map(row => row.payload as KegiatanEvaluation);
+    callback(rows);
+    localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(rows));
+  };
+  await load();
+  const channel = supabase.channel('kegiatan-evaluations').on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
 }
 
-export function subscribeToKegiatanEvaluations(
-  callback: (evals: import('../types').KegiatanEvaluation[]) => void
-) {
-  try {
-    const q = query(collection(db, EVALUATIONS_PATH));
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        const evals: import('../types').KegiatanEvaluation[] = [];
-        snapshot.forEach((docSnap) => {
-          evals.push(docSnap.data() as import('../types').KegiatanEvaluation);
-        });
-        if (evals.length > 0) {
-          evals.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-          localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(evals));
-          callback(evals);
-        } else {
-          const saved = localStorage.getItem('pettalopo_evaluations_list');
-          if (saved) {
-            try { callback(JSON.parse(saved)); return; } catch {}
-          }
-          callback([]);
-        }
-      },
-      () => {
-        const saved = localStorage.getItem('pettalopo_evaluations_list');
-        if (saved) {
-          try { callback(JSON.parse(saved)); return; } catch {}
-        }
-        callback([]);
-      }
-    );
-  } catch {
-    const saved = localStorage.getItem('pettalopo_evaluations_list');
-    if (saved) {
-      try { callback(JSON.parse(saved)); } catch {}
-    }
-  }
-}
-
-export async function addAmbalanNotification(
-  notif: import('../types').AmbalanNotificationItem
-): Promise<void> {
+export async function addAmbalanNotification(notif: AmbalanNotificationItem): Promise<void> {
   const saved = localStorage.getItem('pettalopo_notifications_list');
-  let current: import('../types').AmbalanNotificationItem[] = [];
-  if (saved) {
-    try { current = JSON.parse(saved); } catch {}
-  }
-  current = [notif, ...current.filter((n) => n.id !== notif.id)];
-  localStorage.setItem('pettalopo_notifications_list', JSON.stringify(current));
-
-  try {
-    const docRef = doc(db, NOTIFICATIONS_PATH, notif.id);
-    await setDoc(docRef, notif);
-  } catch (error) {
-    console.warn('Saved notification locally:', error);
-  }
+  const current: AmbalanNotificationItem[] = saved ? JSON.parse(saved) : [];
+  localStorage.setItem('pettalopo_notifications_list', JSON.stringify([notif, ...current.filter(item => item.id !== notif.id)]));
+  const { error } = await supabase.from('ambalan_notifications').upsert({ id: notif.id, payload: notif, created_at_number: notif.createdAtNumber || Date.now() });
+  if (error) throw error;
 }
-
-export function subscribeToAmbalanNotifications(
-  callback: (notifs: import('../types').AmbalanNotificationItem[]) => void
-) {
-  try {
-    const q = query(collection(db, NOTIFICATIONS_PATH));
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        const items: import('../types').AmbalanNotificationItem[] = [];
-        snapshot.forEach((docSnap) => {
-          items.push(docSnap.data() as import('../types').AmbalanNotificationItem);
-        });
-        if (items.length > 0) {
-          items.sort((a, b) => (b.createdAtNumber || 0) - (a.createdAtNumber || 0));
-          callback(items);
-        } else {
-          const saved = localStorage.getItem('pettalopo_notifications_list');
-          if (saved) {
-            try { callback(JSON.parse(saved)); return; } catch {}
-          }
-          callback([]);
-        }
-      },
-      () => {
-        const saved = localStorage.getItem('pettalopo_notifications_list');
-        if (saved) {
-          try { callback(JSON.parse(saved)); return; } catch {}
-        }
-        callback([]);
-      }
-    );
-  } catch {
-    const saved = localStorage.getItem('pettalopo_notifications_list');
-    if (saved) {
-      try { callback(JSON.parse(saved)); } catch {}
-    }
-  }
+export async function subscribeToAmbalanNotifications(callback: (items: AmbalanNotificationItem[]) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('ambalan_notifications').select('payload').order('created_at_number', { ascending: false });
+    if (error) { callback([]); return; }
+    callback((data || []).map(row => row.payload as AmbalanNotificationItem));
+  };
+  await load();
+  const channel = supabase.channel('ambalan-notifications').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_notifications' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
 }
-

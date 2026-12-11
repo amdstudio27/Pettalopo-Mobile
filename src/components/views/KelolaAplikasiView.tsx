@@ -146,7 +146,7 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({ currentU
         </div>
         <p className="text-[11px] text-slate-600">Jenis: {row.member_type === 'purna_ambalan' ? 'Purna Ambalan' : 'Anggota Ambalan'} · Peran: {row.role} · NIA: {row.nia || 'Belum diberikan'}</p>
         <p className="text-[10px] leading-relaxed text-slate-500">
-          {row.profile_data?.nomorWhatsApp ? 'WA: ' + row.profile_data.nomorWhatsApp + ' · ' : ''}
+          {(row.profile_data?.nomorWhatsApp || row.profile_data?.nomorWA) ? 'WA: ' + (row.profile_data.nomorWhatsApp || row.profile_data.nomorWA) + ' · ' : ''}
           {row.profile_data?.tanggalLahir ? 'Lahir: ' + row.profile_data.tanggalLahir + ' · ' : ''}
           {row.public?.gudep || ''}{row.public?.sangga ? ' · Sangga ' + row.public.sangga : ''}
         </p>

@@ -82,11 +82,10 @@ export default function App() {
   const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
   const [refreshSequence, setRefreshSequence] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const pullStartY = useRef<number | null>(null);
-  const pullStartedAt = useRef<number>(0);
   const pullDistance = useRef<number>(0);
-  const pullHoldTimer = useRef<number | null>(null);
   const [isPullReady, setIsPullReady] = useState(false);
 
   // Program Kerja List State
@@ -259,46 +258,55 @@ export default function App() {
     };
   }, [user.uid, refreshSequence]);
 
+  // Standard Android/WebView pull-to-refresh: refresh as soon as the user releases a 72px pull.
   const handlePullStart = (event: React.TouchEvent<HTMLElement>) => {
-    if (mainScrollRef.current?.scrollTop !== 0) return;
+    if (mainScrollRef.current?.scrollTop !== 0 || isRefreshing) return;
     const target = event.target as HTMLElement;
     if (target.closest('input, textarea, select, button, a')) return;
     pullStartY.current = event.touches[0]?.clientY ?? null;
-    pullStartedAt.current = Date.now();
     pullDistance.current = 0;
     setIsPullReady(false);
-    if (pullHoldTimer.current !== null) window.clearTimeout(pullHoldTimer.current);
-    pullHoldTimer.current = window.setTimeout(() => {
-      if (pullDistance.current >= 72 && mainScrollRef.current?.scrollTop === 0) {
-        setIsPullReady(true);
-      }
-    }, 3000);
   };
 
   const handlePullMove = (event: React.TouchEvent<HTMLElement>) => {
-    if (pullStartY.current === null) return;
+    if (pullStartY.current === null || isRefreshing) return;
     const currentY = event.touches[0]?.clientY;
     if (currentY === undefined) return;
     pullDistance.current = Math.max(0, currentY - pullStartY.current);
-    if (pullDistance.current >= 72 && Date.now() - pullStartedAt.current >= 3000) {
-      setIsPullReady(true);
-    }
+    setIsPullReady(pullDistance.current >= 72 && mainScrollRef.current?.scrollTop === 0);
   };
 
   const handlePullEnd = (event: React.TouchEvent<HTMLElement>) => {
     const startY = pullStartY.current;
     const endY = event.changedTouches[0]?.clientY;
-    const shouldRefresh = isPullReady && startY !== null && endY !== undefined
-      && endY - startY >= 72 && mainScrollRef.current?.scrollTop === 0;
+    const distance = startY !== null && endY !== undefined ? endY - startY : 0;
+    const shouldRefresh = distance >= 72 && mainScrollRef.current?.scrollTop === 0 && !isRefreshing;
     pullStartY.current = null;
     pullDistance.current = 0;
-    if (pullHoldTimer.current !== null) window.clearTimeout(pullHoldTimer.current);
-    pullHoldTimer.current = null;
     setIsPullReady(false);
     if (!shouldRefresh) return;
+
     setIsRefreshing(true);
-    setRefreshSequence((current) => current + 1);
-    window.setTimeout(() => setIsRefreshing(false), 650);
+    setRefreshError('');
+    void (async () => {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (session) {
+          const { error: userError } = await supabase.auth.getUser();
+          if (userError) throw userError;
+        }
+        setRefreshSequence((current) => current + 1);
+      } catch (error) {
+        console.error('Pull-to-refresh failed:', error);
+        const message = error instanceof Error ? error.message : '';
+        setRefreshError(/fetch|network|connection/i.test(message)
+          ? 'Koneksi ke server tidak tersedia. Periksa internet lalu tarik untuk mencoba lagi.'
+          : message || 'Pembaruan gagal. Tarik ke bawah untuk mencoba lagi.');
+      } finally {
+        window.setTimeout(() => setIsRefreshing(false), 650);
+      }
+    })();
   };
 
   return (
@@ -366,6 +374,11 @@ export default function App() {
             <div className="flex items-center justify-center gap-2 py-2 text-[11px] font-semibold text-slate-500" role="status" aria-live="polite">
               <RefreshCw size={15} className="animate-spin text-[#e51c24]" />
               Memperbarui data...
+            </div>
+          )}
+          {refreshError && (
+            <div className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
+              {refreshError}
             </div>
           )}
           {activeMenu === 'home' && (
@@ -561,3 +574,6 @@ export default function App() {
     </div>
   );
 }
+
+
+

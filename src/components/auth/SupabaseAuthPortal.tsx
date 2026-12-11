@@ -68,6 +68,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
     const extra = profile.profile_data || {};
     const account: UserAccount = {
       ...extra,
+      nomorWA: extra.nomorWhatsApp || extra.nomorWA || '',
       uid: user.id,
       username: user.email?.split('@')[0] || user.id,
       email: user.email || '',

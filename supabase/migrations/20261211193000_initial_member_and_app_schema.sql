@@ -225,7 +225,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) = old.uid and not private.is_admin() then
     if new.role is distinct from old.role

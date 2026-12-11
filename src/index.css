@@ -505,7 +505,7 @@ main button,main a{overflow-wrap:anywhere}
 .agenda-month-empty small{font-size:10px;color:#7b838c}
 .all-program-works-button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:3px;padding:0 14px;border:1px solid #f1c9cd;border-radius:13px;background:#fff7f7;color:var(--app-red);font-size:12px;font-weight:800}
 .ruang-belajar-wide{display:flex;align-items:center;gap:13px;width:100%;min-height:76px;padding:14px;border:1px solid var(--app-line);border-radius:18px;background:#fff;text-align:left;color:#25282c}
-.ruang-belajar-wide-icon{display:grid;place-items:center;width:45px;height:45px;flex:0 0 45px;border-radius:14px;background:#fff0f1;color:var(--app-red)}
+.ruang-belajar-wide-icon{display:grid;place-items:center;width:45px;height:45px;flex:0 0 45px;border-radius:14px;background:#fff;color:var(--app-red)}
 .ruang-belajar-wide-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .ruang-belajar-wide-copy strong{font-size:14px;font-weight:850}
 .ruang-belajar-wide-copy small{font-size:10px;line-height:1.35;color:#747b82}

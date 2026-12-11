@@ -19,14 +19,14 @@ export async function signUpWithEmail(email: string, password: string, fullName:
   const { data, error } = await supabase.auth.signUp({
     email: email.trim().toLowerCase(),
     password,
-    options: { data: { full_name: fullName.trim() }, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL }
+    options: { data: { full_name: fullName.trim() }, emailRedirectTo: import.meta.env.VITE_SUPABASE_AUTH_REDIRECT_URL || 'https://amdstudio27.github.io/Pettalopo-Mobile/' }
   });
   if (error) throw error;
   return data;
 }
 export async function requestPasswordReset(email: string) {
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-    redirectTo: window.location.origin + import.meta.env.BASE_URL
+    redirectTo: import.meta.env.VITE_SUPABASE_AUTH_REDIRECT_URL || 'https://amdstudio27.github.io/Pettalopo-Mobile/'
   });
   if (error) throw error;
 }

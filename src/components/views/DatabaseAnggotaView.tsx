@@ -22,7 +22,7 @@ export const DatabaseAnggotaView: React.FC<DatabaseAnggotaViewProps> = ({ allMem
   }), [allMembers, search, gudep, sangga]);
 
   return <div className="space-y-4 pb-24 font-sans">
-    <MenuHeaderCard title="Database Anggota" subtitle="Direktori anggota aktif Ambalan" onBack={onBack}/>
+    <MenuHeaderCard title="Database Anggota" subtitle="Direktori anggota aktif Ambalan" onBack={onBack || (() => {})}/>
     <div className="grid grid-cols-3 gap-2">
       <div className="rounded-xl border border-slate-200 bg-white p-3"><strong className="block text-lg">{allMembers.length}</strong><span className="text-[10px] text-slate-500">Anggota aktif</span></div>
       <div className="rounded-xl border border-slate-200 bg-white p-3"><strong className="block text-lg">{allMembers.filter(m => m.gudep === '10-035').length}</strong><span className="text-[10px] text-slate-500">Gudep Putra</span></div>

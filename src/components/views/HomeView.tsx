@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight, BookOpen, BriefcaseBusiness, Users, ChevronRight,
+  ArrowRight, BookOpen, Users, ChevronRight,
   Crown, UserRound, Shield, Target, Gamepad2
 } from 'lucide-react';
 import { UserAccount, ActiveMenu, ProgramKerjaItem } from '../../types';
@@ -80,7 +80,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda
       </section>
       {showDewanWorkspace && (
         <button type="button" className="ruang-belajar-wide" onClick={() => onNavigateMenu?.('ruang_kerja_dewan')}>
-          <span className="ruang-belajar-wide-icon"><BriefcaseBusiness size={22} /></span>
+          <span className="ruang-belajar-wide-icon"><img src="/assets/roda-dewan-8.png" alt="" width={34} height={34} /></span>
           <span className="ruang-belajar-wide-copy"><strong>Ruang Kerja Dewan Ambalan</strong><small>Pusat pengelolaan dan administrasi Dewan Ambalan</small></span>
           <ChevronRight size={19} />
         </button>

@@ -82,6 +82,7 @@ export default function App() {
   const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
   const [refreshSequence, setRefreshSequence] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const pullStartY = useRef<number | null>(null);
   const pullDistance = useRef<number>(0);
@@ -286,6 +287,7 @@ export default function App() {
     if (!shouldRefresh) return;
 
     setIsRefreshing(true);
+    setRefreshError('');
     void (async () => {
       try {
         const { data: { session }, error } = await supabase.auth.getSession();
@@ -297,6 +299,10 @@ export default function App() {
         setRefreshSequence((current) => current + 1);
       } catch (error) {
         console.error('Pull-to-refresh failed:', error);
+        const message = error instanceof Error ? error.message : '';
+        setRefreshError(/fetch|network|connection/i.test(message)
+          ? 'Koneksi ke server tidak tersedia. Periksa internet lalu tarik untuk mencoba lagi.'
+          : message || 'Pembaruan gagal. Tarik ke bawah untuk mencoba lagi.');
       } finally {
         window.setTimeout(() => setIsRefreshing(false), 650);
       }
@@ -368,6 +374,11 @@ export default function App() {
             <div className="flex items-center justify-center gap-2 py-2 text-[11px] font-semibold text-slate-500" role="status" aria-live="polite">
               <RefreshCw size={15} className="animate-spin text-[#e51c24]" />
               Memperbarui data...
+            </div>
+          )}
+          {refreshError && (
+            <div className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
+              {refreshError}
             </div>
           )}
           {activeMenu === 'home' && (
@@ -563,5 +574,6 @@ export default function App() {
     </div>
   );
 }
+
 
 

@@ -27,8 +27,7 @@ import {
   subscribeTo8DewanPositions,
   Dewan8Position 
 } from '../../data/dewanStructure';
-import { db, auth } from '../../firebase/config';
-import { collection, addDoc, onSnapshot, query, limit } from 'firebase/firestore';
+import { supabase } from '../../lib/supabase';
 
 interface ChatAmbalanViewProps {
   currentUser: UserAccount;
@@ -248,75 +247,66 @@ export const ChatAmbalanView: React.FC<ChatAmbalanViewProps> = ({
     }
   }, [messagesByGroup]);
 
-  // Sinkronisasi realtime Firestore agar chat tetap ada dan tersinkronisasi antar anggota
+  // Sinkronisasi pesan grup melalui Supabase Realtime.
   useEffect(() => {
-    if (!auth.currentUser) return;
-    try {
-      const q = query(
-        collection(db, 'ambalan_chats'),
-        limit(120)
-      );
-      const unsub = onSnapshot(q, (snapshot) => {
-        const incoming: Record<GroupId, MessageItem[]> = {
-          dewan_ambalan: [],
-          ambalan_aktif: [],
-          purna_ambalan: []
-        };
-
-        snapshot.forEach((docSnap) => {
-          const data = docSnap.data();
-          const grp = data.groupId as GroupId;
-          if (grp && incoming[grp]) {
-            incoming[grp].push({
-              id: docSnap.id,
-              senderId: data.senderId || '',
-              senderName: data.senderName || 'Anggota',
-              senderRole: data.senderRole,
-              senderSangga: data.senderSangga,
-              text: data.text || '',
-              time: data.time || '',
-              createdAt: typeof data.createdAt === 'number' ? data.createdAt : undefined,
-              createdAtNumber: typeof data.createdAtNumber === 'number' ? data.createdAtNumber : undefined,
-              isMe: data.senderId === (currentUser.uid || auth.currentUser?.uid),
-              isAi: data.isAi === true
-            });
+    if (!currentUser.uid) return;
+    let mounted = true;
+    const load = async () => {
+      const { data, error } = await supabase
+        .from('ambalan_chats')
+        .select('id,payload,created_at_number')
+        .order('created_at_number', { ascending: true })
+        .limit(120);
+      if (error) {
+        console.warn('Gagal memuat obrolan Supabase:', error.message);
+        return;
+      }
+      if (!mounted) return;
+      const incoming: Record<GroupId, MessageItem[]> = {
+        dewan_ambalan: [], ambalan_aktif: [], purna_ambalan: []
+      };
+      (data || []).forEach(row => {
+        const data = row.payload as any;
+        const group = data.groupId as GroupId;
+        if (!group || !incoming[group]) return;
+        incoming[group].push({
+          id: row.id,
+          senderId: data.senderId || row.sender_id || '',
+          senderName: data.senderName || 'Anggota',
+          senderRole: data.senderRole,
+          senderSangga: data.senderSangga,
+          text: data.text || '',
+          time: data.time || '',
+          createdAt: typeof data.createdAt === 'number' ? data.createdAt : undefined,
+          createdAtNumber: row.created_at_number || data.createdAtNumber,
+          isMe: data.senderId === currentUser.uid,
+          isAi: data.isAi === true
+        });
+      });
+      (Object.keys(incoming) as GroupId[]).forEach(group => {
+        incoming[group].sort((a, b) => Number(a.createdAtNumber || a.createdAt || 0) - Number(b.createdAtNumber || b.createdAt || 0));
+      });
+      setMessagesByGroup(previous => {
+        const next = { ...previous };
+        (['dewan_ambalan', 'ambalan_aktif', 'purna_ambalan'] as GroupId[]).forEach(group => {
+          if (incoming[group].length) {
+            const map = new Map<string, MessageItem>();
+            previous[group].filter(message => message.isSystemNotice || message.isProactiveReminder).forEach(message => map.set(message.id, message));
+            incoming[group].forEach(message => map.set(message.id, message));
+            next[group] = Array.from(map.values());
           }
         });
-
-        // Dokumen lama dapat memakai createdAtNumber; jangan memakai orderBy
-        // createdAt karena Firestore akan menghilangkan dokumen tanpa field itu.
-        (Object.keys(incoming) as GroupId[]).forEach((grp) => {
-          incoming[grp].sort((left: any, right: any) => {
-            const leftTime = Number(left.createdAt ?? left.createdAtNumber ?? 0);
-            const rightTime = Number(right.createdAt ?? right.createdAtNumber ?? 0);
-            return leftTime - rightTime;
-          });
-        });
-
-        setMessagesByGroup((prev) => {
-          const next = { ...prev };
-          let changed = false;
-          (['dewan_ambalan', 'ambalan_aktif', 'purna_ambalan'] as GroupId[]).forEach((grp) => {
-            if (incoming[grp].length > 0) {
-              const defaultSys = prev[grp].filter((m) => m.isSystemNotice || m.isProactiveReminder);
-              const map = new Map<string, MessageItem>();
-              defaultSys.forEach((m) => map.set(m.id, m));
-              prev[grp].forEach((m) => map.set(m.id, m));
-              incoming[grp].forEach((m) => map.set(m.id, m));
-              next[grp] = Array.from(map.values());
-              changed = true;
-            }
-          });
-          return changed ? next : prev;
-        });
-      }, (error) => {
-        console.warn('Firestore ambalan_chats listener info:', error?.message);
+        return next;
       });
-
-      return () => unsub();
-    } catch (e) {
-      console.warn('Gagal inisialisasi listener chat Firestore:', e);
-    }
+    };
+    void load();
+    const channel = supabase.channel('ambalan-chat-view')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_chats' }, () => { void load(); })
+      .subscribe();
+    return () => {
+      mounted = false;
+      void supabase.removeChannel(channel);
+    };
   }, [currentUser.uid]);
 
   const [inputText, setInputText] = useState('');
@@ -398,37 +388,26 @@ export const ChatAmbalanView: React.FC<ChatAmbalanViewProps> = ({
 
     if (!customText) setInputText('');
 
-    // Gunakan ID dokumen Firestore sebagai ID tampilan agar snapshot realtime
-    // memperbarui pesan yang sama, bukan menambahkan salinan kedua.
-    if (auth.currentUser) {
-      try {
-        const savedMessage = await addDoc(collection(db, 'ambalan_chats'), {
-          groupId: activeGroupId,
-          senderId: auth.currentUser.uid,
-          senderName: currentUser.nama || 'Anggota',
-          senderRole: resolvedRole,
-          senderSangga: currentUser.sangga || '',
-          text: textToSend,
-          time: newMsg.time,
-          createdAt: Date.now()
-        });
+    // Simpan pesan ke Supabase agar tersinkronisasi antar anggota.
+    if (currentUser.uid) {
+      const createdAtNumber = Date.now();
+      const payload = { ...newMsg, groupId: activeGroupId, createdAtNumber };
+      const { error } = await supabase.from('ambalan_chats').insert({
+        id: newMsg.id,
+        sender_id: currentUser.uid,
+        payload,
+        created_at_number: createdAtNumber
+      });
+      if (error) {
+        console.warn('Gagal menyimpan pesan ke Supabase:', error);
+        setMessagesByGroup((prev) => ({ ...prev, [activeGroupId]: [...(prev[activeGroupId] || []), newMsg] }));
+      } else {
         setMessagesByGroup((prev) => {
           const current = prev[activeGroupId] || [];
-          if (current.some((message) => message.id === savedMessage.id)) return prev;
-          return { ...prev, [activeGroupId]: [...current, { ...newMsg, id: savedMessage.id }] };
+          if (current.some(message => message.id === newMsg.id)) return prev;
+          return { ...prev, [activeGroupId]: [...current, { ...newMsg, createdAtNumber }] };
         });
-      } catch (err) {
-        console.warn('Gagal menyimpan pesan chat ke Firestore:', err);
-        setMessagesByGroup((prev) => ({
-          ...prev,
-          [activeGroupId]: [...(prev[activeGroupId] || []), newMsg]
-        }));
       }
-    } else {
-      setMessagesByGroup((prev) => ({
-        ...prev,
-        [activeGroupId]: [...(prev[activeGroupId] || []), newMsg]
-      }));
     }
 
     // Aturan Kak Cikal: HANYA ada di grup Dewan Ambalan dan HANYA merespon bila di-@ atau disebut
@@ -465,19 +444,15 @@ export const ChatAmbalanView: React.FC<ChatAmbalanViewProps> = ({
           dewan_ambalan: [...(prev.dewan_ambalan || []), aiResponseMsg]
         }));
 
-        if (auth.currentUser) {
-          addDoc(collection(db, 'ambalan_chats'), {
-            groupId: 'dewan_ambalan',
-            senderId: 'ai',
-            senderName: 'Kak Cikal (AI Ambalan)',
-            senderRole: 'Asisten AI Resmi Dewan',
-            text: aiResponseMsg.text,
-            time: aiResponseMsg.time,
-            isAi: true,
-            createdAt: Date.now()
-          }).catch((err) => {
-            console.warn('Gagal simpan respon AI ke Firestore:', err);
+        if (currentUser.uid) {
+          const createdAtNumber = Date.now();
+          const { error } = await supabase.from('ambalan_chats').insert({
+            id: aiResponseMsg.id,
+            sender_id: currentUser.uid,
+            payload: { ...aiResponseMsg, groupId: 'dewan_ambalan', createdAtNumber },
+            created_at_number: createdAtNumber
           });
+          if (error) console.warn('Gagal menyimpan jawaban AI ke Supabase:', error.message);
         }
       } catch (err) {
         console.error('Kak Cikal error:', err);

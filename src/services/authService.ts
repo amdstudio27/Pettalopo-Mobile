@@ -1,348 +1,155 @@
-import { Capacitor } from '@capacitor/core';
-import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
-import { 
-  signInWithPopup, 
-  signInWithCredential,
-  GoogleAuthProvider,
-  signOut as webSignOut, 
-  User as FirebaseUser 
-} from 'firebase/auth';
-import { 
-  doc, 
-  getDoc, 
-  setDoc, 
-  updateDoc, 
-  collection, 
-  onSnapshot, 
-  query, 
-  orderBy,
-  deleteDoc
-} from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase/config';
-import { UserProfile, UserStatus, UserPeran, AdminEmailRecord, SandiAksesConfig } from '../types/auth';
+import { supabase } from '../lib/supabase';
+import { UserProfile, UserStatus, UserPeran, AdminEmailRecord } from '../types/auth';
 
-export const PRIMARY_ADMIN_EMAIL = 'miralifa19@gmail.com';
+export const PRIMARY_ADMIN_EMAIL = 'amirmadda10@gmail.com';
 
-/**
- * Normalisasi sandi: trim spasi depan-belakang, ubah ke huruf kecil, spasi ganda jadi spasi tunggal.
- */
-export function normalizeSandi(sandi: string): string {
-  return sandi.trim().toLowerCase().replace(/\s+/g, ' ');
+export function normalizeSandi(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
-
 export function isPrimaryAdminEmail(email?: string | null): boolean {
-  if (!email) return false;
-  return email.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase();
+  return !!email && email.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL;
 }
 
-/**
- * Masuk dengan Google: memakai native plugin @capacitor-firebase/authentication di Android WebView,
- * dan fallback signInWithPopup di browser Web biasa.
- */
-export async function signInWithGoogle(): Promise<FirebaseUser> {
-  try {
-    if (Capacitor.isNativePlatform()) {
-      const res = await FirebaseAuthentication.signInWithGoogle();
-      if (!res.credential?.idToken) {
-        throw new Error('Token identitas Google tidak ditemukan dari login native.');
-      }
-      const credential = GoogleAuthProvider.credential(res.credential.idToken);
-      const userCred = await signInWithCredential(auth, credential);
-      return userCred.user;
-    } else {
-      const result = await signInWithPopup(auth, googleProvider);
-      return result.user;
-    }
-  } catch (error) {
-    console.error('Login Google gagal:', error);
-    throw error;
-  }
+export async function signInWithEmail(email: string, password: string) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+  if (error) throw error;
+  return data.user;
 }
-
-/**
- * Keluar dari akun ambalan (membersihkan sesi native dan web SDK)
- */
+export async function signUpWithEmail(email: string, password: string, fullName: string) {
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim().toLowerCase(),
+    password,
+    options: { data: { full_name: fullName.trim() }, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL }
+  });
+  if (error) throw error;
+  return data;
+}
+export async function requestPasswordReset(email: string) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    redirectTo: window.location.origin + import.meta.env.BASE_URL
+  });
+  if (error) throw error;
+}
 export async function signOutAmbalan(): Promise<void> {
-  try {
-    if (Capacitor.isNativePlatform()) {
-      try {
-        await FirebaseAuthentication.signOut();
-      } catch (nativeErr) {
-        console.warn('Native signOut error:', nativeErr);
-      }
-    }
-    await webSignOut(auth);
-  } catch (error) {
-    console.error('Gagal keluar:', error);
-    throw error;
-  }
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
 }
 
-/**
- * Mengambil profil anggota dari Firestore `users/{uid}`
- */
 export async function fetchUserProfile(uid: string): Promise<UserProfile | null> {
-  try {
-    const userDocRef = doc(db, 'users', uid);
-    const snap = await getDoc(userDocRef);
-    if (!snap.exists()) {
-      return null;
-    }
-    const data = snap.data() as UserProfile;
-    return {
-      ...data,
-      uid: snap.id,
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, `users/${uid}`);
-    return null;
-  }
+  const { data, error } = await supabase.from('member_profiles').select('*').eq('id', uid).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return {
+    uid: data.id,
+    namaLengkap: data.full_name || '',
+    status: data.member_type as UserStatus,
+    peran: data.role === 'admin' ? 'admin' : data.role === 'dewan' ? 'dewan' : 'anggota',
+    email: data.email,
+    fotoUrl: data.profile_data?.foto || '',
+    onboardingSelesai: data.member_status === 'active',
+    nonaktif: data.member_status === 'inactive' || data.member_status === 'suspended',
+    createdAt: data.created_at,
+    updatedAt: data.updated_at
+  };
 }
 
-/**
- * Mengambil atau menginisialisasi Sandi Akses Ambalan dari `config/akses`
- */
 export async function getSandiAmbalan(): Promise<string> {
-  try {
-    const configRef = doc(db, 'config', 'akses');
-    const snap = await getDoc(configRef);
-    if (snap.exists()) {
-      const data = snap.data() as SandiAksesConfig;
-      return normalizeSandi(data.sandi || '');
-    }
-    // Jika belum ada di Firestore, gunakan sandi default ambalan
-    return normalizeSandi('la surullah petta lopo');
-  } catch (error) {
-    console.warn('Gagal membaca sandi dari Firestore config/akses:', error);
-    return normalizeSandi('la surullah petta lopo');
-  }
+  return '';
+}
+export async function verifySandiAmbalan(_inputSandi: string): Promise<boolean> {
+  return false;
 }
 
-/**
- * Verifikasi sandi yang dimasukkan oleh calon pendaftar
- */
-export async function verifySandiAmbalan(inputSandi: string): Promise<boolean> {
-  const normalizedInput = normalizeSandi(inputSandi);
-  const actualSandi = await getSandiAmbalan();
-  return normalizedInput === actualSandi;
-}
-
-/**
- * Pendaftaran akun anggota (wajib verifikasi sandi)
- */
 export async function registerMemberProfile(params: {
-  uid: string;
-  namaLengkap: string;
-  email: string;
-  fotoUrl?: string;
-  status: UserStatus;
-  inputSandi: string;
+  uid: string; namaLengkap: string; email: string; fotoUrl?: string;
+  status: UserStatus; inputSandi?: string;
 }): Promise<UserProfile> {
-  const isSandiValid = await verifySandiAmbalan(params.inputSandi);
-  if (!isSandiValid) {
-    throw new Error('Sandi belum tepat. Tanyakan kepada Dewan Ambalan ya, Kak.');
-  }
-
-  const profile: UserProfile = {
-    uid: params.uid,
-    namaLengkap: params.namaLengkap.trim(),
-    status: params.status,
-    peran: 'anggota',
-    email: params.email,
-    fotoUrl: params.fotoUrl || '',
-    onboardingSelesai: false,
-    nonaktif: false,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
+  const { data, error } = await supabase.from('member_profiles').update({
+    full_name: params.namaLengkap.trim(),
+    member_type: params.status,
+    profile_data: { foto: params.fotoUrl || '' }
+  }).eq('id', params.uid).select('*').single();
+  if (error) throw error;
+  return {
+    uid: data.id, namaLengkap: data.full_name, status: data.member_type,
+    peran: 'anggota', email: data.email, fotoUrl: params.fotoUrl || '',
+    onboardingSelesai: data.member_status === 'active', createdAt: data.created_at, updatedAt: data.updated_at
   };
-
-  try {
-    const userRef = doc(db, 'users', params.uid);
-    await setDoc(userRef, profile);
-    return profile;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `users/${params.uid}`);
-    throw error;
-  }
 }
 
-/**
- * Pendaftaran akun Admin (khusus miralifa19@gmail.com atau admin terdaftar, tanpa sandi)
- */
 export async function registerAdminProfile(params: {
-  uid: string;
-  namaLengkap: string;
-  email: string;
-  fotoUrl?: string;
+  uid: string; namaLengkap: string; email: string; fotoUrl?: string;
 }): Promise<UserProfile> {
-  const profile: UserProfile = {
-    uid: params.uid,
-    namaLengkap: params.namaLengkap.trim(),
-    status: 'anggota_ambalan',
-    peran: 'admin',
-    email: params.email,
-    fotoUrl: params.fotoUrl || '',
-    onboardingSelesai: false,
-    nonaktif: false,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  };
-
-  try {
-    const userRef = doc(db, 'users', params.uid);
-    await setDoc(userRef, profile);
-
-    // Pastikan tersimpan di koleksi admins
-    const adminRef = doc(db, 'admins', params.uid);
-    await setDoc(adminRef, {
-      email: params.email.toLowerCase(),
-      nama: params.namaLengkap.trim(),
-      addedBy: 'system',
-      createdAt: Date.now(),
-    }, { merge: true });
-
-    return profile;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `users/${params.uid}`);
-    throw error;
-  }
+  if (!isPrimaryAdminEmail(params.email)) throw new Error('Hanya akun Admin Utama yang dapat menggunakan jalur ini.');
+  const profile = await fetchUserProfile(params.uid);
+  if (!profile || profile.peran !== 'admin') throw new Error('Akun belum ditetapkan sebagai Admin Utama oleh database.');
+  return profile;
 }
 
-/**
- * Menyelesaikan tur onboarding satu kali
- */
 export async function completeUserOnboarding(uid: string): Promise<void> {
-  try {
-    const userRef = doc(db, 'users', uid);
-    await updateDoc(userRef, {
-      onboardingSelesai: true,
-      updatedAt: Date.now(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
-  }
+  const { data, error: readError } = await supabase.from('member_profiles').select('profile_data').eq('id', uid).single();
+  if (readError) throw readError;
+  const { error } = await supabase.from('member_profiles').update({
+    profile_data: { ...(data.profile_data || {}), onboardingSelesai: true }
+  }).eq('id', uid);
+  if (error) throw error;
 }
 
-/**
- * Ganti sandi ambalan dari Menu Admin (disimpan di config/akses)
- */
-export async function updateSandiAmbalan(newSandi: string, adminUid: string): Promise<void> {
-  const cleanSandi = normalizeSandi(newSandi);
-  if (!cleanSandi) {
-    throw new Error('Sandi ambalan tidak boleh kosong.');
-  }
-
-  try {
-    const configRef = doc(db, 'config', 'akses');
-    await setDoc(configRef, {
-      sandi: cleanSandi,
-      updatedAt: Date.now(),
-      updatedBy: adminUid,
-    }, { merge: true });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'config/akses');
-    throw error;
-  }
+export async function updateSandiAmbalan(_newSandi: string, _adminUid: string): Promise<void> {
+  throw new Error('Sandi bersama sudah tidak digunakan. Anggota memakai email dan kata sandi masing-masing.');
 }
 
-/**
- * Berlangganan data seluruh pengguna (Khusus Admin)
- */
-export function subscribeAllUsers(callback: (users: UserProfile[]) => void) {
-  try {
-    const usersCol = collection(db, 'users');
-    return onSnapshot(usersCol, (snap) => {
-      const list: UserProfile[] = [];
-      snap.forEach((d) => {
-        const item = d.data() as UserProfile;
-        list.push({ ...item, uid: d.id });
-      });
-      callback(list);
-    }, (error) => {
-      console.warn('Gagal memuat daftar pengguna:', error);
-    });
-  } catch (err) {
-    console.warn('subscribeAllUsers error:', err);
-    return () => {};
-  }
+export async function subscribeAllUsers(callback: (users: UserProfile[]) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('member_profiles').select('*').order('created_at', { ascending: false });
+    if (error) { console.error('Gagal memuat anggota:', error); return; }
+    callback((data || []).map(row => ({
+      uid: row.id, namaLengkap: row.full_name, status: row.member_type,
+      peran: row.role === 'admin' ? 'admin' : row.role === 'dewan' ? 'dewan' : 'anggota',
+      email: row.email, fotoUrl: row.profile_data?.foto || '',
+      onboardingSelesai: row.member_status === 'active',
+      nonaktif: ['inactive','suspended'].includes(row.member_status),
+      createdAt: row.created_at, updatedAt: row.updated_at
+    })));
+  };
+  void load();
+  const channel = supabase.channel('admin-member-profiles').on('postgres_changes', { event: '*', schema: 'public', table: 'member_profiles' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
 }
 
-/**
- * Ubah peran anggota (dewan <-> anggota)
- */
 export async function updateUserPeran(uid: string, peran: UserPeran): Promise<void> {
-  try {
-    const userRef = doc(db, 'users', uid);
-    await updateDoc(userRef, {
-      peran,
-      updatedAt: Date.now(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
-    throw error;
-  }
+  const role = peran === 'admin' ? 'member' : peran;
+  const { error } = await supabase.from('member_profiles').update({ role }).eq('id', uid);
+  if (error) throw error;
+  const { error: publicError } = await supabase.from('public_members').update({
+    role: role === 'dewan' ? 'dewan' : 'anggota', is_dewan: role === 'dewan'
+  }).eq('uid', uid);
+  if (publicError) throw publicError;
 }
 
-/**
- * Nonaktifkan atau aktifkan akun pengguna
- */
 export async function toggleUserDisabled(uid: string, nonaktif: boolean): Promise<void> {
-  try {
-    const userRef = doc(db, 'users', uid);
-    await updateDoc(userRef, {
-      nonaktif,
-      updatedAt: Date.now(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
-    throw error;
-  }
+  const { error } = await supabase.from('member_profiles').update({ member_status: nonaktif ? 'inactive' : 'active' }).eq('id', uid);
+  if (error) throw error;
 }
 
-/**
- * Berlangganan daftar email admin di koleksi `admins`
- */
+export async function approveMember(uid: string, nia: string): Promise<void> {
+  const { data: user } = await supabase.auth.getUser();
+  if (!user.user || user.user.email?.toLowerCase() !== PRIMARY_ADMIN_EMAIL) throw new Error('Hanya Admin Utama yang dapat menyetujui anggota.');
+  const { error } = await supabase.from('member_profiles').update({
+    member_status: 'active', nia: nia.trim(), approved_at: new Date().toISOString(), approved_by: user.user.id
+  }).eq('id', uid);
+  if (error) throw error;
+}
+
+export async function rejectMember(uid: string): Promise<void> {
+  const { error } = await supabase.from('member_profiles').update({ member_status: 'rejected' }).eq('id', uid);
+  if (error) throw error;
+}
+
 export function subscribeAdminEmails(callback: (admins: AdminEmailRecord[]) => void) {
-  try {
-    const colRef = collection(db, 'admins');
-    return onSnapshot(colRef, (snap) => {
-      const list: AdminEmailRecord[] = [];
-      snap.forEach((d) => {
-        const item = d.data() as AdminEmailRecord;
-        list.push({
-          id: d.id,
-          email: item.email || d.id,
-          addedBy: item.addedBy,
-          createdAt: item.createdAt,
-        });
-      });
-      callback(list);
-    }, (err) => {
-      console.warn('Gagal memuat data admins:', err);
-    });
-  } catch (err) {
-    return () => {};
-  }
+  callback([{ email: PRIMARY_ADMIN_EMAIL, addedBy: 'system' }]);
+  return () => {};
 }
-
-/**
- * Tambah email admin baru ke koleksi `admins`
- */
-export async function addAdminEmail(email: string, adminUid: string): Promise<void> {
-  const cleanEmail = email.trim().toLowerCase();
-  if (!cleanEmail || !cleanEmail.includes('@')) {
-    throw new Error('Alamat email admin tidak valid.');
-  }
-
-  try {
-    const adminDocRef = doc(db, 'admins', cleanEmail.replace(/[^a-zA-Z0-9]/g, '_'));
-    await setDoc(adminDocRef, {
-      email: cleanEmail,
-      addedBy: adminUid,
-      createdAt: Date.now(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `admins/${cleanEmail}`);
-    throw error;
-  }
+export async function addAdminEmail(_email: string, _adminUid: string): Promise<void> {
+  throw new Error('Peran Admin Utama bersifat tunggal dan tidak dapat ditambahkan dari aplikasi.');
 }

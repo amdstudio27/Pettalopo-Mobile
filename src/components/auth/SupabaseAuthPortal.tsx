@@ -37,6 +37,13 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [placeOfBirth, setPlaceOfBirth] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [gender, setGender] = useState<'Putra' | 'Putri'>('Putra');
+  const [address, setAddress] = useState('');
+  const [gudep, setGudep] = useState<'10-035' | '10-036'>('10-035');
+  const [sangga, setSangga] = useState<'Perintis' | 'Penegas' | 'Pendobrak' | 'Pencoba' | 'Pelaksana'>('Perintis');
   const [newPassword, setNewPassword] = useState('');
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -118,7 +125,20 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
         email: email.trim().toLowerCase(),
         password,
         options: {
-          data: { full_name: fullName.trim() },
+          data: {
+            full_name: fullName.trim(),
+            nomorWhatsApp: phone.trim(),
+            tempatLahir: placeOfBirth.trim(),
+            tanggalLahir: birthDate,
+            ttl: [placeOfBirth.trim(), birthDate].filter(Boolean).join(', '),
+            gender,
+            alamat: address.trim(),
+            gudep,
+            satuan: gudep === '10-036' ? 'Putri' : 'Putra',
+            sangga,
+            member_type: computeScoutAge(birthDate)?.status || 'anggota_ambalan',
+            tingkat: computeScoutAge(birthDate)?.tingkat || 'Calon Bantara'
+          },
           emailRedirectTo: window.location.origin + import.meta.env.BASE_URL
         }
       });
@@ -201,7 +221,20 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
               <button type="button" onClick={() => { setMode('register'); setError(''); setMessage(''); }} className={`flex-1 rounded-lg py-2 text-xs font-bold ${mode === 'register' ? 'bg-white text-[#e51c24] shadow-sm' : 'text-slate-500'}`}>Daftar</button>
             </div>
             <form onSubmit={mode === 'login' ? handleLogin : mode === 'register' ? handleRegister : handleReset} className="space-y-3">
-              {mode === 'register' && <input value={fullName} onChange={e => setFullName(e.target.value)} required placeholder="Nama lengkap" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />}
+              {mode === 'register' && <>
+                <input value={fullName} onChange={e => setFullName(e.target.value)} required placeholder="Nama lengkap" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
+                <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} required placeholder="Nomor WhatsApp aktif" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={placeOfBirth} onChange={e => setPlaceOfBirth(e.target.value)} required placeholder="Tempat lahir" className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm" />
+                  <input type="date" value={birthDate} onChange={e => setBirthDate(e.target.value)} required aria-label="Tanggal lahir" className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={gender} onChange={e => setGender(e.target.value as 'Putra' | 'Putri')} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm"><option value="Putra">Putra</option><option value="Putri">Putri</option></select>
+                  <select value={gudep} onChange={e => setGudep(e.target.value as '10-035' | '10-036')} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm"><option value="10-035">Gudep 10-035</option><option value="10-036">Gudep 10-036</option></select>
+                </div>
+                <select value={sangga} onChange={e => setSangga(e.target.value as typeof sangga)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">{['Perintis','Penegas','Pendobrak','Pencoba','Pelaksana'].map(value => <option key={value}>{value}</option>)}</select>
+                <textarea value={address} onChange={e => setAddress(e.target.value)} required placeholder="Alamat domisili lengkap" rows={2} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
+              </>}
               <input type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="Alamat email" autoComplete="email" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
               {mode !== 'reset' && <input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} placeholder="Kata sandi (minimal 8 karakter)" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />}
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</p>}
@@ -212,7 +245,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
             {mode === 'reset' && <button type="button" onClick={() => setMode('login')} className="mt-3 w-full text-center text-xs font-semibold text-slate-500 underline">Kembali ke login</button>}
           </>
         )}
-        <p className="mt-5 text-center text-[11px] leading-relaxed text-slate-400">Pendaftaran anggota memerlukan verifikasi email dan persetujuan Admin Utama. Akses aplikasi diberikan setelah akun disetujui.</p>
+        <p className="mt-5 text-center text-[11px] leading-relaxed text-slate-400">Pendaftaran anggota memerlukan verifikasi email dan persetujuan Admin Utama. NIA diberikan setelah disetujui. Akses aplikasi diberikan setelah akun disetujui.</p>
       </div>
     </div>
   );

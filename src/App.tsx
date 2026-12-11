@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { Home, MessageCircle, Settings, MoreVertical, Megaphone, CalendarCheck, UserRound, Users, RefreshCw } from 'lucide-react';
+import { Home, MessageCircle, Settings, MoreVertical, Megaphone, CalendarCheck, UserRound, RefreshCw } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
 
@@ -384,6 +384,7 @@ export default function App() {
           {activeMenu === 'home' && (
             <HomeView
               user={user}
+              showDewanWorkspace={isDewanAccount}
               onNavigateMenu={(m) => setActiveMenu(m)}
               onOpenMonthDetails={(monthIndex) => {
                 setSelectedDashboardMonthIndex(monthIndex);
@@ -539,15 +540,9 @@ export default function App() {
         </main>
 
         {activeMenu !== 'chat' && (
-          <nav className={`pettalopo-bottom-nav ${isDewanAccount ? 'pettalopo-bottom-nav-dewan' : 'pettalopo-bottom-nav-four'}`} aria-label="Navigasi utama">
+          <nav className="pettalopo-bottom-nav pettalopo-bottom-nav-four" aria-label="Navigasi utama">
             <button type="button" onClick={() => setActiveMenu('home')} aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={19}/><span>Home</span></button>
             <button type="button" onClick={() => setActiveMenu('presensi')} aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={19}/><span>Presensi</span></button>
-            {isDewanAccount && (
-              <button type="button" className="pettalopo-nav-dewan" onClick={() => setActiveMenu('ruang_kerja_dewan')} aria-current={activeMenu === 'ruang_kerja_dewan' ? 'page' : undefined}>
-                <Users size={19} />
-                <span>Ruang Kerja<br />Dewan Ambalan</span>
-              </button>
-            )}
             <button type="button" onClick={() => setActiveMenu('chat')}><MessageCircle size={19}/><span>Ruang Ambalan</span></button>
             <button type="button" onClick={() => setActiveMenu('pengumuman')} aria-current={activeMenu === 'pengumuman' ? 'page' : undefined}><Megaphone size={19}/><span>Pengumuman</span></button>
           </nav>

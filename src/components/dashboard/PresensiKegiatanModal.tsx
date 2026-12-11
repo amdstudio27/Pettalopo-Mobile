@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { UserAccount, ActiveKegiatanSession, KegiatanEvaluation } from '../../types';
-import { saveKegiatanEvaluation } from '../../services/firebaseService';
+import { saveKegiatanEvaluation } from '../../services/supabaseService';
 
 interface PresensiKegiatanModalProps {
   isOpen: boolean;

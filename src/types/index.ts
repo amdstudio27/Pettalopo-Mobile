@@ -149,7 +149,6 @@ export type UserRole = 'admin' | 'dewan' | 'anggota';
 export interface UserAccount {
   uid?: string;
   username: string; // Internal Ambalan username
-  password?: string; // Internal Ambalan password (visible to Pembina/Admin in Database view)
   email?: string;
   nama: string;
   role: UserRole;

@@ -96,7 +96,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
               <span className="font-bold text-slate-800 block">Sinkronisasi Cloud Real-time</span>
               <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1 mt-0.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Terhubung ke Google Cloud Firestore
+                Terhubung ke Supabase
               </span>
             </div>
           </div>

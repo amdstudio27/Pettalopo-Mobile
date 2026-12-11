@@ -21,23 +21,19 @@ import { ChatAmbalanView } from './components/views/ChatAmbalanView';
 import { PengaturanView } from './components/views/PengaturanView';
 import { LaporanView } from './components/views/LaporanView';
 import { ComingSoonView } from './components/views/ComingSoonView';
-import { AmbalanAuthModal } from './components/auth/AmbalanAuthModal';
 import { KelolaAplikasiView } from './components/views/KelolaAplikasiView';
 import { ApkUpdater } from './components/ApkUpdater';
-import { onAuthStateChanged, signOut as webSignOut } from 'firebase/auth';
-import { auth } from './firebase/config';
-import { Capacitor } from '@capacitor/core';
-import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
-import { GoogleAuthPortal } from './components/auth/GoogleAuthPortal';
+import { supabase } from './lib/supabase';
+import { SupabaseAuthPortal } from './components/auth/SupabaseAuthPortal';
 
 import { ActiveMenu, ProgramKerjaItem, UserAccount } from './types';
 import { get8DewanPositions, subscribeTo8DewanPositions, Dewan8Position, isUserInDewan } from './data/dewanStructure';
-import { 
-  subscribeToProgramKerja, 
-  syncUserProfile, 
+import {
+  subscribeToProgramKerja,
+  syncUserProfile,
   subscribeToAllMembers,
-  DEFAULT_ADMIN_ACCOUNT 
-} from './services/firebaseService';
+  DEFAULT_ADMIN_ACCOUNT
+} from './services/supabaseService';
 import { DEFAULT_PROGRAM_KERJA_ITEMS } from './data/defaultProgramKerja';
 
 export default function App() {
@@ -54,7 +50,6 @@ export default function App() {
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const [selectedAgendaId, setSelectedAgendaId] = useState<string | null>(null);
   const [selectedDashboardMonthIndex, setSelectedDashboardMonthIndex] = useState<number | undefined>(undefined);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isAccountEditable, setIsAccountEditable] = useState(false);
   // Splash React singkat; portal login tetap dibuka setelah splash selesai.
   const [showPettalopoSplash, setShowPettalopoSplash] = useState(true);
@@ -72,21 +67,18 @@ export default function App() {
   const [allMembers, setAllMembers] = useState<UserAccount[]>([]);
   const [dewanPositions, setDewanPositions] = useState<Dewan8Position[]>(() => get8DewanPositions());
 
-  // User Account State: Pertahankan login yang berhasil dari localStorage
-  const [user, setUser] = useState<UserAccount>(() => {
-    try {
-      const saved = localStorage.getItem('ambalan_user_account_v3');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.uid) return parsed;
-      }
-    } catch {}
-    return { ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Anggota Ambalan', role: 'anggota' };
-  });
+  // User Account State: Supabase Auth is the only source of identity
+  const [user, setUser] = useState<UserAccount>(() => ({
+    ...DEFAULT_ADMIN_ACCOUNT,
+    uid: '',
+    email: '',
+    nama: 'Tamu Ambalan',
+    role: 'anggota'
+  }));
 
   // Pertahankan login: jangan buka modal login jika user sudah login / memiliki sesi
-  // Wajib validasi sesi Firebase; data akun lokal hanya cache, bukan bukti login.
-  const [isGooglePortalOpen, setIsGooglePortalOpen] = useState(true);
+  // Wajib validasi sesi Supabase; data akun lokal hanya cache, bukan bukti login.
+  const [isAuthPortalOpen, setIsAuthPortalOpen] = useState(true);
   const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
   const [refreshSequence, setRefreshSequence] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -109,12 +101,12 @@ export default function App() {
     return DEFAULT_PROGRAM_KERJA_ITEMS;
   });
 
-  const isAdmin = user.role === 'admin' || user.email?.toLowerCase() === 'miralifa19@gmail.com' || auth.currentUser?.email?.toLowerCase() === 'miralifa19@gmail.com';
-  const profilePhoto = user.foto || (user as any).fotoUrl || (user as any).photoURL || (user as any).photo || (user as any).avatarUrl || auth.currentUser?.photoURL || '';
-  const isGoogleSignedIn = !isGooglePortalOpen && !!auth.currentUser && !auth.currentUser.isAnonymous;
+  const isAdmin = user.role === 'admin' && user.email?.toLowerCase() === 'amirmadda10@gmail.com';
+  const profilePhoto = user.foto || (user as any).fotoUrl || (user as any).photoURL || (user as any).photo || (user as any).avatarUrl || '';
+  const isSignedIn = !isAuthPortalOpen && !!user.uid;
   const profileName = user.nama && !['Anggota Ambalan', 'Tamu Ambalan'].includes(user.nama)
     ? user.nama
-    : auth.currentUser?.displayName || user.nama || 'Anggota Ambalan';
+    : user.nama || 'Anggota Ambalan';
   const profileRole = isAdmin ? 'Pembina / Admin' : user.role === 'dewan'
     ? user.dewanJabatan || 'Dewan Ambalan'
     : user.jabatan && user.jabatan !== 'Pembina Gugus Depan' ? user.jabatan : 'Anggota Ambalan';
@@ -130,43 +122,31 @@ export default function App() {
     if (activeMenu === 'kelola_aplikasi' && !isAdmin) setActiveMenu('home');
   }, [activeMenu, isDewanAccount, isAdmin]);
 
-  // Logout: keluar dari sesi Firebase dan kembali langsung ke halaman login
+  // Logout dari Supabase Auth dan kembali ke halaman login
   const handleLogout = async () => {
     try {
-      if (Capacitor.isNativePlatform()) {
-        try {
-          await FirebaseAuthentication.signOut();
-        } catch {}
-      }
-      await webSignOut(auth);
+      await supabase.auth.signOut();
     } catch (e) {
       console.warn('SignOut error:', e);
     }
     localStorage.removeItem('ambalan_user_account_v3');
     setUser({ ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Tamu Ambalan', role: 'anggota' });
-    setIsGooglePortalOpen(true);
+    setIsAuthPortalOpen(true);
     setActiveMenu('home');
     setIsQuickMenuOpen(false);
   };
 
-  // Pantau sesi autentikasi Firebase; pertahankan login yang telah berhasil
+  // Pantau sesi Supabase Auth.
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      const hasGoogleProvider = !!firebaseUser
-        && !firebaseUser.isAnonymous
-        && firebaseUser.providerData?.some((provider) => provider.providerId === 'google.com');
-
-      if (hasGoogleProvider) {
-        // GoogleAuthPortal harus menyelesaikan pemeriksaan profil Firestore sebelum ditutup.
-        console.info('[AUTH_FLOW] App: sesi Google terdeteksi; menunggu pemeriksaan profil.');
-      } else {
-        // Sesi anonim/cache lokal bukan login; wajib melalui Google Sign-In AI Studio.
-        console.info('[AUTH_FLOW] App: sesi Google tidak tersedia; portal login dibuka.');
-        setIsGooglePortalOpen(true);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        setIsAuthPortalOpen(true);
+        setUser({ ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Tamu Ambalan', role: 'anggota' });
       }
     });
-    return unsubscribe;
+    return () => subscription.unsubscribe();
   }, []);
+
 
   // Android hardware/system back button: close overlays first, then return to Home.
   // Pressing Back again while already on Home exits the native application.
@@ -175,10 +155,6 @@ export default function App() {
     let listener: { remove: () => Promise<void> } | undefined;
 
     CapacitorApp.addListener('backButton', () => {
-      if (isAuthModalOpen) {
-        setIsAuthModalOpen(false);
-        return;
-      }
       if (isNotificationsOpen) {
         setIsNotificationsOpen(false);
         return;
@@ -207,18 +183,24 @@ export default function App() {
       cancelled = true;
       if (listener) void listener.remove();
     };
-  }, [activeMenu, isAuthModalOpen, isNotificationsOpen, isQuickMenuOpen]);
+  }, [activeMenu, isNotificationsOpen, isQuickMenuOpen]);
 
 
 
-  // Persist locally and sync to Firestore when the anonymous Firebase session is ready.
+  // Remove the legacy local account cache; Supabase Auth is the only session authority.
   useEffect(() => {
-    localStorage.setItem('ambalan_user_account_v3', JSON.stringify(user));
-    if (auth.currentUser?.uid === user.uid) {
-      syncUserProfile(user).catch((error) => {
+    localStorage.removeItem('ambalan_user_account_v3');
+  }, []);
+
+  // Sync safe profile fields only after Supabase confirms the active session.
+  useEffect(() => {
+    if (!user.uid) return;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user.id !== user.uid) return;
+      return syncUserProfile(user).catch((error) => {
         console.error('Authenticated profile sync failed:', error);
       });
-    }
+    });
   }, [user]);
 
   // Persist program kerja locally
@@ -227,13 +209,13 @@ export default function App() {
   }, [programKerjaList]);
 
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!user.uid) return;
     return subscribeTo8DewanPositions(setDewanPositions);
   }, [user.uid, refreshSequence]);
 
-  // Read the public member directory after Firebase Anonymous Auth is ready.
+  // Read the approved member directory after Supabase Auth is ready.
   useEffect(() => {
-    if (!auth.currentUser || auth.currentUser.uid !== user.uid) {
+    if (!user.uid) {
       setAllMembers([]);
       return;
     }
@@ -259,9 +241,9 @@ export default function App() {
     };
   }, [user.uid, refreshSequence]);
 
-  // Shared program data is read after Firebase Anonymous Auth is ready.
+  // Shared program data is read after Supabase Auth is ready.
   useEffect(() => {
-    if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
+    if (!user.uid) return;
 
     const unsubscribe = subscribeToProgramKerja(
       (items) => {
@@ -333,15 +315,15 @@ export default function App() {
         {/* Dynamic Main Body Scroll View */}
         {activeMenu === 'home' && (
         <header className="pettalopo-topbar pettalopo-topbar-home">
-          <button type="button" className="pettalopo-member-shortcut" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-label={isGoogleSignedIn ? "Buka Profil Saya" : "Masuk ke akun"}>
+          <button type="button" className="pettalopo-member-shortcut" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-label={isSignedIn ? "Buka Profil Saya" : "Masuk ke akun"}>
             <span className="pettalopo-member-avatar">
-              {isGoogleSignedIn && profilePhoto && !profilePhotoFailed
+              {isSignedIn && profilePhoto && !profilePhotoFailed
                 ? <img src={profilePhoto} alt="" referrerPolicy="no-referrer" onError={() => setProfilePhotoFailed(true)} />
-                : <span aria-hidden="true">{isGoogleSignedIn ? profileName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() : 'M'}</span>}
+                : <span aria-hidden="true">{isSignedIn ? profileName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() : 'M'}</span>}
             </span>
             <span className="pettalopo-member-meta">
-              <strong>{isGoogleSignedIn ? profileName : 'Masuk'}</strong>
-              {isGoogleSignedIn && <small>{profileRole}</small>}
+              <strong>{isSignedIn ? profileName : 'Masuk'}</strong>
+              {isSignedIn && <small>{profileRole}</small>}
             </span>
           </button>
           <div className="pettalopo-overflow-wrap">
@@ -353,7 +335,7 @@ export default function App() {
                 <button type="button" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('pengaturan'); }}>
                   <Settings size={17} /><span>Pengaturan</span>
                 </button>
-                {(user.email?.toLowerCase() === 'miralifa19@gmail.com' || auth.currentUser?.email?.toLowerCase() === 'miralifa19@gmail.com') && (
+                {(user.email?.toLowerCase() === 'amirmadda10@gmail.com') && (
                   <button
                     type="button"
                     onClick={() => {
@@ -564,23 +546,12 @@ export default function App() {
           notifications={[]}
         />
 
-        {/* Dedicated Ambalan Login / Register Modal */}
-        <AmbalanAuthModal
-          isOpen={isAuthModalOpen}
-          onClose={() => setIsAuthModalOpen(false)}
-          currentUser={user}
-          allMembers={allMembers}
-          onLoginSuccess={(loggedInUser) => {
-            setUser(loggedInUser);
-          }}
-        />
-
-        {/* Portal Login Google & Pendaftaran Profil Anggota Baru */}
-        <GoogleAuthPortal
-          open={isGooglePortalOpen && !showPettalopoSplash}
+        {/* Portal Login Supabase dan Pendaftaran Anggota */}
+        <SupabaseAuthPortal
+          open={isAuthPortalOpen && !showPettalopoSplash}
           onComplete={(loggedInUser) => {
             setUser(loggedInUser);
-            setIsGooglePortalOpen(false);
+            setIsAuthPortalOpen(false);
           }}
           onLogout={handleLogout}
         />

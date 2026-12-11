@@ -25,28 +25,25 @@ jobs:
       - name: Checkout main source once
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install dependencies
-        run: bun install
+        run: npm install --no-package-lock --no-audit --no-fund --legacy-peer-deps
 
       - name: TypeScript check
-        run: bun run lint
+        run: npm run lint
 
       - name: Test PDF export
-        run: bun run test:pdf
+        run: npm run test:pdf
 
       - name: Build the existing app for the root page
         env:
           GITHUB_PAGES: 'true'
         run: |
-          bun run build
+          npm run build
           mkdir -p site
           cp -R dist/. site/
 
@@ -54,7 +51,7 @@ jobs:
         env:
           VITE_BASE_PATH: /Pettalopo-Mobile/preview/
         run: |
-          bun run build
+          npm run build
           mkdir -p site/preview
           cp -R dist/. site/preview/
           touch site/.nojekyll

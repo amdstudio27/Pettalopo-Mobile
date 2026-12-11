@@ -25,70 +25,10 @@ jobs:
       KEYSTORE_PASSWORD: ${{ secrets.PETTALOPO_KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.PETTALOPO_KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.PETTALOPO_KEY_PASSWORD }}
-      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Verify Firebase project and default Firestore database
-        run: |
-          set -euo pipefail
-          # Restore the Android Firebase config from the repository secret before validation.
-          if [ ! -s android/app/google-services.json ]; then
-            mkdir -p android/app
-            if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
-              printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-            elif [ -s firebase/google-services.json ]; then
-              cp firebase/google-services.json android/app/google-services.json
-            else
-              echo "::error::Firebase Android config missing. Set GOOGLE_SERVICES_JSON in GitHub Actions secrets."
-              exit 1
-            fi
-          fi
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          expected_project = "pettalopo-6f6f4"
-          web = json.loads(Path("firebase-applet-config.json").read_text())
-          android = json.loads(Path("android/app/google-services.json").read_text())
-          if web.get("projectId") != expected_project:
-              raise SystemExit("Web Firebase config is not the Pettalopo production project.")
-          if android.get("project_info", {}).get("project_id") != expected_project:
-              raise SystemExit("Android Google Services config is not the Pettalopo production project.")
-          if web.get("messagingSenderId") != android.get("project_info", {}).get("project_number"):
-              raise SystemExit("Web and Android Firebase project numbers do not match.")
-          source = Path("src/firebase/config.ts").read_text()
-          if "initializeApp(firebaseConfig)" not in source:
-              raise SystemExit("Firebase app must be initialized from firebase-applet-config.json.")
-          if not ("getFirestore(app)" in source or "initializeFirestore(app," in source):
-              raise SystemExit("Firestore must use the Firebase app initialized from firebase-applet-config.json.")
-          if "firestoreDatabaseId" in source or "getFirestore(app," in source or "initializeFirestore(app," not in source and "getFirestore(app)" not in source:
-              raise SystemExit("A named Firestore database was configured; Pettalopo must use (default).")
-          print("Firebase Web and Android both target pettalopo-6f6f4; Firestore uses (default).")
-          PY
-          python3 - <<'PY'
-          from pathlib import Path
-          # Split the legacy ID so this guard does not match its own source.
-          legacy_project = "optimum-" + "habitat-fbvhw"
-          scan_suffixes = {".ts", ".tsx", ".js", ".jsx", ".json", ".yml", ".yaml", ".gradle", ".properties", ".rules", ".xml"}
-          ignored = {".git", "node_modules", "dist", "build"}
-          matches = []
-          for path in Path(".").rglob("*"):
-              if not path.is_file() or path.suffix.lower() not in scan_suffixes:
-                  continue
-              if any(part in ignored for part in path.parts):
-                  continue
-              try:
-                  if legacy_project in path.read_text(encoding="utf-8"):
-                      matches.append(str(path))
-              except (UnicodeDecodeError, OSError):
-                  pass
-          if matches:
-              raise SystemExit("Legacy Firebase project ID remains in: " + ", ".join(matches))
-          print("No legacy Firebase project ID remains in tracked configuration/source files.")
-          PY
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -100,46 +40,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: Print release keystore SHA-1 and SHA-256
-        run: |
-          set -euo pipefail
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Existing Pettalopo release signing secrets are missing."
-            exit 1
-          fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/pettalopo-release.jks
-          echo "=================================================="
-          echo "VERIFIKASI FINGERPRINT RELEASE KEYSTORE PETTALOPO:"
-          echo "=================================================="
-          CERT_INFO=$(keytool -list -v -keystore /tmp/pettalopo-release.jks -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD")
-          echo "$CERT_INFO" | grep -E "Alias name|Creation date|Owner|Issuer|SHA1:|SHA256:" || true
-
-          RELEASE_SHA1=$(echo "$CERT_INFO" | grep "SHA1:" | head -n1 | awk '{print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
-          echo "Release Keystore SHA-1 (Clean Hex): $RELEASE_SHA1"
-
-          python3 - <<PY
-          import json
-          from pathlib import Path
-
-          release_sha1 = "$RELEASE_SHA1"
-          config = json.loads(Path("android/app/google-services.json").read_text())
-          registered_hashes = []
-          for client in config.get("client", []):
-              for oauth in client.get("oauth_client", []):
-                  hash_val = oauth.get("android_info", {}).get("certificate_hash")
-                  if hash_val:
-                      registered_hashes.append(hash_val.lower())
-
-          print("Fingerprint SHA-1 di google-services.json:", registered_hashes)
-          if release_sha1 and release_sha1 in registered_hashes:
-              print("✅ Keystore SHA-1 COCOK dengan Firebase Console / google-services.json!")
-          else:
-              print("::warning::Keystore SHA-1 (" + release_sha1 + ") TIDAK COCOK dengan google-services.json (" + str(registered_hashes) + ")")
-              print("::warning::Jika login Google menghasilkan Kode 10 di Android, tambahkan SHA-1 ini ke Firebase Console > Project Settings > Android App!")
-          PY
-          rm -f /tmp/pettalopo-release.jks
-          echo "Release signing key checked successfully."
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -166,20 +66,8 @@ jobs:
 
       - name: Create Android Project
         run: |
-          set -euo pipefail
-          # Keep the user-provided Firebase config while replacing the
-          # intentionally partial android/app folder with a fresh Capacitor project.
-          if [ -s android/app/google-services.json ]; then
-            cp android/app/google-services.json /tmp/pettalopo-google-services.json
-          elif [ -s firebase/google-services.json ]; then
-            cp firebase/google-services.json /tmp/pettalopo-google-services.json
-          fi
           rm -rf android
           npx cap add android
-          if [ -s /tmp/pettalopo-google-services.json ]; then
-            mkdir -p android/app
-            cp /tmp/pettalopo-google-services.json android/app/google-services.json
-          fi
 
       - name: Increase Gradle Wrapper download timeout
         run: |
@@ -199,28 +87,6 @@ jobs:
           lines.append("networkTimeout=120000")
           path.write_text("\n".join(lines) + "\n")
           print("Gradle Wrapper uses the official downloads.gradle.org host with a 120-second timeout.")
-          PY
-
-      - name: Configure Firebase Authentication Google dependencies
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          path = Path("android/variables.gradle")
-          if not path.exists():
-              raise SystemExit("Capacitor variables.gradle was not generated.")
-          source = path.read_text()
-          if "rgcfaIncludeGoogle" not in source:
-              match = re.search(r"ext\s*\{", source)
-              if not match:
-                  raise SystemExit("Could not find ext block in android/variables.gradle.")
-              source = source[:match.end()] + "\n    rgcfaIncludeGoogle = true\n    androidxCredentialsVersion = '1.3.0'" + source[match.end():]
-          else:
-              source = re.sub(r"rgcfaIncludeGoogle\s*=\s*[^\n]+", "rgcfaIncludeGoogle = true", source)
-              if "androidxCredentialsVersion" not in source:
-                  source = source.replace("rgcfaIncludeGoogle = true", "rgcfaIncludeGoogle = true\n    androidxCredentialsVersion = '1.3.0'", 1)
-          path.write_text(source)
-          print("Google Sign-In native dependencies enabled for Capacitor Firebase Authentication.")
           PY
 
       - name: Apply Pettalopo Mobile App Icon
@@ -288,78 +154,6 @@ jobs:
 
       - name: Sync Capacitor
         run: npx cap sync android
-
-      - name: Verify Capacitor Firebase Authentication registration
-        run: |
-          set -e
-          if ! grep -R -q "capacitor-firebase-authentication" android/app android/capacitor.settings.gradle android/capacitor.build.gradle 2>/dev/null; then
-            echo "::error::Firebase Authentication native plugin was not registered by npx cap sync."
-            exit 1
-          fi
-          echo "Capacitor Firebase Authentication is registered in the generated Android project."
-
-      - name: Configure Firebase Android and Google Services plugin
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          set -euo pipefail
-          mkdir -p android/app
-          if [ -s android/app/google-services.json ]; then
-            # Prefer the explicitly committed Android config for the new Firebase project.
-            :
-          elif [ -s firebase/google-services.json ]; then
-            cp firebase/google-services.json android/app/google-services.json
-          elif [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-          else
-            echo "::error::Firebase config missing. Add android/app/google-services.json or firebase/google-services.json."
-            exit 1
-          fi
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          config = json.loads(Path("android/app/google-services.json").read_text())
-          expected = "id.sch.smpialwasi_maros.ambalan"
-          clients = config.get("client", [])
-          packages = [c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in clients]
-          if expected not in packages:
-              raise SystemExit(f"google-services.json has no Android client for {expected}; found: {packages}")
-          root = Path("android/build.gradle")
-          app = Path("android/app/build.gradle")
-          root_text = root.read_text()
-          app_text = app.read_text()
-          plugin_line = "id 'com.google.gms.google-services' version '4.5.0' apply false"
-          if "com.google.gms.google-services" not in root_text:
-              if "plugins {" in root_text:
-                  root_text = root_text.replace("plugins {", "plugins {\n    " + plugin_line, 1)
-              elif "buildscript {" in root_text:
-                  marker = "dependencies {"
-                  if marker not in root_text:
-                      raise SystemExit("Cannot locate root Gradle buildscript dependencies block.")
-                  root_text = root_text.replace(marker, marker + "\n        classpath 'com.google.gms:google-services:4.5.0'", 1)
-              else:
-                  raise SystemExit("Unsupported generated root Gradle layout; Google Services plugin not configured.")
-              root.write_text(root_text)
-          if "com.google.gms.google-services" not in app_text:
-              app_text += "\n\napply plugin: 'com.google.gms.google-services'\n"
-              app.write_text(app_text)
-
-          # Pastikan default_web_client_id terdefinisi di strings.xml untuk Capacitor Firebase Auth
-          values_dir = Path("android/app/src/main/res/values")
-          values_dir.mkdir(parents=True, exist_ok=True)
-          strings_path = values_dir / "strings.xml"
-          web_client_id = "392815401237-vamq2fm8khbpu42dlm08fg4c5obstoa3.apps.googleusercontent.com"
-          if strings_path.exists():
-              strings_content = strings_path.read_text(encoding="utf-8")
-              if "default_web_client_id" not in strings_content:
-                  strings_content = strings_content.replace("</resources>", f'    <string name="default_web_client_id">{web_client_id}</string>\n</resources>')
-                  strings_path.write_text(strings_content, encoding="utf-8")
-          else:
-              strings_path.write_text(f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">Pettalopo Mobile</string>\n    <string name="title_activity_main">Pettalopo Mobile</string>\n    <string name="package_name">id.sch.smpialwasi_maros.ambalan</string>\n    <string name="custom_url_scheme">id.sch.smpialwasi_maros.ambalan</string>\n    <string name="default_web_client_id">{web_client_id}</string>\n</resources>\n', encoding="utf-8")
-          print(f"Verified default_web_client_id in strings.xml: {web_client_id}")
-          print("Firebase Android client and Google Services Gradle plugin verified.")
-          PY
-          test -s android/app/google-services.json
 
       - name: Configure Capacitor FileProvider paths for PDF opening
         run: |
@@ -602,64 +396,11 @@ jobs:
           p.write_text(s)
           PY
 
-      - name: Build Release APK
+      - name: Build Supabase-powered Release APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease --stacktrace
-
-      - name: Verify Android Google Sign-In web client resource
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-
-          config = json.loads(Path("android/app/google-services.json").read_text())
-          android = next(
-              (client for client in config.get("client", [])
-               if client.get("client_info", {}).get("android_client_info", {}).get("package_name")
-               == "id.sch.smpialwasi_maros.ambalan"),
-              None
-          )
-          if android is None:
-              raise SystemExit("Android Firebase client is missing.")
-          web_clients = [
-              item.get("client_id") for item in android.get("oauth_client", [])
-              if item.get("client_type") == 3 and item.get("client_id")
-          ]
-          if not web_clients:
-              raise SystemExit("Firebase config has no OAuth web client (client_type 3).")
-          build_dir = Path("android/app/build")
-          generated = None
-          candidates = []
-          for search_root in (build_dir / "generated", build_dir / "intermediates"):
-              if not search_root.exists():
-                  continue
-              for xml_path in search_root.rglob("values.xml"):
-                  candidates.append(str(xml_path))
-                  try:
-                      root = ET.parse(xml_path).getroot()
-                  except (ET.ParseError, OSError):
-                      continue
-                  value = next(
-                      (node.text for node in root.iter("string")
-                       if node.attrib.get("name") == "default_web_client_id"),
-                      None
-                  )
-                  if value:
-                      generated = value
-                      break
-              if generated:
-                  break
-          if generated is None:
-              print("Google Services values XML candidates:", candidates[:20])
-              raise SystemExit("Generated default_web_client_id resource was not found.")
-          if generated not in web_clients:
-              raise SystemExit("Generated default_web_client_id does not match the configured OAuth web client.")
-          print("Google Sign-In web client resource verified; client ID value is intentionally hidden.")
-          PY
 
       - name: Prepare signed APK and Auto Update manifest
         if: steps.signing.outcome == 'success'
@@ -692,8 +433,8 @@ jobs:
             Pembaruan Pettalopo Mobile v${{ steps.version.outputs.version }}.
 
             - Menyesuaikan posisi dan jarak header beranda untuk status bar dan notch Android.
-            - Memulihkan konfigurasi Firebase Android proyek Pettalopo agar Google Sign-In tetap terhubung.
-            - Mempertahankan Application ID, OAuth Google, Firestore, dan kunci signing rilis.
+            - Menggunakan Supabase Auth untuk login dan pengelolaan anggota.
+            - Mempertahankan Application ID, Supabase, dan kunci signing rilis.
             - Version Code: ${{ steps.version.outputs.version_code }}.
           files: |
             android/app/build/outputs/apk/release/pettalopo.apk

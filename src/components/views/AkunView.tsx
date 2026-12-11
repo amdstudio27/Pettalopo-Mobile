@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { UserAccount } from '../../types';
 import { ShiningAmbalanLogo } from '../common/ShiningAmbalanLogo';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
-import { auth, db } from '../../firebase/config';
-import { doc, setDoc } from 'firebase/firestore';
+import { supabase } from '../../lib/supabase';
 
 interface AkunViewProps {
   user: UserAccount;
@@ -28,7 +27,7 @@ export function formatBirthDate(birthStr?: string): string {
 
 export function getScoutMemberStatus(user?: UserAccount | null): string {
   if (!user) return 'Calon Anggota';
-  if (user.role === 'admin' || user.email?.toLowerCase() === 'miralifa19@gmail.com') {
+  if (user.role === 'admin' || user.email?.toLowerCase() === 'amirmadda10@gmail.com') {
     return 'Pembina / Admin';
   }
   const birthStr = (user as any).tanggalLahir || user.ttl;
@@ -61,7 +60,6 @@ export const AkunView: React.FC<AkunViewProps> = ({
     (user as any).photoURL ||
     (user as any).photo ||
     (user as any).avatarUrl ||
-    auth.currentUser?.photoURL ||
     '';
 
   const birthDateFormatted = formatBirthDate((user as any).tanggalLahir || user.ttl);
@@ -140,8 +138,9 @@ export const AkunView: React.FC<AkunViewProps> = ({
   };
   const handleSave = async () => {
     if (!onUpdateUser || !editable) return;
-    const signedInUser = auth.currentUser;
-    if (!signedInUser || signedInUser.uid !== user.uid) {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    const signedInUser = authData.user;
+    if (authError || !signedInUser || signedInUser.id !== user.uid) {
       setSaveError('Sesi akun tidak valid. Silakan masuk kembali sebelum menyimpan profil.');
       return;
     }
@@ -166,71 +165,62 @@ export const AkunView: React.FC<AkunViewProps> = ({
         foto: form.foto || photoUrl || '',
         fotoUrl: form.foto || photoUrl || '',
         usia,
-        uid: signedInUser.uid
+        uid: signedInUser.id
       };
-      const updatedAt = Date.now();
-      const publicProfile = {
-        uid: signedInUser.uid,
-        nama: updatedUser.nama || '',
-        namaLengkap: updatedUser.nama || '',
-        gudep: updatedUser.gudep || '',
-        satuan: updatedUser.satuan || '',
-        tingkat: updatedUser.tingkat || updatedUser.tingkatan || '',
-        sangga: updatedUser.sangga || '',
-        jabatan: updatedUser.jabatan || '',
-        foto: updatedUser.foto || '',
-        fotoUrl: updatedUser.foto || '',
-        role: updatedUser.role || 'anggota',
-        isDewan: updatedUser.isDewan === true,
-        dewanJabatan: updatedUser.dewanJabatan || '',
-        updatedAt
-      };
-
-      // Profil pribadi adalah sumber utama avatar dan data akun.
-      // Jangan batalkan penyimpanan lokal jika direktori publik memiliki dokumen lama
-      // yang tidak cocok dengan batasan field Firestore.
-      const privateProfile = {
-        uid: signedInUser.uid,
-        nama: updatedUser.nama || '',
-        namaLengkap: updatedUser.nama || '',
+      const profileData = {
+        namaPanggilan: updatedUser.namaPanggilan || '',
         tanggalLahir: updatedUser.tanggalLahir,
         ttl: updatedUser.ttl,
-        ...(updatedUser.usia !== undefined ? { usia: updatedUser.usia } : {}),
-        gudep: updatedUser.gudep || '',
-        satuan: updatedUser.satuan || '',
+        usia,
+        tempatLahir: updatedUser.tempatLahir || '',
+        nomorWA: updatedUser.nomorWA || '',
+        alamat: updatedUser.alamat || '',
+        motto: updatedUser.motto || '',
+        gudep: updatedUser.gudep || '10-035',
+        satuan: updatedUser.satuan || 'Putra',
         tingkat: updatedUser.tingkat || '',
         tingkatan: updatedUser.tingkatan || '',
         sangga: updatedUser.sangga || '',
         jabatan: updatedUser.jabatan || '',
-        nomorKta: updatedUser.nomorKta || '',
-        foto: updatedUser.foto || '',
-        fotoUrl: updatedUser.foto || '',
-        updatedAt
+        foto: updatedUser.foto || ''
       };
-      // Kirim hanya kolom profil yang boleh diedit anggota. Field hak akses
-      // tetap dikelola admin agar aturan Firestore tidak menolak seluruh simpanan.
-      if (new Blob([JSON.stringify(privateProfile)]).size > 900_000) {
-        throw Object.assign(new Error('Ukuran data profil terlalu besar.'), { code: 'resource-exhausted' });
-      }
-      await setDoc(doc(db, 'users', signedInUser.uid), privateProfile, { merge: true });
+      if (new Blob([JSON.stringify(profileData)]).size > 900_000) throw new Error('Ukuran data profil terlalu besar. Kurangi ukuran foto.');
+      const { data: currentProfile, error: readError } = await supabase
+        .from('member_profiles').select('profile_data').eq('id', signedInUser.id).single();
+      if (readError) throw readError;
+      const { error: profileError } = await supabase.from('member_profiles').update({
+        full_name: updatedUser.nama || '',
+        profile_data: { ...(currentProfile.profile_data || {}), ...profileData }
+      }).eq('id', signedInUser.id);
+      if (profileError) throw profileError;
+
+      const { error: directoryError } = await supabase.from('public_members').upsert({
+        uid: signedInUser.id,
+        nama: updatedUser.nama || '',
+        nama_lengkap: updatedUser.nama || '',
+        gudep: updatedUser.gudep || '10-035',
+        satuan: updatedUser.satuan || 'Putra',
+        tingkat: updatedUser.tingkat || updatedUser.tingkatan || '',
+        sangga: updatedUser.sangga || '',
+        jabatan: updatedUser.jabatan || '',
+        foto: updatedUser.foto || '',
+        foto_url: updatedUser.foto || ''
+      });
+      if (directoryError) throw directoryError;
+
       onUpdateUser(updatedUser);
       setForm(updatedUser);
       setPhotoPreview(updatedUser.foto);
 
-      try {
-        await setDoc(doc(db, 'public_members', signedInUser.uid), publicProfile, { merge: true });
-      } catch (directoryError) {
-        console.warn('[AkunView] Profil pribadi tersimpan; sinkronisasi direktori publik tertunda:', directoryError);
-      }
 
       setSaveSuccess('Perubahan profil berhasil disimpan.');
     } catch (error: any) {
       console.error('[AkunView] Gagal menyimpan profil:', error);
-      const code = String(error?.code || 'unknown').replace('firestore/', '');
-      const message = code === 'permission-denied'
-        ? 'Penyimpanan ditolak oleh aturan akses Firebase. Data profil belum tersimpan.'
+      const code = String(error?.code || 'unknown');
+      const message = code === 'permission-denied' || code === '42501'
+        ? 'Penyimpanan ditolak oleh kebijakan akses Supabase. Data profil belum tersimpan.'
         : code === 'unavailable' || code === 'deadline-exceeded'
-        ? 'Koneksi ke Firebase terputus. Periksa internet lalu coba simpan kembali.'
+        ? 'Koneksi ke Supabase terputus. Periksa internet lalu coba simpan kembali.'
         : code === 'resource-exhausted'
         ? 'Ukuran data profil terlalu besar. Kurangi ukuran foto lalu coba lagi.'
         : 'Profil belum berhasil disimpan. Silakan coba kembali.';
@@ -256,7 +246,7 @@ export const AkunView: React.FC<AkunViewProps> = ({
             {editable && <input type="file" accept="image/*" className="sr-only" onChange={(event) => { handlePhoto(event.target.files?.[0]); event.currentTarget.value = ''; }} aria-label="Ganti foto profil" />}
           </label>
           <h1 className="mb-1 text-center text-xl font-black tracking-tight text-slate-900">{form.nama || 'Nama Lengkap'}</h1>
-          <p className="mb-5 break-all text-center text-xs text-slate-500">{user.email || auth.currentUser?.email || 'Email belum tersedia'}</p>
+          <p className="mb-5 break-all text-center text-xs text-slate-500">{user.email || 'Email belum tersedia'}</p>
         </div>
 
         {editable ? (

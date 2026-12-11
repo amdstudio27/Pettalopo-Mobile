@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ProgramKerjaItem, KegiatanEvaluation, UserAccount } from '../../types';
-import { subscribeToKegiatanEvaluations } from '../../services/firebaseService';
+import { subscribeToKegiatanEvaluations } from '../../services/supabaseService';
 import { generateActivityReportWithAi, GeneratedReportNarrative } from '../../utils/aiReportGenerator';
 import { ShiningAmbalanLogo } from '../common/ShiningAmbalanLogo';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';

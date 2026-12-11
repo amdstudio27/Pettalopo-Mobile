@@ -32,7 +32,7 @@ export function computeScoutAge(birthDateStr: string) {
   };
 }
 
-export const GoogleAuthPortal: React.FC<PortalProps> = ({ open, onComplete, onLogout }) => {
+export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, onLogout }) => {
   const [mode, setMode] = useState<PortalMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

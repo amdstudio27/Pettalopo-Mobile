@@ -5,7 +5,6 @@ import {
 } from '../types';
 import { DEFAULT_PROGRAM_KERJA_ITEMS } from '../data/defaultProgramKerja';
 
-const noOp = () => {};
 const mapMember = (row: any): UserAccount => ({
   uid: row.uid,
   username: row.email?.split('@')[0] || row.uid,

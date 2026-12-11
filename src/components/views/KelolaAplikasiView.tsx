@@ -145,6 +145,11 @@ export const KelolaAplikasiView: React.FC<KelolaAplikasiViewProps> = ({ currentU
           <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold">{row.member_status}</span>
         </div>
         <p className="text-[11px] text-slate-600">Jenis: {row.member_type === 'purna_ambalan' ? 'Purna Ambalan' : 'Anggota Ambalan'} · Peran: {row.role} · NIA: {row.nia || 'Belum diberikan'}</p>
+        <p className="text-[10px] leading-relaxed text-slate-500">
+          {row.profile_data?.nomorWhatsApp ? 'WA: ' + row.profile_data.nomorWhatsApp + ' · ' : ''}
+          {row.profile_data?.tanggalLahir ? 'Lahir: ' + row.profile_data.tanggalLahir + ' · ' : ''}
+          {row.public?.gudep || ''}{row.public?.sangga ? ' · Sangga ' + row.public.sangga : ''}
+        </p>
         {row.member_status === 'pending' && <div className="space-y-2">
           <input value={niaDrafts[row.id] || ''} onChange={e => setNiaDrafts(current => ({ ...current, [row.id]: e.target.value }))} placeholder="Masukkan NIA untuk persetujuan" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"/>
           <div className="flex gap-2"><button disabled={saving} onClick={() => void handleApprove(row)} className="flex-1 rounded-xl bg-green-700 py-2.5 text-xs font-bold text-white disabled:opacity-50">Setujui</button><button disabled={saving} onClick={() => void handleReject(row)} className="flex-1 rounded-xl border border-red-200 bg-red-50 py-2.5 text-xs font-bold text-red-700 disabled:opacity-50">Tolak</button></div>

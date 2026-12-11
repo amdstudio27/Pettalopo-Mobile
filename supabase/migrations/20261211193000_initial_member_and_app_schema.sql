@@ -126,7 +126,7 @@ as $$
     select 1 from auth.users u
     where u.id = (select auth.uid()) and u.email_confirmed_at is not null
   );
-$;
+$$;
 
 create or replace function private.is_active_member()
 returns boolean
@@ -143,7 +143,7 @@ as $$
     select 1 from auth.users u
     where u.id = (select auth.uid()) and u.email_confirmed_at is not null
   );
-$;
+$$;
 
 revoke all on function private.is_admin() from public, anon;
 revoke all on function private.is_active_member() from public, anon;
@@ -237,7 +237,7 @@ begin
   new.updated_at := now();
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists protect_public_member_fields_trigger on public.public_members;
 create trigger protect_public_member_fields_trigger

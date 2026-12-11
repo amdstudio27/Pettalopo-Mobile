@@ -68,16 +68,13 @@ export default function App() {
   const [dewanPositions, setDewanPositions] = useState<Dewan8Position[]>(() => get8DewanPositions());
 
   // User Account State: Pertahankan login yang berhasil dari localStorage
-  const [user, setUser] = useState<UserAccount>(() => {
-    try {
-      const saved = localStorage.getItem('ambalan_user_account_v3');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.uid) return parsed;
-      }
-    } catch {}
-    return { ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Anggota Ambalan', role: 'anggota' };
-  });
+  const [user, setUser] = useState<UserAccount>(() => ({
+    ...DEFAULT_ADMIN_ACCOUNT,
+    uid: '',
+    email: '',
+    nama: 'Tamu Ambalan',
+    role: 'anggota'
+  }));
 
   // Pertahankan login: jangan buka modal login jika user sudah login / memiliki sesi
   // Wajib validasi sesi Supabase; data akun lokal hanya cache, bukan bukti login.
@@ -190,9 +187,13 @@ export default function App() {
 
 
 
-  // Cache the visible member profile and sync only after Supabase confirms its session.
+  // Remove the legacy local account cache; Supabase Auth is the only session authority.
   useEffect(() => {
-    localStorage.setItem('ambalan_user_account_v3', JSON.stringify(user));
+    localStorage.removeItem('ambalan_user_account_v3');
+  }, []);
+
+  // Sync safe profile fields only after Supabase confirms the active session.
+  useEffect(() => {
     if (!user.uid) return;
     void supabase.auth.getSession().then(({ data }) => {
       if (data.session?.user.id !== user.uid) return;

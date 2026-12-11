@@ -124,7 +124,7 @@ export async function syncUserProfile(user: UserAccount): Promise<void> {
   const { error } = await supabase.from('public_members').upsert(safe);
   if (error) throw error;
   const { error: profileError } = await supabase.from('member_profiles').update({
-    profile_data: { ...user, password: undefined }, full_name: user.nama || ''
+    profile_data: { ...user }, full_name: user.nama || ''
   }).eq('id', user.uid);
   if (profileError) throw profileError;
 }

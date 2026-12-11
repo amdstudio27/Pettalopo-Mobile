@@ -184,6 +184,7 @@ export const AkunView: React.FC<AkunViewProps> = ({
         jabatan: updatedUser.jabatan || '',
         foto: updatedUser.foto || ''
       };
+      if (new Blob([JSON.stringify(profileData)]).size > 900_000) throw new Error('Ukuran data profil terlalu besar. Kurangi ukuran foto.');
       const { data: currentProfile, error: readError } = await supabase
         .from('member_profiles').select('profile_data').eq('id', signedInUser.id).single();
       if (readError) throw readError;

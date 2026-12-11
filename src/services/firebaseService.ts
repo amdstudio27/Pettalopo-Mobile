@@ -44,13 +44,13 @@ export const DEFAULT_INITIAL_CHATS: ChatMessage[] = [];
 export async function seedDefaultMembers(): Promise<void> { return; }
 export async function seedDefaultChats(): Promise<void> { return; }
 
-export async function subscribeToActiveSession(callback: (session: AttendanceSession | null) => void, onError?: (err: unknown) => void) {
+export function subscribeToActiveSession(callback: (session: AttendanceSession | null) => void, onError?: (err: unknown) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('attendance_sessions').select('id,payload,is_open').eq('is_open', true).limit(1).maybeSingle();
     if (error) { onError?.(error); return callback(null); }
     callback(data ? { ...(data.payload as AttendanceSession), id: data.id, isOpen: data.is_open } : null);
   };
-  await load();
+  void load();
   const channel = supabase.channel('attendance-sessions').on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_sessions' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
@@ -65,13 +65,13 @@ export async function toggleAttendanceSession(sessionId: string, isOpen: boolean
   if (error) throw error;
 }
 
-export async function subscribeToSessionRecords(sessionId: string, callback: (records: AttendanceRecord[]) => void, onError?: (err: unknown) => void) {
+export function subscribeToSessionRecords(sessionId: string, callback: (records: AttendanceRecord[]) => void, onError?: (err: unknown) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('attendance_records').select('id,payload').eq('session_id', sessionId);
     if (error) { onError?.(error); return; }
     callback((data || []).map(row => ({ ...(row.payload as AttendanceRecord), id: row.id })));
   };
-  await load();
+  void load();
   const channel = supabase.channel('attendance-records-'+sessionId).on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'session_id=eq.'+sessionId }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
@@ -79,7 +79,7 @@ export async function subscribeToSessionRecords(sessionId: string, callback: (re
 export async function recordAttendance(record: Omit<AttendanceRecord, 'id'>, customId?: string): Promise<string> {
   const userId = record.userId || (await supabase.auth.getUser()).data.user?.id;
   if (!record.sessionId || !userId) throw new Error('Sesi presensi dan akun anggota wajib tersedia.');
-  const id = customId || record.id || record.sessionId+'_'+userId;
+  const id = customId || record.sessionId+'_'+userId;
   const payload = { ...record, userId, id, timestamp: record.timestamp || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
   const { error } = await supabase.from('attendance_records').upsert({ id, session_id: record.sessionId, user_id: userId, payload });
   if (error) throw error;
@@ -91,7 +91,7 @@ export async function seedDefaultProgramKerja(items: ProgramKerjaItem[]): Promis
   if (error) throw error;
 }
 
-export async function subscribeToProgramKerja(callback: (list: ProgramKerjaItem[]) => void, onError?: (err: unknown) => void) {
+export function subscribeToProgramKerja(callback: (list: ProgramKerjaItem[]) => void, onError?: (err: unknown) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('program_kerja').select('id,payload');
     if (error) { onError?.(error); return; }
@@ -99,7 +99,7 @@ export async function subscribeToProgramKerja(callback: (list: ProgramKerjaItem[
     const existing = new Set(items.map(item => item.id));
     callback(items.length < 24 ? [...items, ...DEFAULT_PROGRAM_KERJA_ITEMS.filter(item => !existing.has(item.id))] : items);
   };
-  await load();
+  void load();
   const channel = supabase.channel('program-kerja').on('postgres_changes', { event: '*', schema: 'public', table: 'program_kerja' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
@@ -148,24 +148,24 @@ export async function fetchUserProfile(uid: string): Promise<UserAccount | null>
   };
 }
 
-export async function subscribeToAllMembers(callback: (members: UserAccount[]) => void, onError?: (err: unknown) => void) {
+export function subscribeToAllMembers(callback: (members: UserAccount[]) => void, onError?: (err: unknown) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('public_members').select('*').order('nama');
     if (error) { onError?.(error); return; }
     callback((data || []).map(mapMember));
   };
-  await load();
+  void load();
   const channel = supabase.channel('public-members').on('postgres_changes', { event: '*', schema: 'public', table: 'public_members' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
 
-export async function subscribeToAmbalanChats(callback: (messages: ChatMessage[]) => void, onError?: (err: unknown) => void) {
+export function subscribeToAmbalanChats(callback: (messages: ChatMessage[]) => void, onError?: (err: unknown) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('ambalan_chats').select('id,payload').order('created_at_number');
     if (error) { onError?.(error); return; }
     callback((data || []).map(row => ({ ...(row.payload as ChatMessage), id: row.id })));
   };
-  await load();
+  void load();
   const channel = supabase.channel('ambalan-chats').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_chats' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
@@ -184,7 +184,7 @@ export async function updateAmbalanChatList(chatId: string, updatedListItems: im
   if (error) throw error;
 }
 
-export async function subscribeToActiveKegiatanSession(callback: (session: ActiveKegiatanSession | null) => void) {
+export function subscribeToActiveKegiatanSession(callback: (session: ActiveKegiatanSession | null) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('active_kegiatan').select('payload').eq('id', 'current_session').maybeSingle();
     if (error) {
@@ -193,7 +193,7 @@ export async function subscribeToActiveKegiatanSession(callback: (session: Activ
     }
     callback(data?.payload as ActiveKegiatanSession || null);
   };
-  await load();
+  void load();
   const channel = supabase.channel('active-kegiatan').on('postgres_changes', { event: '*', schema: 'public', table: 'active_kegiatan', filter: 'id=eq.current_session' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
@@ -218,7 +218,7 @@ export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Prom
   const { error } = await supabase.from('kegiatan_evaluations').upsert({ id: evalData.id, user_id: userId, payload: evalData, evaluation_timestamp: evalData.timestamp || Date.now() });
   if (error) throw error;
 }
-export async function subscribeToKegiatanEvaluations(callback: (evals: KegiatanEvaluation[]) => void) {
+export function subscribeToKegiatanEvaluations(callback: (evals: KegiatanEvaluation[]) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('kegiatan_evaluations').select('payload').order('evaluation_timestamp', { ascending: false });
     if (error) { callback([]); return; }
@@ -226,7 +226,7 @@ export async function subscribeToKegiatanEvaluations(callback: (evals: KegiatanE
     callback(rows);
     localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(rows));
   };
-  await load();
+  void load();
   const channel = supabase.channel('kegiatan-evaluations').on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
@@ -238,13 +238,13 @@ export async function addAmbalanNotification(notif: AmbalanNotificationItem): Pr
   const { error } = await supabase.from('ambalan_notifications').upsert({ id: notif.id, payload: notif, created_at_number: notif.createdAtNumber || Date.now() });
   if (error) throw error;
 }
-export async function subscribeToAmbalanNotifications(callback: (items: AmbalanNotificationItem[]) => void) {
+export function subscribeToAmbalanNotifications(callback: (items: AmbalanNotificationItem[]) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('ambalan_notifications').select('payload').order('created_at_number', { ascending: false });
     if (error) { callback([]); return; }
     callback((data || []).map(row => row.payload as AmbalanNotificationItem));
   };
-  await load();
+  void load();
   const channel = supabase.channel('ambalan-notifications').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_notifications' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }

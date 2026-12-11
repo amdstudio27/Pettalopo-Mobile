@@ -80,7 +80,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda
       </section>
       {showDewanWorkspace && (
         <button type="button" className="ruang-belajar-wide" onClick={() => onNavigateMenu?.('ruang_kerja_dewan')}>
-          <span className="ruang-belajar-wide-icon"><img src={`${import.meta.env.BASE_URL}assets/roda-dewan-8.png`} alt="" width={34} height={34} /></span>
+          <span className="ruang-belajar-wide-icon"><img src={`${import.meta.env.BASE_URL}assets/20261212_075346_0000.png`} alt="" width={34} height={34} /></span>
           <span className="ruang-belajar-wide-copy"><strong>Ruang Kerja Dewan Ambalan</strong><small>Pusat pengelolaan dan administrasi Dewan Ambalan</small></span>
           <ChevronRight size={19} />
         </button>

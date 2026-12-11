@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '../../lib/supabase';
 import { UserAccount } from '../../types';
 import { LOGO_IMAGE_PATH } from '../../data/scoutData';
@@ -10,6 +11,40 @@ type PortalProps = {
 };
 
 type PortalMode = 'login' | 'register' | 'reset';
+
+function isNetworkFailure(reason: any): boolean {
+  const name = String(reason?.name || '');
+  const message = String(reason?.message || '');
+  return reason instanceof TypeError || name === 'AuthRetryableFetchError'
+    || /failed to fetch|network request failed|networkerror|load failed|fetch failed/i.test(message);
+}
+
+function getAuthErrorMessage(reason: any, context: 'register' | 'login' | 'reset' | 'refresh'): string {
+  const code = String(reason?.code || '').toLowerCase();
+  const message = String(reason?.message || '').trim();
+  const status = Number(reason?.status || 0);
+  if (isNetworkFailure(reason)) {
+    if (context === 'register') return 'Koneksi ke server pendaftaran terputus sebelum server memberikan jawaban. Pendaftaran mungkin belum terkirim atau mungkin sudah diproses. Semua isian tetap tersimpan. Jangan daftar ulang dahulu; periksa status pendaftaran dengan tombol di bawah.';
+    return 'Aplikasi tidak dapat terhubung ke server Pettalopo. Periksa koneksi internet, lalu tarik halaman ke bawah untuk memeriksa kembali. Isian formulir tetap tersimpan.';
+  }
+  if (code === 'user_already_exists' || /user already registered|already registered|email.*already exists/i.test(message)) {
+    return 'Email ini sudah terdaftar. Silakan masuk menggunakan email dan kata sandi tersebut.';
+  }
+  if (code === 'email_not_confirmed' || /email not confirmed/i.test(message)) {
+    return 'Akun sudah dibuat, tetapi alamat email belum diverifikasi. Periksa kotak masuk atau folder spam untuk tautan verifikasi.';
+  }
+  if (code === 'invalid_credentials' || /invalid login credentials/i.test(message)) {
+    return context === 'login'
+      ? 'Email atau kata sandi tidak sesuai. Jika baru mendaftar, status pendaftaran belum dapat dipastikan. Jangan mendaftar ulang dahulu; periksa email atau gunakan pemulihan kata sandi.'
+      : 'Email atau kata sandi tidak sesuai. Periksa kembali data masuk Anda.';
+  }
+  if (status === 429 || /rate limit|too many requests/i.test(message)) return 'Terlalu banyak percobaan dalam waktu singkat. Tunggu beberapa menit sebelum mencoba kembali.';
+  if (status >= 500) return 'Server autentikasi Supabase sedang mengalami gangguan. Data formulir tetap tersimpan; coba periksa kembali beberapa saat lagi.';
+  if (/password.*(weak|short)|weak password/i.test(message)) return 'Kata sandi belum memenuhi ketentuan. Gunakan minimal 8 karakter.';
+  if (/invalid.*email|email.*invalid/i.test(message)) return 'Format alamat email tidak valid. Periksa kembali alamat email Anda.';
+  if (message && !/^failed to fetch$/i.test(message)) return message;
+  return context === 'register' ? 'Pendaftaran belum dapat diproses. Periksa koneksi dan data Anda; isian tetap tersimpan.' : 'Permintaan belum dapat diproses. Periksa koneksi dan data Anda.';
+}
 
 export function computeScoutAge(birthDateStr: string) {
   if (!birthDateStr) return null;
@@ -50,6 +85,9 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
+  const [registrationUncertain, setRegistrationUncertain] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const pullStartY = useRef<number | null>(null);
 
   const loadProfile = async () => {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -114,12 +152,14 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
       if (signInError) throw signInError;
       await loadProfile();
     } catch (reason: any) {
-      setError(reason?.message || 'Login gagal. Periksa email dan kata sandi.');
+      setError(getAuthErrorMessage(reason, 'login'));
     } finally { setLoading(false); }
   };
 
   const handleRegister = async (event: React.FormEvent) => {
-    event.preventDefault(); setLoading(true); setError(''); setMessage('');
+    event.preventDefault();
+    if (registrationUncertain) return;
+    setLoading(true); setError(''); setMessage('');
     if (password.length < 8) { setError('Kata sandi minimal 8 karakter.'); setLoading(false); return; }
     try {
       const { data, error: signUpError } = await supabase.auth.signUp({
@@ -144,13 +184,36 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
         }
       });
       if (signUpError) throw signUpError;
+      setRegistrationUncertain(false);
       if (!data.session) {
         setMessage('Pendaftaran diterima. Periksa email untuk verifikasi sebelum masuk. Setelah verifikasi, akun anggota menunggu persetujuan Admin Utama.');
       } else {
         await loadProfile();
       }
     } catch (reason: any) {
-      setError(reason?.message || 'Pendaftaran gagal. Periksa kembali data Anda.');
+      if (isNetworkFailure(reason)) setRegistrationUncertain(true);
+      setError(getAuthErrorMessage(reason, 'register'));
+    } finally { setLoading(false); }
+  };
+
+  const handleCheckRegistration = async () => {
+    setLoading(true); setError(''); setMessage('');
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password
+      });
+      if (signInError) throw signInError;
+      setRegistrationUncertain(false);
+      await loadProfile();
+    } catch (reason: any) {
+      const code = String(reason?.code || '').toLowerCase();
+      const raw = String(reason?.message || '');
+      if (code === 'email_not_confirmed' || /email not confirmed/i.test(raw)) {
+        setError('Akun sudah tercatat di server, tetapi email belum diverifikasi. Periksa kotak masuk atau folder spam. Jangan kirim pendaftaran lagi.');
+      } else {
+        setError(getAuthErrorMessage(reason, 'login'));
+      }
     } finally { setLoading(false); }
   };
 
@@ -162,7 +225,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
       });
       if (resetError) throw resetError;
       setMessage('Jika alamat email terdaftar, instruksi pemulihan kata sandi akan dikirim ke email tersebut.');
-    } catch (reason: any) { setError(reason?.message || 'Permintaan pemulihan gagal.'); }
+    } catch (reason: any) { setError(getAuthErrorMessage(reason, 'reset')); }
     finally { setLoading(false); }
   };
 
@@ -184,6 +247,29 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
     onLogout?.();
   };
 
+  const handlePortalTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.currentTarget.scrollTop > 0) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('input, textarea, select, button, a')) return;
+    pullStartY.current = event.touches[0]?.clientY ?? null;
+  };
+
+  const handlePortalTouchEnd = async (event: React.TouchEvent<HTMLDivElement>) => {
+    const startY = pullStartY.current;
+    const endY = event.changedTouches[0]?.clientY;
+    pullStartY.current = null;
+    if (startY === null || endY === undefined || endY - startY < 72 || event.currentTarget.scrollTop > 0 || refreshing) return;
+    setRefreshing(true); setError(''); setMessage('');
+    try {
+      const { error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      await loadProfile();
+      setMessage('Koneksi dan status sesi berhasil diperiksa. Isian formulir tetap tersimpan.');
+    } catch (reason: any) {
+      setError(getAuthErrorMessage(reason, 'refresh'));
+    } finally { setRefreshing(false); }
+  };
+
   if (!open) return null;
 
   const statusMessage = pendingStatus === 'pending'
@@ -194,9 +280,15 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
         ? 'Akun Anda ditangguhkan. Hubungi Admin Utama.'
         : 'Akun Anda belum aktif. Hubungi Admin Utama.';
 
-  return (
-    <div className="fixed inset-0 z-[100] overflow-y-auto bg-white flex items-center justify-center p-5">
-      <div className="w-full max-w-sm">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] overflow-y-auto overscroll-y-contain bg-white flex items-start justify-center p-5"
+      style={{ height: '100dvh', minHeight: '100%', paddingTop: 'calc(20px + var(--safe-top))', paddingBottom: 'calc(20px + var(--safe-bottom))', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain', touchAction: 'pan-y' }}
+      onTouchStart={handlePortalTouchStart}
+      onTouchEnd={handlePortalTouchEnd}
+    >
+      <div className="w-full max-w-sm py-2">
+        {refreshing && <p role="status" className="mb-3 w-full text-center text-xs font-semibold text-slate-500">Memeriksa koneksi dan status akun...</p>}
         <div className="flex flex-col items-center text-center mb-7">
           <img src={LOGO_IMAGE_PATH} alt="Logo Pettalopo" className="w-20 h-20 object-contain mb-3" />
           <h1 className="text-xl font-black text-slate-900">Pettalopo Mobile</h1>
@@ -238,9 +330,16 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
               </>}
               <input type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="Alamat email" autoComplete="email" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
               {mode !== 'reset' && <input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} placeholder="Kata sandi (minimal 8 karakter)" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />}
-              {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</p>}
-              {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{message}</p>}
-              <button disabled={loading} className="w-full rounded-xl bg-[#e51c24] py-3.5 text-sm font-bold text-white disabled:opacity-60">{loading ? 'Memproses...' : mode === 'login' ? 'Masuk ke Pettalopo' : mode === 'register' ? 'Daftar sebagai Anggota' : 'Kirim Tautan Pemulihan'}</button>
+              {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-700">{error}</p>}
+              {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-800">{message}</p>}
+              {mode === 'register' && registrationUncertain ? (
+                <div className="space-y-2">
+                  <button type="button" disabled={loading} onClick={handleCheckRegistration} className="w-full rounded-xl bg-[#e51c24] py-3.5 text-sm font-bold text-white disabled:opacity-60">{loading ? 'Memeriksa...' : 'Periksa status pendaftaran'}</button>
+                  <p className="text-center text-[11px] leading-relaxed text-slate-500">Jangan kirim formulir pendaftaran berulang kali. Pemeriksaan ini hanya mencoba masuk dan tidak membuat akun baru.</p>
+                </div>
+              ) : (
+                <button disabled={loading} className="w-full rounded-xl bg-[#e51c24] py-3.5 text-sm font-bold text-white disabled:opacity-60">{loading ? 'Memproses...' : mode === 'login' ? 'Masuk ke Pettalopo' : mode === 'register' ? 'Daftar sebagai Anggota' : 'Kirim Tautan Pemulihan'}</button>
+              )}
             </form>
             {mode === 'login' && <button type="button" onClick={() => { setMode('reset'); setError(''); setMessage(''); }} className="mt-3 w-full text-center text-xs font-semibold text-slate-500 underline">Lupa kata sandi?</button>}
             {mode === 'reset' && <button type="button" onClick={() => setMode('login')} className="mt-3 w-full text-center text-xs font-semibold text-slate-500 underline">Kembali ke login</button>}
@@ -248,6 +347,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
         )}
         <p className="mt-5 text-center text-[11px] leading-relaxed text-slate-400">Pendaftaran anggota memerlukan verifikasi email dan persetujuan Admin Utama. NIA diberikan setelah disetujui. Akses aplikasi diberikan setelah akun disetujui.</p>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

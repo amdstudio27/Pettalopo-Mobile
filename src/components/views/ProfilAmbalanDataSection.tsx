@@ -13,7 +13,7 @@ const EMPTY_PROFILE: AmbalanProfileData = {
   sekretaris: '', bendahara: '', pembina: '', kontak: ''
 };
 
-export const ProfilAmbalanFirestoreSection: React.FC<{
+export const ProfilAmbalanDataSection: React.FC<{
   isAdmin: boolean;
   onIdentityChange?: (identity: Pick<AmbalanProfileData, 'namaAmbalan' | 'gudepPutra' | 'gudepPutri'>) => void;
 }> = ({ isAdmin, onIdentityChange }) => {

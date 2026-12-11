@@ -29,7 +29,7 @@ import {
   subscribeToSessionRecords, 
   recordAttendance,
   subscribeToAllMembers
-} from '../../services/firebaseService';
+} from '../../services/supabaseService';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
 
 interface LatihanRutinViewProps {

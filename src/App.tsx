@@ -21,7 +21,6 @@ import { ChatAmbalanView } from './components/views/ChatAmbalanView';
 import { PengaturanView } from './components/views/PengaturanView';
 import { LaporanView } from './components/views/LaporanView';
 import { ComingSoonView } from './components/views/ComingSoonView';
-import { AmbalanAuthModal } from './components/auth/AmbalanAuthModal';
 import { KelolaAplikasiView } from './components/views/KelolaAplikasiView';
 import { ApkUpdater } from './components/ApkUpdater';
 import { supabase } from './lib/supabase';
@@ -51,7 +50,6 @@ export default function App() {
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const [selectedAgendaId, setSelectedAgendaId] = useState<string | null>(null);
   const [selectedDashboardMonthIndex, setSelectedDashboardMonthIndex] = useState<number | undefined>(undefined);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isAccountEditable, setIsAccountEditable] = useState(false);
   // Splash React singkat; portal login tetap dibuka setelah splash selesai.
   const [showPettalopoSplash, setShowPettalopoSplash] = useState(true);
@@ -167,10 +165,6 @@ export default function App() {
     let listener: { remove: () => Promise<void> } | undefined;
 
     CapacitorApp.addListener('backButton', () => {
-      if (isAuthModalOpen) {
-        setIsAuthModalOpen(false);
-        return;
-      }
       if (isNotificationsOpen) {
         setIsNotificationsOpen(false);
         return;
@@ -199,7 +193,7 @@ export default function App() {
       cancelled = true;
       if (listener) void listener.remove();
     };
-  }, [activeMenu, isAuthModalOpen, isNotificationsOpen, isQuickMenuOpen]);
+  }, [activeMenu, isNotificationsOpen, isQuickMenuOpen]);
 
 
 
@@ -556,18 +550,7 @@ export default function App() {
           notifications={[]}
         />
 
-        {/* Dedicated Ambalan Login / Register Modal */}
-        <AmbalanAuthModal
-          isOpen={isAuthModalOpen}
-          onClose={() => setIsAuthModalOpen(false)}
-          currentUser={user}
-          allMembers={allMembers}
-          onLoginSuccess={(loggedInUser) => {
-            setUser(loggedInUser);
-          }}
-        />
-
-        {/* Portal Login Google & Pendaftaran Profil Anggota Baru */}
+        {/* Portal Login Supabase dan Pendaftaran Anggota */}
         <GoogleAuthPortal
           open={isGooglePortalOpen && !showPettalopoSplash}
           onComplete={(loggedInUser) => {

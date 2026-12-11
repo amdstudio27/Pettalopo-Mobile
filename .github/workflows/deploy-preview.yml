@@ -51,7 +51,7 @@ jobs:
         env:
           VITE_BASE_PATH: /Pettalopo-Mobile/preview/
         run: |
-          bun run build
+          npm run build
           mkdir -p site/preview
           cp -R dist/. site/preview/
           touch site/.nojekyll

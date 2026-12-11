@@ -254,7 +254,7 @@ export const ChatAmbalanView: React.FC<ChatAmbalanViewProps> = ({
     const load = async () => {
       const { data, error } = await supabase
         .from('ambalan_chats')
-        .select('id,payload,created_at_number')
+        .select('id,payload,created_at_number,sender_id')
         .order('created_at_number', { ascending: true })
         .limit(120);
       if (error) {

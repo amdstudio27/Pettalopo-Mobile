@@ -139,6 +139,8 @@ export async function approveMember(uid: string, nia: string): Promise<void> {
     member_status: 'active', nia: nia.trim(), approved_at: new Date().toISOString(), approved_by: user.user.id
   }).eq('id', uid);
   if (error) throw error;
+  const { error: directoryError } = await supabase.from('public_members').update({ nia: nia.trim() }).eq('uid', uid);
+  if (directoryError) throw directoryError;
 }
 
 export async function rejectMember(uid: string): Promise<void> {

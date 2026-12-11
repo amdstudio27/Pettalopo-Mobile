@@ -1,0 +1,250 @@
+import { supabase } from '../lib/supabase';
+import {
+  ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount,
+  ChatMessage, ActiveKegiatanSession, KegiatanEvaluation, AmbalanNotificationItem
+} from '../types';
+import { DEFAULT_PROGRAM_KERJA_ITEMS } from '../data/defaultProgramKerja';
+
+const noOp = () => {};
+const mapMember = (row: any): UserAccount => ({
+  uid: row.uid,
+  username: row.email?.split('@')[0] || row.uid,
+  email: row.email || '',
+  nama: row.nama || row.nama_lengkap || 'Anggota Ambalan',
+  role: row.role === 'admin' ? 'admin' : row.role === 'dewan' || row.is_dewan ? 'dewan' : 'anggota',
+  isDewan: row.is_dewan === true,
+  dewanJabatan: row.dewan_jabatan || '',
+  gudep: row.gudep || '10-035',
+  satuan: row.satuan || 'Putra',
+  tingkat: row.tingkat || 'Calon Bantara',
+  sangga: row.sangga || 'Perintis',
+  jabatan: row.jabatan || 'Anggota Sangga',
+  nomorKta: row.nia || '',
+  foto: row.foto || row.foto_url || '',
+  createdAt: row.created_at || ''
+});
+
+export const DEFAULT_ADMIN_ACCOUNT: UserAccount = {
+  uid: '',
+  username: '',
+  email: '',
+  nama: 'Tamu Ambalan',
+  role: 'anggota',
+  gudep: '10-035',
+  satuan: 'Putra',
+  tingkat: 'Calon Bantara',
+  sangga: 'Perintis',
+  jabatan: 'Anggota Sangga',
+  nomorKta: '',
+  createdAt: ''
+};
+export const DEFAULT_SEED_MEMBERS: UserAccount[] = [];
+export const DEFAULT_INITIAL_CHATS: ChatMessage[] = [];
+
+export async function seedDefaultMembers(): Promise<void> { return; }
+export async function seedDefaultChats(): Promise<void> { return; }
+
+export function subscribeToActiveSession(callback: (session: AttendanceSession | null) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('attendance_sessions').select('id,payload,is_open').eq('is_open', true).limit(1).maybeSingle();
+    if (error) { onError?.(error); return callback(null); }
+    callback(data ? { ...(data.payload as AttendanceSession), id: data.id, isOpen: data.is_open } : null);
+  };
+  void load();
+  const channel = supabase.channel('attendance-sessions').on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_sessions' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export async function toggleAttendanceSession(sessionId: string, isOpen: boolean, sessionData?: Partial<AttendanceSession>): Promise<void> {
+  const { data: current } = await supabase.from('attendance_sessions').select('payload').eq('id', sessionId).maybeSingle();
+  const payload = { ...(current?.payload || {}), ...sessionData, id: sessionId, isOpen,
+    ...(isOpen ? { openedAt: new Date().toISOString() } : { closedAt: new Date().toISOString() }) };
+  const { error } = await supabase.from('attendance_sessions').upsert({
+    id: sessionId, payload, is_open: isOpen, opened_by: (await supabase.auth.getUser()).data.user?.id || null
+  });
+  if (error) throw error;
+}
+
+export function subscribeToSessionRecords(sessionId: string, callback: (records: AttendanceRecord[]) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('attendance_records').select('id,payload').eq('session_id', sessionId);
+    if (error) { onError?.(error); return; }
+    callback((data || []).map(row => ({ ...(row.payload as AttendanceRecord), id: row.id })));
+  };
+  void load();
+  const channel = supabase.channel('attendance-records-'+sessionId).on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'session_id=eq.'+sessionId }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export async function recordAttendance(record: Omit<AttendanceRecord, 'id'>, customId?: string): Promise<string> {
+  const userId = record.userId || (await supabase.auth.getUser()).data.user?.id;
+  if (!record.sessionId || !userId) throw new Error('Sesi presensi dan akun anggota wajib tersedia.');
+  const id = customId || record.sessionId+'_'+userId;
+  const payload = { ...record, userId, id, timestamp: record.timestamp || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
+  const { error } = await supabase.from('attendance_records').upsert({ id, session_id: record.sessionId, user_id: userId, payload });
+  if (error) throw error;
+  return id;
+}
+
+export async function seedDefaultProgramKerja(items: ProgramKerjaItem[]): Promise<void> {
+  const { error } = await supabase.from('program_kerja').upsert(items.map(item => ({ id: item.id, payload: item })));
+  if (error) throw error;
+}
+
+export function subscribeToProgramKerja(callback: (list: ProgramKerjaItem[]) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('program_kerja').select('id,payload');
+    if (error) { onError?.(error); return; }
+    const items = (data || []).map(row => ({ ...(row.payload as ProgramKerjaItem), id: row.id }));
+    const existing = new Set(items.map(item => item.id));
+    callback(items.length < 24 ? [...items, ...DEFAULT_PROGRAM_KERJA_ITEMS.filter(item => !existing.has(item.id))] : items);
+  };
+  void load();
+  const channel = supabase.channel('program-kerja').on('postgres_changes', { event: '*', schema: 'public', table: 'program_kerja' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export async function saveProgramKerjaItem(item: ProgramKerjaItem): Promise<void> {
+  const { error } = await supabase.from('program_kerja').upsert({ id: item.id, payload: item });
+  if (error) throw error;
+}
+export async function deleteProgramKerjaItem(id: string): Promise<void> {
+  const { error } = await supabase.from('program_kerja').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function syncUserProfile(user: UserAccount): Promise<void> {
+  if (!user.uid) return;
+  const safe = {
+    uid: user.uid, nama: user.nama || '', nama_lengkap: user.nama || '',
+    gudep: user.gudep || '', satuan: user.satuan || '', tingkat: user.tingkat || '',
+    sangga: user.sangga || '', jabatan: user.jabatan || '',
+    foto: user.foto || '', foto_url: user.foto || ''
+  };
+  const { error } = await supabase.from('public_members').upsert(safe);
+  if (error) throw error;
+  const { error: profileError } = await supabase.from('member_profiles').update({
+    profile_data: { ...user, password: undefined }, full_name: user.nama || ''
+  }).eq('id', user.uid);
+  if (profileError) throw profileError;
+}
+
+export async function registerAmbalanUser(_userData: Omit<UserAccount, 'uid'> & { uid?: string }): Promise<UserAccount> {
+  throw new Error('Pendaftaran menggunakan email dan kata sandi melalui Supabase Auth.');
+}
+export async function deleteUserAccount(_uid: string): Promise<void> {
+  throw new Error('Penghapusan akun Auth harus dilakukan melalui proses admin server yang aman.');
+}
+
+export async function fetchUserProfile(uid: string): Promise<UserAccount | null> {
+  const { data: profile, error } = await supabase.from('member_profiles').select('*').eq('id', uid).maybeSingle();
+  if (error) throw error;
+  if (!profile) return null;
+  const { data: directory } = await supabase.from('public_members').select('*').eq('uid', uid).maybeSingle();
+  return { ...mapMember({ ...(directory || {}), uid, email: profile.email, nia: profile.nia, created_at: profile.created_at }),
+    ...(profile.profile_data || {}), uid, email: profile.email, nama: directory?.nama || profile.full_name,
+    role: profile.role === 'admin' ? 'admin' : profile.role === 'dewan' ? 'dewan' : 'anggota',
+    nomorKta: profile.nia || ''
+  };
+}
+
+export function subscribeToAllMembers(callback: (members: UserAccount[]) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('public_members').select('*').order('nama');
+    if (error) { onError?.(error); return; }
+    callback((data || []).map(mapMember));
+  };
+  void load();
+  const channel = supabase.channel('public-members').on('postgres_changes', { event: '*', schema: 'public', table: 'public_members' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export function subscribeToAmbalanChats(callback: (messages: ChatMessage[]) => void, onError?: (err: unknown) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('ambalan_chats').select('id,payload').order('created_at_number');
+    if (error) { onError?.(error); return; }
+    callback((data || []).map(row => ({ ...(row.payload as ChatMessage), id: row.id })));
+  };
+  void load();
+  const channel = supabase.channel('ambalan-chats').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_chats' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export async function sendAmbalanChatMessage(message: ChatMessage): Promise<void> {
+  const userId = (await supabase.auth.getUser()).data.user?.id;
+  if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
+  const { error } = await supabase.from('ambalan_chats').insert({ id: message.id, sender_id: userId, payload: message, created_at_number: message.createdAtNumber || Date.now() });
+  if (error) throw error;
+}
+export async function updateAmbalanChatList(chatId: string, updatedListItems: import('../types').ChatListItem[], bumpToBottom = true): Promise<void> {
+  const { data, error: readError } = await supabase.from('ambalan_chats').select('payload').eq('id', chatId).single();
+  if (readError) throw readError;
+  const payload = { ...(data.payload as ChatMessage), listItems: updatedListItems, timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }), ...(bumpToBottom ? { createdAtNumber: Date.now() } : {}) };
+  const { error } = await supabase.from('ambalan_chats').update({ payload, created_at_number: payload.createdAtNumber }).eq('id', chatId);
+  if (error) throw error;
+}
+
+export function subscribeToActiveKegiatanSession(callback: (session: ActiveKegiatanSession | null) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('active_kegiatan').select('payload').eq('id', 'current_session').maybeSingle();
+    if (error) {
+      const saved = localStorage.getItem('pettalopo_active_kegiatan');
+      callback(saved ? JSON.parse(saved) : null); return;
+    }
+    callback(data?.payload as ActiveKegiatanSession || null);
+  };
+  void load();
+  const channel = supabase.channel('active-kegiatan').on('postgres_changes', { event: '*', schema: 'public', table: 'active_kegiatan', filter: 'id=eq.current_session' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+export async function saveActiveKegiatanSession(session: ActiveKegiatanSession): Promise<void> {
+  localStorage.setItem('pettalopo_active_kegiatan', JSON.stringify(session));
+  const { error } = await supabase.from('active_kegiatan').upsert({ id: 'current_session', payload: session });
+  if (error) throw error;
+}
+export async function stopActiveKegiatanSession(): Promise<void> {
+  localStorage.removeItem('pettalopo_active_kegiatan');
+  const { error } = await supabase.from('active_kegiatan').delete().eq('id', 'current_session');
+  if (error) throw error;
+}
+
+export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Promise<void> {
+  const userId = (await supabase.auth.getUser()).data.user?.id;
+  if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
+  const saved = localStorage.getItem('pettalopo_evaluations_list');
+  let current: KegiatanEvaluation[] = saved ? JSON.parse(saved) : [];
+  current = [evalData, ...current.filter(e => !(e.kegiatanId === evalData.kegiatanId && e.memberName === evalData.memberName))];
+  localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(current));
+  const { error } = await supabase.from('kegiatan_evaluations').upsert({ id: evalData.id, user_id: userId, payload: evalData, evaluation_timestamp: evalData.timestamp || Date.now() });
+  if (error) throw error;
+}
+export function subscribeToKegiatanEvaluations(callback: (evals: KegiatanEvaluation[]) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('kegiatan_evaluations').select('payload').order('evaluation_timestamp', { ascending: false });
+    if (error) { callback([]); return; }
+    const rows = (data || []).map(row => row.payload as KegiatanEvaluation);
+    callback(rows);
+    localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(rows));
+  };
+  void load();
+  const channel = supabase.channel('kegiatan-evaluations').on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export async function addAmbalanNotification(notif: AmbalanNotificationItem): Promise<void> {
+  const saved = localStorage.getItem('pettalopo_notifications_list');
+  const current: AmbalanNotificationItem[] = saved ? JSON.parse(saved) : [];
+  localStorage.setItem('pettalopo_notifications_list', JSON.stringify([notif, ...current.filter(item => item.id !== notif.id)]));
+  const { error } = await supabase.from('ambalan_notifications').upsert({ id: notif.id, payload: notif, created_at_number: notif.createdAtNumber || Date.now() });
+  if (error) throw error;
+}
+export function subscribeToAmbalanNotifications(callback: (items: AmbalanNotificationItem[]) => void) {
+  const load = async () => {
+    const { data, error } = await supabase.from('ambalan_notifications').select('payload').order('created_at_number', { ascending: false });
+    if (error) { callback([]); return; }
+    callback((data || []).map(row => row.payload as AmbalanNotificationItem));
+  };
+  void load();
+  const channel = supabase.channel('ambalan-notifications').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_notifications' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}

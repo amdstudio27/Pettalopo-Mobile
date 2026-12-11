@@ -28,12 +28,12 @@ import { GoogleAuthPortal } from './components/auth/GoogleAuthPortal';
 
 import { ActiveMenu, ProgramKerjaItem, UserAccount } from './types';
 import { get8DewanPositions, subscribeTo8DewanPositions, Dewan8Position, isUserInDewan } from './data/dewanStructure';
-import { 
-  subscribeToProgramKerja, 
-  syncUserProfile, 
+import {
+  subscribeToProgramKerja,
+  syncUserProfile,
   subscribeToAllMembers,
-  DEFAULT_ADMIN_ACCOUNT 
-} from './services/firebaseService';
+  DEFAULT_ADMIN_ACCOUNT
+} from './services/supabaseService';
 import { DEFAULT_PROGRAM_KERJA_ITEMS } from './data/defaultProgramKerja';
 
 export default function App() {
@@ -139,24 +139,17 @@ export default function App() {
     setIsQuickMenuOpen(false);
   };
 
-  // Pantau sesi autentikasi Firebase; pertahankan login yang telah berhasil
+  // Pantau sesi Supabase Auth.
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      const hasGoogleProvider = !!firebaseUser
-        && !firebaseUser.isAnonymous
-        && firebaseUser.providerData?.some((provider) => provider.providerId === 'google.com');
-
-      if (hasGoogleProvider) {
-        // GoogleAuthPortal harus menyelesaikan pemeriksaan profil Firestore sebelum ditutup.
-        console.info('[AUTH_FLOW] App: sesi Google terdeteksi; menunggu pemeriksaan profil.');
-      } else {
-        // Sesi anonim/cache lokal bukan login; wajib melalui Google Sign-In AI Studio.
-        console.info('[AUTH_FLOW] App: sesi Google tidak tersedia; portal login dibuka.');
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
         setIsGooglePortalOpen(true);
+        setUser({ ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Tamu Ambalan', role: 'anggota' });
       }
     });
-    return unsubscribe;
+    return () => subscription.unsubscribe();
   }, []);
+
 
   // Android hardware/system back button: close overlays first, then return to Home.
   // Pressing Back again while already on Home exits the native application.

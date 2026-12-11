@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ProfilAmbalanDataSection } from './ProfilAmbalanFirestoreSection';
+import { ProfilAmbalanDataSection } from './ProfilAmbalanDataSection';
 import { Shield, Sparkles, BookOpen, Users, Compass, ChevronRight, Award, Flame } from 'lucide-react';
 import { LOGO_IMAGE_PATH, FILOSOFI_LOGO, SEJARAH_TOKOH } from '../../data/scoutData';
 import { ShiningAmbalanLogo } from '../common/ShiningAmbalanLogo';
@@ -74,7 +74,7 @@ export const ProfilAmbalanView: React.FC<ProfilAmbalanViewProps> = ({ allMembers
         </div>
       </div>
 
-      <ProfilAmbalanFirestoreSection isAdmin={isAdmin} onIdentityChange={setAmbalanIdentity} />
+      <ProfilAmbalanDataSection isAdmin={isAdmin} onIdentityChange={setAmbalanIdentity} />
 
       {/* Interactive Emblem Explorer (Klik Elemen Lambang) */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border-2 border-slate-100 shadow-xs space-y-3">

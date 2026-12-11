@@ -11,6 +11,7 @@ interface HomeViewProps {
   onNavigateMenu?: (menu: ActiveMenu) => void;
   onOpenAgenda?: (agendaId: string) => void;
   user?: UserAccount;
+  showDewanWorkspace?: boolean;
   programKerjaList?: ProgramKerjaItem[];
   onOpenMonthDetails?: (monthIndex: number, year: number) => void;
 }
@@ -24,7 +25,7 @@ const exploreLinks: { title: string; description: string; icon: React.ReactNode;
   { title: 'Dewan Ambalan', description: 'Pengurus Dewan Ambalan saat ini', icon: <Crown size={20} />, menu: 'dewan_ambalan' },
 ];
 
-export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda, onOpenMonthDetails, programKerjaList = [] }) => {
+export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda, onOpenMonthDetails, programKerjaList = [], showDewanWorkspace = false }) => {
   const today = useMemo(() => new Date(), []);
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth();
@@ -77,6 +78,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda
           </button>
         </div>
       </section>
+      {showDewanWorkspace && (
+        <button type="button" className="ruang-belajar-wide" onClick={() => onNavigateMenu?.('ruang_kerja_dewan')}>
+          <span className="ruang-belajar-wide-icon"><img src={`${import.meta.env.BASE_URL}assets/roda-dewan-8.png`} alt="" width={34} height={34} /></span>
+          <span className="ruang-belajar-wide-copy"><strong>Ruang Kerja Dewan Ambalan</strong><small>Pusat pengelolaan dan administrasi Dewan Ambalan</small></span>
+          <ChevronRight size={19} />
+        </button>
+      )}
       <section className="landing-section">
         <div className="section-heading">
           <div><h2>Kegiatan dan Latihan Bulan Ini</h2></div>

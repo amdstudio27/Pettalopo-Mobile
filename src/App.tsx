@@ -24,7 +24,7 @@ import { ComingSoonView } from './components/views/ComingSoonView';
 import { KelolaAplikasiView } from './components/views/KelolaAplikasiView';
 import { ApkUpdater } from './components/ApkUpdater';
 import { supabase } from './lib/supabase';
-import { GoogleAuthPortal } from './components/auth/GoogleAuthPortal';
+import { GoogleAuthPortal } from './components/auth/SupabaseAuthPortal';
 
 import { ActiveMenu, ProgramKerjaItem, UserAccount } from './types';
 import { get8DewanPositions, subscribeTo8DewanPositions, Dewan8Position, isUserInDewan } from './data/dewanStructure';

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ProfilAmbalanFirestoreSection } from './ProfilAmbalanFirestoreSection';
+import { ProfilAmbalanDataSection } from './ProfilAmbalanFirestoreSection';
 import { Shield, Sparkles, BookOpen, Users, Compass, ChevronRight, Award, Flame } from 'lucide-react';
 import { LOGO_IMAGE_PATH, FILOSOFI_LOGO, SEJARAH_TOKOH } from '../../data/scoutData';
 import { ShiningAmbalanLogo } from '../common/ShiningAmbalanLogo';

@@ -80,8 +80,8 @@ export default function App() {
   });
 
   // Pertahankan login: jangan buka modal login jika user sudah login / memiliki sesi
-  // Wajib validasi sesi Firebase; data akun lokal hanya cache, bukan bukti login.
-  const [isGooglePortalOpen, setIsGooglePortalOpen] = useState(true);
+  // Wajib validasi sesi Supabase; data akun lokal hanya cache, bukan bukti login.
+  const [isAuthPortalOpen, setIsAuthPortalOpen] = useState(true);
   const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
   const [refreshSequence, setRefreshSequence] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -106,7 +106,7 @@ export default function App() {
 
   const isAdmin = user.role === 'admin' && user.email?.toLowerCase() === 'amirmadda10@gmail.com';
   const profilePhoto = user.foto || (user as any).fotoUrl || (user as any).photoURL || (user as any).photo || (user as any).avatarUrl || '';
-  const isGoogleSignedIn = !isGooglePortalOpen && !!user.uid;
+  const isSignedIn = !isAuthPortalOpen && !!user.uid;
   const profileName = user.nama && !['Anggota Ambalan', 'Tamu Ambalan'].includes(user.nama)
     ? user.nama
     : user.nama || 'Anggota Ambalan';
@@ -134,7 +134,7 @@ export default function App() {
     }
     localStorage.removeItem('ambalan_user_account_v3');
     setUser({ ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Tamu Ambalan', role: 'anggota' });
-    setIsGooglePortalOpen(true);
+    setIsAuthPortalOpen(true);
     setActiveMenu('home');
     setIsQuickMenuOpen(false);
   };
@@ -143,7 +143,7 @@ export default function App() {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) {
-        setIsGooglePortalOpen(true);
+        setIsAuthPortalOpen(true);
         setUser({ ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Tamu Ambalan', role: 'anggota' });
       }
     });
@@ -190,14 +190,16 @@ export default function App() {
 
 
 
-  // Cache the visible member profile and sync safe profile fields to Supabase.
+  // Cache the visible member profile and sync only after Supabase confirms its session.
   useEffect(() => {
     localStorage.setItem('ambalan_user_account_v3', JSON.stringify(user));
-    if (user.uid) {
-      syncUserProfile(user).catch((error) => {
+    if (!user.uid) return;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user.id !== user.uid) return;
+      return syncUserProfile(user).catch((error) => {
         console.error('Authenticated profile sync failed:', error);
       });
-    }
+    });
   }, [user]);
 
   // Persist program kerja locally
@@ -210,7 +212,7 @@ export default function App() {
     return subscribeTo8DewanPositions(setDewanPositions);
   }, [user.uid, refreshSequence]);
 
-  // Read the public member directory after Firebase Anonymous Auth is ready.
+  // Read the approved member directory after Supabase Auth is ready.
   useEffect(() => {
     if (!user.uid) {
       setAllMembers([]);
@@ -238,7 +240,7 @@ export default function App() {
     };
   }, [user.uid, refreshSequence]);
 
-  // Shared program data is read after Firebase Anonymous Auth is ready.
+  // Shared program data is read after Supabase Auth is ready.
   useEffect(() => {
     if (!user.uid) return;
 
@@ -312,15 +314,15 @@ export default function App() {
         {/* Dynamic Main Body Scroll View */}
         {activeMenu === 'home' && (
         <header className="pettalopo-topbar pettalopo-topbar-home">
-          <button type="button" className="pettalopo-member-shortcut" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-label={isGoogleSignedIn ? "Buka Profil Saya" : "Masuk ke akun"}>
+          <button type="button" className="pettalopo-member-shortcut" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-label={isSignedIn ? "Buka Profil Saya" : "Masuk ke akun"}>
             <span className="pettalopo-member-avatar">
-              {isGoogleSignedIn && profilePhoto && !profilePhotoFailed
+              {isSignedIn && profilePhoto && !profilePhotoFailed
                 ? <img src={profilePhoto} alt="" referrerPolicy="no-referrer" onError={() => setProfilePhotoFailed(true)} />
-                : <span aria-hidden="true">{isGoogleSignedIn ? profileName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() : 'M'}</span>}
+                : <span aria-hidden="true">{isSignedIn ? profileName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() : 'M'}</span>}
             </span>
             <span className="pettalopo-member-meta">
-              <strong>{isGoogleSignedIn ? profileName : 'Masuk'}</strong>
-              {isGoogleSignedIn && <small>{profileRole}</small>}
+              <strong>{isSignedIn ? profileName : 'Masuk'}</strong>
+              {isSignedIn && <small>{profileRole}</small>}
             </span>
           </button>
           <div className="pettalopo-overflow-wrap">
@@ -545,10 +547,10 @@ export default function App() {
 
         {/* Portal Login Supabase dan Pendaftaran Anggota */}
         <SupabaseAuthPortal
-          open={isGooglePortalOpen && !showPettalopoSplash}
+          open={isAuthPortalOpen && !showPettalopoSplash}
           onComplete={(loggedInUser) => {
             setUser(loggedInUser);
-            setIsGooglePortalOpen(false);
+            setIsAuthPortalOpen(false);
           }}
           onLogout={handleLogout}
         />

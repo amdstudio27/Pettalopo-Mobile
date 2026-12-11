@@ -140,7 +140,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
             member_type: computeScoutAge(birthDate)?.status || 'anggota_ambalan',
             tingkat: computeScoutAge(birthDate)?.tingkat || 'Calon Bantara'
           },
-          emailRedirectTo: window.location.origin + import.meta.env.BASE_URL
+          emailRedirectTo: import.meta.env.VITE_SUPABASE_AUTH_REDIRECT_URL || 'https://amdstudio27.github.io/Pettalopo-Mobile/'
         }
       });
       if (signUpError) throw signUpError;
@@ -158,7 +158,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
     event.preventDefault(); setLoading(true); setError(''); setMessage('');
     try {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        redirectTo: window.location.origin + import.meta.env.BASE_URL
+        redirectTo: import.meta.env.VITE_SUPABASE_AUTH_REDIRECT_URL || 'https://amdstudio27.github.io/Pettalopo-Mobile/'
       });
       if (resetError) throw resetError;
       setMessage('Jika alamat email terdaftar, instruksi pemulihan kata sandi akan dikirim ke email tersebut.');

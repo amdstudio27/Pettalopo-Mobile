@@ -150,9 +150,17 @@ export async function fetchUserProfile(uid: string): Promise<UserAccount | null>
 
 export function subscribeToAllMembers(callback: (members: UserAccount[]) => void, onError?: (err: unknown) => void) {
   const load = async () => {
+    const { data: authData } = await supabase.auth.getUser();
     const { data, error } = await supabase.from('public_members').select('*').order('nama');
     if (error) { onError?.(error); return; }
-    callback((data || []).map(mapMember));
+    let visible = data || [];
+    if (authData.user?.email?.toLowerCase() === 'amirmadda10@gmail.com') {
+      const { data: activeProfiles, error: profileError } = await supabase.from('member_profiles').select('id').eq('member_status', 'active');
+      if (profileError) { onError?.(profileError); return; }
+      const activeIds = new Set((activeProfiles || []).map(row => row.id));
+      visible = visible.filter(row => activeIds.has(row.uid));
+    }
+    callback(visible.map(mapMember));
   };
   void load();
   const channel = supabase.channel('public-members').on('postgres_changes', { event: '*', schema: 'public', table: 'public_members' }, load).subscribe();

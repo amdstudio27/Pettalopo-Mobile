@@ -122,8 +122,11 @@ as $$
     where p.id = (select auth.uid())
       and p.role = 'admin'
       and p.member_status = 'active'
+  ) and exists (
+    select 1 from auth.users u
+    where u.id = (select auth.uid()) and u.email_confirmed_at is not null
   );
-$$;
+$;
 
 create or replace function private.is_active_member()
 returns boolean
@@ -136,8 +139,11 @@ as $$
     select 1 from public.member_profiles p
     where p.id = (select auth.uid())
       and p.member_status = 'active'
+  ) and exists (
+    select 1 from auth.users u
+    where u.id = (select auth.uid()) and u.email_confirmed_at is not null
   );
-$$;
+$;
 
 revoke all on function private.is_admin() from public, anon;
 revoke all on function private.is_active_member() from public, anon;
@@ -174,11 +180,9 @@ begin
   )
   on conflict (id) do nothing;
 
-  if is_primary_admin then
-    insert into public.public_members (uid, nama, nama_lengkap, role)
-    values (new.id, profile_name, profile_name, 'admin')
-    on conflict (uid) do nothing;
-  end if;
+  insert into public.public_members (uid, nama, nama_lengkap, role)
+  values (new.id, profile_name, profile_name, case when is_primary_admin then 'admin' else 'anggota' end)
+  on conflict (uid) do nothing;
 
   return new;
 end;
@@ -215,6 +219,30 @@ drop trigger if exists protect_member_profile_fields_trigger on public.member_pr
 create trigger protect_member_profile_fields_trigger
   before update on public.member_profiles
   for each row execute function private.protect_member_profile_fields();
+
+create or replace function private.protect_public_member_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if (select auth.uid()) = old.uid and not private.is_admin() then
+    if new.role is distinct from old.role
+      or new.is_dewan is distinct from old.is_dewan
+      or new.dewan_jabatan is distinct from old.dewan_jabatan then
+      raise exception 'Role and Dewan assignment can only be changed by Admin Utama';
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+drop trigger if exists protect_public_member_fields_trigger on public.public_members;
+create trigger protect_public_member_fields_trigger
+  before update on public.public_members
+  for each row execute function private.protect_public_member_fields();
 
 alter table public.member_profiles enable row level security;
 alter table public.public_members enable row level security;

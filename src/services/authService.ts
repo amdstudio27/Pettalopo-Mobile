@@ -99,7 +99,7 @@ export async function updateSandiAmbalan(_newSandi: string, _adminUid: string): 
   throw new Error('Sandi bersama sudah tidak digunakan. Anggota memakai email dan kata sandi masing-masing.');
 }
 
-export async function subscribeAllUsers(callback: (users: UserProfile[]) => void) {
+export function subscribeAllUsers(callback: (users: UserProfile[]) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('member_profiles').select('*').order('created_at', { ascending: false });
     if (error) { console.error('Gagal memuat anggota:', error); return; }

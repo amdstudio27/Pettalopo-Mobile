@@ -1,5 +1,4 @@
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { supabase } from '../lib/supabase';
 import { UserAccount } from '../types';
 
 export interface Dewan8Position {
@@ -23,76 +22,58 @@ export const DEFAULT_8_DEWAN: Dewan8Position[] = [
 ];
 
 const STORAGE_KEY = 'pettalopo_8_dewan_kepengurusan_v1';
-const CONFIG_REF = doc(db, 'config', 'dewan_kepengurusan');
-
 function normalizePositions(value: unknown): Dewan8Position[] {
   if (!Array.isArray(value)) return DEFAULT_8_DEWAN;
-  return DEFAULT_8_DEWAN.map((base) => {
+  return DEFAULT_8_DEWAN.map(base => {
     const saved = value.find((item: any) => item?.id === base.id);
-    if (!saved) return base;
-    return {
+    return saved ? {
       ...base,
-      memberName: typeof saved.memberName === 'string' && saved.memberName.trim()
-        ? saved.memberName
-        : 'Belum ditetapkan',
+      memberName: typeof saved.memberName === 'string' && saved.memberName.trim() ? saved.memberName : 'Belum ditetapkan',
       ...(typeof saved.memberUid === 'string' && saved.memberUid ? { memberUid: saved.memberUid } : {}),
       ...(typeof saved.sangga === 'string' && saved.sangga ? { sangga: saved.sangga } : {})
-    };
+    } : base;
   });
 }
 
-// Data delapan posisi dibagikan melalui Firestore agar seluruh perangkat memakai susunan yang sama.
 export function subscribeTo8DewanPositions(callback: (positions: Dewan8Position[]) => void) {
-  return onSnapshot(
-    CONFIG_REF,
-    (snapshot) => {
-      const positions = snapshot.exists()
-        ? normalizePositions(snapshot.data().positions)
-        : DEFAULT_8_DEWAN;
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(positions)); } catch {}
-      callback(positions);
-    },
-    () => {
-      // Cache hanya menjadi cadangan saat jaringan/Firestore sedang tidak tersedia.
-      try {
-        const cached = localStorage.getItem(STORAGE_KEY);
-        callback(cached ? normalizePositions(JSON.parse(cached)) : DEFAULT_8_DEWAN);
-      } catch {
-        callback(DEFAULT_8_DEWAN);
-      }
+  const load = async () => {
+    const { data, error } = await supabase.from('ambalan_config').select('payload').eq('config_key', 'dewan_kepengurusan').maybeSingle();
+    if (error) {
+      try { const cached = localStorage.getItem(STORAGE_KEY); callback(cached ? normalizePositions(JSON.parse(cached)) : DEFAULT_8_DEWAN); }
+      catch { callback(DEFAULT_8_DEWAN); }
+      return;
     }
-  );
+    const positions = normalizePositions(data?.payload?.positions);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(positions)); } catch {}
+    callback(positions);
+  };
+  void load();
+  const channel = supabase.channel('dewan-positions').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_config', filter: 'config_key=eq.dewan_kepengurusan' }, load).subscribe();
+  return () => { void supabase.removeChannel(channel); };
 }
 
 export async function save8DewanPositions(positions: Dewan8Position[], updatedBy?: string): Promise<void> {
   const normalized = normalizePositions(positions);
-  await setDoc(CONFIG_REF, {
-    positions: normalized,
-    updatedAt: Date.now(),
-    updatedBy: updatedBy || ''
-  }, { merge: true });
+  const { error } = await supabase.from('ambalan_config').upsert({
+    config_key: 'dewan_kepengurusan', payload: { positions: normalized },
+    updated_by: updatedBy || (await supabase.auth.getUser()).data.user?.id || null
+  });
+  if (error) throw error;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); } catch {}
 }
 
 export function get8DewanPositions(): Dewan8Position[] {
   if (typeof window === 'undefined') return DEFAULT_8_DEWAN;
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return normalizePositions(JSON.parse(saved));
-  } catch {}
-  return DEFAULT_8_DEWAN;
+  try { const saved = localStorage.getItem(STORAGE_KEY); return saved ? normalizePositions(JSON.parse(saved)) : DEFAULT_8_DEWAN; }
+  catch { return DEFAULT_8_DEWAN; }
 }
-
 export function isUserInDewan(user?: UserAccount, positions?: Dewan8Position[]): boolean {
   if (!user) return false;
-  if (user.role === 'admin' && user.email?.toLowerCase() === 'miralifa19@gmail.com') return true;
-  const list = positions || get8DewanPositions();
-  return Boolean(user.uid && list.some((position) => position.memberUid === user.uid));
+  if (user.role === 'admin' && user.email?.toLowerCase() === 'amirmadda10@gmail.com') return true;
+  return Boolean(user.uid && (positions || get8DewanPositions()).some(position => position.memberUid === user.uid));
 }
-
 export function getUserDewanJabatan(user?: UserAccount, positions?: Dewan8Position[]): string | null {
   if (!user) return null;
-  const list = positions || get8DewanPositions();
-  const found = user.uid ? list.find((position) => position.memberUid === user.uid) : undefined;
-  return found?.jabatan || (user.role === 'admin' ? 'Pembina / Admin' : null);
+  const found = user.uid ? (positions || get8DewanPositions()).find(position => position.memberUid === user.uid) : undefined;
+  return found?.jabatan || (user.role === 'admin' ? 'Admin Utama' : null);
 }

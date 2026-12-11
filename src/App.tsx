@@ -24,10 +24,7 @@ import { ComingSoonView } from './components/views/ComingSoonView';
 import { AmbalanAuthModal } from './components/auth/AmbalanAuthModal';
 import { KelolaAplikasiView } from './components/views/KelolaAplikasiView';
 import { ApkUpdater } from './components/ApkUpdater';
-import { onAuthStateChanged, signOut as webSignOut } from 'firebase/auth';
-import { auth } from './firebase/config';
-import { Capacitor } from '@capacitor/core';
-import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { supabase } from './lib/supabase';
 import { GoogleAuthPortal } from './components/auth/GoogleAuthPortal';
 
 import { ActiveMenu, ProgramKerjaItem, UserAccount } from './types';
@@ -109,12 +106,12 @@ export default function App() {
     return DEFAULT_PROGRAM_KERJA_ITEMS;
   });
 
-  const isAdmin = user.role === 'admin' || user.email?.toLowerCase() === 'miralifa19@gmail.com' || auth.currentUser?.email?.toLowerCase() === 'miralifa19@gmail.com';
-  const profilePhoto = user.foto || (user as any).fotoUrl || (user as any).photoURL || (user as any).photo || (user as any).avatarUrl || auth.currentUser?.photoURL || '';
-  const isGoogleSignedIn = !isGooglePortalOpen && !!auth.currentUser && !auth.currentUser.isAnonymous;
+  const isAdmin = user.role === 'admin' && user.email?.toLowerCase() === 'amirmadda10@gmail.com';
+  const profilePhoto = user.foto || (user as any).fotoUrl || (user as any).photoURL || (user as any).photo || (user as any).avatarUrl || '';
+  const isGoogleSignedIn = !isGooglePortalOpen && !!user.uid;
   const profileName = user.nama && !['Anggota Ambalan', 'Tamu Ambalan'].includes(user.nama)
     ? user.nama
-    : auth.currentUser?.displayName || user.nama || 'Anggota Ambalan';
+    : user.nama || 'Anggota Ambalan';
   const profileRole = isAdmin ? 'Pembina / Admin' : user.role === 'dewan'
     ? user.dewanJabatan || 'Dewan Ambalan'
     : user.jabatan && user.jabatan !== 'Pembina Gugus Depan' ? user.jabatan : 'Anggota Ambalan';
@@ -130,15 +127,10 @@ export default function App() {
     if (activeMenu === 'kelola_aplikasi' && !isAdmin) setActiveMenu('home');
   }, [activeMenu, isDewanAccount, isAdmin]);
 
-  // Logout: keluar dari sesi Firebase dan kembali langsung ke halaman login
+  // Logout dari Supabase Auth dan kembali ke halaman login
   const handleLogout = async () => {
     try {
-      if (Capacitor.isNativePlatform()) {
-        try {
-          await FirebaseAuthentication.signOut();
-        } catch {}
-      }
-      await webSignOut(auth);
+      await supabase.auth.signOut();
     } catch (e) {
       console.warn('SignOut error:', e);
     }
@@ -211,10 +203,10 @@ export default function App() {
 
 
 
-  // Persist locally and sync to Firestore when the anonymous Firebase session is ready.
+  // Cache the visible member profile and sync safe profile fields to Supabase.
   useEffect(() => {
     localStorage.setItem('ambalan_user_account_v3', JSON.stringify(user));
-    if (auth.currentUser?.uid === user.uid) {
+    if (user.uid) {
       syncUserProfile(user).catch((error) => {
         console.error('Authenticated profile sync failed:', error);
       });
@@ -227,13 +219,13 @@ export default function App() {
   }, [programKerjaList]);
 
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!user.uid) return;
     return subscribeTo8DewanPositions(setDewanPositions);
   }, [user.uid, refreshSequence]);
 
   // Read the public member directory after Firebase Anonymous Auth is ready.
   useEffect(() => {
-    if (!auth.currentUser || auth.currentUser.uid !== user.uid) {
+    if (!user.uid) {
       setAllMembers([]);
       return;
     }
@@ -261,7 +253,7 @@ export default function App() {
 
   // Shared program data is read after Firebase Anonymous Auth is ready.
   useEffect(() => {
-    if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
+    if (!user.uid) return;
 
     const unsubscribe = subscribeToProgramKerja(
       (items) => {
@@ -353,7 +345,7 @@ export default function App() {
                 <button type="button" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('pengaturan'); }}>
                   <Settings size={17} /><span>Pengaturan</span>
                 </button>
-                {(user.email?.toLowerCase() === 'miralifa19@gmail.com' || auth.currentUser?.email?.toLowerCase() === 'miralifa19@gmail.com') && (
+                {(user.email?.toLowerCase() === 'amirmadda10@gmail.com') && (
                   <button
                     type="button"
                     onClick={() => {

@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   plugins: {
     StatusBar: {
-      style: 'LIGHT',
+      style: 'DARK',
       backgroundColor: '#C81E28',
       overlaysWebView: true
     }

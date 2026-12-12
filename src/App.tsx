@@ -464,7 +464,7 @@ export default function App() {
           {activeMenu === 'mabigus' && <ComingSoonView title="Mabigus" subtitle="Informasi Majelis Pembimbing Gugus Depan sedang disiapkan." icon="🛡️" onBackToDashboard={() => setActiveMenu('home')} />}
           {activeMenu === 'anggota_ambalan' && <AnggotaAmbalanView allMembers={allMembers} onBack={() => setActiveMenu('home')} />}
           {activeMenu === 'ruang_kerja_dewan' && isDewanAccount && (
-            <DewanAmbalanView currentUser={user} allMembers={allMembers} programKerjaList={programKerjaList} onUpdateProgramKerjaList={setProgramKerjaList} onSaveProgramKerjaItem={async (item) => { await saveProgramKerjaItem(item); setProgramKerjaList((current) => current.some((existing) => existing.id === item.id) ? current.map((existing) => existing.id === item.id ? item : existing) : [item, ...current]); }} onSelectActivity={(item) => setSelectedAttendanceActivity(item)} onNavigateMenu={(menu) => setActiveMenu(menu as ActiveMenu)} onBack={() => setActiveMenu('home')} />
+            <DewanAmbalanView currentUser={user} allMembers={allMembers} programKerjaList={programKerjaList} onUpdateProgramKerjaList={setProgramKerjaList} onSaveProgramKerjaItem={async (item) => { await saveProgramKerjaItem(item); setProgramKerjaList((current) => current.some((existing) => existing.id === item.id) ? current.map((existing) => existing.id === item.id ? item : existing) : [item, ...current]); }} canShareReports={user.role === 'dewan' || user.isDewan === true} onSelectActivity={(item) => setSelectedAttendanceActivity(item)} onNavigateMenu={(menu) => setActiveMenu(menu as ActiveMenu)} onBack={() => setActiveMenu('home')} />
           )}
 
           {activeMenu === 'sangga' && (
@@ -502,7 +502,7 @@ export default function App() {
           )}
 
           {activeMenu === 'presensi' && (
-            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} selectedKegiatan={selectedAttendanceActivity} onBack={() => setActiveMenu('home')} onNavigateToProgramKerja={() => setActiveMenu('program_kerja')} />
+            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} selectedKegiatan={selectedAttendanceActivity} canShareReports={user.role === 'dewan' || user.isDewan === true} onBack={() => setActiveMenu('home')} onNavigateToProgramKerja={() => setActiveMenu('program_kerja')} />
           )}
 
           {activeMenu === 'misi_pramuka' && (
@@ -536,6 +536,7 @@ export default function App() {
               currentUser={user}
               isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan}
               selectedKegiatan={selectedAttendanceActivity}
+              canShareReports={user.role === 'dewan' || user.isDewan === true}
               onBack={() => setActiveMenu('home')}
               onNavigateToProgramKerja={() => setActiveMenu('program_kerja')}
             />

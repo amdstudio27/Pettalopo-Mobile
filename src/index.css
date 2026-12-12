@@ -678,3 +678,58 @@ html, body, #root {
   background: #c81e28 !important;
   color: #fff !important;
 }
+
+
+/* Shared top-bar finish: no bottom divider and remain visible while page content scrolls. */
+.pettalopo-topbar,
+.pettalopo-page-topbar,
+.pettalopo-chat-topbar {
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+
+.pettalopo-topbar,
+.pettalopo-page-topbar,
+.pettalopo-chat-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+}
+
+/* Home top bar: white, flat, and exactly 70px high. */
+.pettalopo-topbar.pettalopo-topbar-home {
+  height: 70px !important;
+  min-height: 70px !important;
+  flex: 0 0 70px !important;
+  box-sizing: border-box !important;
+  padding: 0 18px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  color: #202124 !important;
+  box-shadow: none !important;
+}
+
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-member-shortcut strong {
+  color: #202124 !important;
+}
+
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-member-shortcut small {
+  color: #687078 !important;
+}
+
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-member-avatar {
+  border: 1.5px solid #f1c7ca !important;
+  background: #fff0f1 !important;
+  color: #c8202b !important;
+}
+
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-menu-button {
+  color: #30343a !important;
+  background: transparent !important;
+  border-radius: 50% !important;
+}
+
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-menu-button:active {
+  background: #fff0f1 !important;
+}

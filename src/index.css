@@ -786,3 +786,15 @@ html, body, #root {
 .pettalopo-topbar.pettalopo-topbar-home {
   background-color: #E51C24 !important;
 }
+
+
+/* Bottom navigation: 70px touch targets with proportionally larger icons. */
+.pettalopo-bottom-nav button {
+  height: 70px !important;
+  gap: 5px !important;
+}
+.pettalopo-bottom-nav button > svg {
+  width: 27px !important;
+  height: 27px !important;
+  flex: 0 0 auto;
+}

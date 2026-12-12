@@ -22,7 +22,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   if (!isOpen) return null;
 
   // Selected member
-  const [selectedMemberName, setSelectedMemberName] = useState<string>(currentUser.nama || '');
+  const [sifatEvaluasi, setSifatEvaluasi] = useState<'biasa' | 'rahasia'>('biasa');
   const [statusKehadiran, setStatusKehadiran] = useState<'Hadir' | 'Izin' | 'Sakit'>('Hadir');
   const [rating, setRating] = useState<number>(5);
   const [kelebihan, setKelebihan] = useState<string>('');
@@ -32,15 +32,9 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   const [successMessage, setSuccessMessage] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Selected member object
-  const selectedMember = allMembers.find((m) => m.nama === selectedMemberName) || currentUser;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMemberName.trim()) {
-      setErrorMessage('Silakan pilih nama anggota terlebih dahulu.');
-      return;
-    }
     if (!kelebihan.trim()) {
       setErrorMessage('Wajib mengisi evaluasi kelebihan kegiatan.');
       return;
@@ -59,11 +53,11 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
         kegiatanId: activeKegiatan.kegiatanId,
         kegiatanNama: activeKegiatan.kegiatanNama,
         kegiatanTipe: activeKegiatan.tipe,
-        memberUid: selectedMember.uid || selectedMember.username,
-        memberName: selectedMember.nama,
-        satuan: selectedMember.satuan || 'Putra',
-        sangga: selectedMember.sangga || 'Perintis',
-        tingkat: selectedMember.tingkat || 'Penegak Bantara',
+        ...(sifatEvaluasi === 'biasa' ? { memberUid: currentUser.uid || currentUser.username, memberName: currentUser.nama } : {}),
+        sifatEvaluasi,
+        satuan: currentUser.satuan || 'Putra',
+        sangga: currentUser.sangga || 'Perintis',
+        tingkat: currentUser.tingkat || 'Penegak Bantara',
         statusKehadiran,
         rating,
         kelebihan: kelebihan.trim(),
@@ -149,23 +143,15 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
               </div>
             )}
 
-            {/* 1. Dropdown Nama Anggota */}
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Pilih Nama Anggota Pramuka: <span className="text-red-600">*</span>
-              </label>
-              <select
-                value={selectedMemberName}
-                onChange={(e) => setSelectedMemberName(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-semibold focus:outline-none focus:border-red-500"
-              >
-                <option value="">-- Pilih Nama dari Daftar Anggota --</option>
-                {allMembers.map((m) => (
-                  <option key={m.uid || m.username || m.nama} value={m.nama}>
-                    {m.nama} ({m.satuan} • Sangga {m.sangga} • {m.tingkat})
-                  </option>
-                ))}
-              </select>
+            {/* Identitas evaluasi */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <p className="text-[11px] font-bold text-slate-700">Pengisi: {currentUser.nama}</p>
+              <label className="block text-[11px] font-bold text-slate-700">Sifat Evaluasi <span className="text-red-600">*</span></label>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setSifatEvaluasi('biasa')} className={`rounded-lg border px-3 py-2 text-xs font-bold ${sifatEvaluasi === 'biasa' ? 'border-[#e51c24] bg-red-50 text-[#e51c24]' : 'border-slate-200 bg-white text-slate-600'}`}>Biasa (nama terlihat)</button>
+                <button type="button" onClick={() => setSifatEvaluasi('rahasia')} className={`rounded-lg border px-3 py-2 text-xs font-bold ${sifatEvaluasi === 'rahasia' ? 'border-[#e51c24] bg-red-50 text-[#e51c24]' : 'border-slate-200 bg-white text-slate-600'}`}>Rahasia (anonim)</button>
+              </div>
+              {sifatEvaluasi === 'rahasia' && <p className="text-[10px] leading-relaxed text-slate-500">Nama dan identitas Anda tidak akan ditampilkan pada rekap evaluasi yang dilihat Dewan.</p>}
             </div>
 
             {/* Status Kehadiran */}

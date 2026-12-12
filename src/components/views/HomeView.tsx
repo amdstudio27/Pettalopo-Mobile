@@ -16,6 +16,9 @@ interface HomeViewProps {
   onOpenMonthDetails?: (monthIndex: number, year: number) => void;
 }
 
+// Sembunyikan sementara bagian Kenali dan Jelajahi tanpa menghapus implementasinya.
+const SHOW_EXPLORE_AMBALAN = false;
+
 const exploreLinks: { title: string; description: string; icon: React.ReactNode; menu: ActiveMenu }[] = [
   { title: 'Misi Pramuka', description: 'Tantangan bakti & misi kepramukaan', icon: <Target size={20} />, menu: 'misi_pramuka' },
   { title: 'Games', description: 'Kuis & permainan kepramukaan seru', icon: <Gamepad2 size={20} />, menu: 'games' },
@@ -137,7 +140,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda
 
 
 
-      <section className="landing-section explore-ambalan-section">
+      {SHOW_EXPLORE_AMBALAN && <section className="landing-section explore-ambalan-section">
         <div className="section-heading">
           <div><span className="section-eyebrow">KENALI DAN JELAJAHI</span><h2>Jelajahi Ambalan</h2></div>
           <span className="month-count">{exploreLinks.length} menu</span>
@@ -151,7 +154,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda
             </button>
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   );
 };

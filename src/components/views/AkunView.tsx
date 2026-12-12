@@ -13,6 +13,7 @@ interface AkunViewProps {
   onLogout?: () => void;
   onBack?: () => void;
   onEdit?: () => void;
+  onSaved?: () => void;
   editable?: boolean;
 }
 
@@ -56,6 +57,7 @@ export const AkunView: React.FC<AkunViewProps> = ({
   onLogout,
   onBack,
   onEdit,
+  onSaved,
   editable = false
 }) => {
   const photoUrl = user.foto ||
@@ -216,7 +218,7 @@ export const AkunView: React.FC<AkunViewProps> = ({
       setPhotoPreview(updatedUser.foto);
 
 
-      setSaveSuccess('Perubahan profil berhasil disimpan.');
+      onSaved?.();
     } catch (error: any) {
       console.error('[AkunView] Gagal menyimpan profil:', error);
       const code = String(error?.code || 'unknown');

@@ -2,8 +2,12 @@ import React, { useState } from 'react';
 import { Award, Sparkles, BookOpen, Clock, ChevronDown, ChevronUp, Search, Info } from 'lucide-react';
 import { INITIAL_SKU_ITEMS } from '../../data/scoutData';
 
-export const SkuSkkView: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'bantara' | 'laksana' | 'skk'>('bantara');
+interface SkuSkkViewProps {
+  initialTab?: 'sku' | 'skk';
+}
+
+export const SkuSkkView: React.FC<SkuSkkViewProps> = ({ initialTab = 'sku' }) => {
+  const [activeTab, setActiveTab] = useState<'bantara' | 'laksana' | 'skk'>(initialTab === 'skk' ? 'skk' : 'bantara');
   const [expandedId, setExpandedId] = useState<number | null>(1);
   const [search, setSearch] = useState('');
 

@@ -73,8 +73,8 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda
           <button type="button" className="landing-primary" onClick={() => onNavigateMenu?.('dashboard')}>
             Lihat Kegiatan <ArrowRight size={18} />
           </button>
-          <button type="button" className="landing-secondary" onClick={() => onNavigateMenu?.('sku_skk')}>
-            Jelajahi SKU
+          <button type="button" className="landing-secondary" onClick={() => onNavigateMenu?.('ruang_belajar')}>
+            Ruang Belajar
           </button>
         </div>
       </section>

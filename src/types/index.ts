@@ -12,6 +12,8 @@ export type ActiveMenu =
   | 'organisasi'
   | 'program_kerja'
   | 'presensi'
+  | 'sku'
+  | 'skk'
   | 'pengumuman'
   | 'misi_pramuka'
   | 'games'

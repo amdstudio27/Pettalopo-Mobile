@@ -733,3 +733,27 @@ html, body, #root {
 .pettalopo-topbar.pettalopo-topbar-home .pettalopo-menu-button:active {
   background: #fff0f1 !important;
 }
+
+
+/* All application top bars use the shared red brand color. */
+.pettalopo-topbar,
+.pettalopo-page-topbar,
+.pettalopo-chat-topbar {
+  background: #c8202b !important;
+  color: #fff !important;
+}
+
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-member-shortcut strong,
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-member-shortcut small,
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-menu-button,
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-menu-button svg,
+.pettalopo-page-topbar h1,
+.pettalopo-page-topbar p,
+.pettalopo-page-topbar > div {
+  color: #fff !important;
+}
+
+.pettalopo-topbar.pettalopo-topbar-home .pettalopo-menu-button {
+  background: transparent !important;
+  border-color: rgba(255,255,255,.35) !important;
+}

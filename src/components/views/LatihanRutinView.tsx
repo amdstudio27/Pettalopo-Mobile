@@ -297,6 +297,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       .filter((record) => record.sessionId && myEvaluations.some((evaluation) => evaluation.kegiatanId === record.sessionId))
       .map((record) => record.sessionId as string)
   );
+  if (activeSession && hasSubmittedEvaluation && myAttendanceRecords.some((record) => record.sessionId === activeSession.id)) {
+    completedSessionIds.add(activeSession.id);
+  }
   const activeActivities = attendanceSessions.filter((session) => session.isOpen && programKerjaList.some((item) => item.id === session.id) && !completedSessionIds.has(session.id));
   const completedActivities = myAttendanceRecords
     .filter((record) => record.sessionId && completedSessionIds.has(record.sessionId))
@@ -313,9 +316,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       };
     })
     .sort((a, b) => b.timestamp - a.timestamp);
-  if (activeSession && hasSubmittedEvaluation && myAttendanceRecords.some((record) => record.sessionId === activeSession.id)) {
-    completedSessionIds.add(activeSession.id);
-  }
   const activeSessionIds = new Set(attendanceSessions.filter((session) => session.isOpen).map((session) => session.id));
   const today = new Date();
   today.setHours(0, 0, 0, 0);

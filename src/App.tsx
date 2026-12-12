@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { Home, Settings, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw } from 'lucide-react';
+import { Home, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw, Bell, Sun, Moon, ShieldCheck, CircleHelp, LogOut } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
 
@@ -20,7 +20,7 @@ import { SanggaView } from './components/views/SanggaView';
 import { SkuSkkView } from './components/views/SkuSkkView';
 import { QuizPramukaView } from './components/views/QuizPramukaView';
 import { ChatAmbalanView } from './components/views/ChatAmbalanView';
-import { PengaturanView } from './components/views/PengaturanView';
+
 import { LaporanView } from './components/views/LaporanView';
 import { ComingSoonView } from './components/views/ComingSoonView';
 import { KelolaAplikasiView } from './components/views/KelolaAplikasiView';
@@ -51,6 +51,13 @@ export default function App() {
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    try { return localStorage.getItem('pettalopo_theme') === 'dark'; } catch { return false; }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem('pettalopo_theme', isDarkMode ? 'dark' : 'light'); } catch {}
+  }, [isDarkMode]);
   const [selectedAgendaId, setSelectedAgendaId] = useState<string | null>(null);
   const [selectedDashboardMonthIndex, setSelectedDashboardMonthIndex] = useState<number | undefined>(undefined);
   const [isAccountEditable, setIsAccountEditable] = useState(false);
@@ -334,7 +341,7 @@ export default function App() {
       )}
       
       {/* Main Native App Container */}
-      <div className="pettalopo-app-shell w-full max-w-[480px] mx-auto h-full min-h-0 overflow-hidden bg-white flex flex-col relative">
+      <div className={`pettalopo-app-shell w-full max-w-[480px] mx-auto h-full min-h-0 overflow-hidden bg-white flex flex-col relative ${isDarkMode ? 'theme-dark' : ''}`} data-theme={isDarkMode ? 'dark' : 'light'}>
         
         <ApkUpdater />
 
@@ -357,25 +364,29 @@ export default function App() {
               <MoreVertical size={21} />
             </button>
             {isQuickMenuOpen && (
-              <div className="pettalopo-overflow-menu">
-                <button type="button" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('pengaturan'); }}>
-                  <Settings size={17} /><span>Pengaturan</span>
+              <div className="pettalopo-overflow-menu" role="menu" aria-label="Pengaturan aplikasi">
+                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsAccountEditable(false); setActiveMenu('akun'); }}>
+                  <UserRound size={17} /><span>Profil</span>
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsNotificationsOpen(true); }}>
+                  <Bell size={17} /><span>Notifikasi</span>
+                </button>
+                <button type="button" role="menuitem" aria-label={`Ubah tema, saat ini ${isDarkMode ? 'gelap' : 'terang'}`} onClick={() => setIsDarkMode((current) => !current)}>
+                  {isDarkMode ? <Moon size={17} /> : <Sun size={17} />}
+                  <span className="flex-1">Tema</span>
+                  <small className="pettalopo-theme-value">{isDarkMode ? 'Gelap' : 'Terang'}</small>
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); void handleLogout(); }}>
+                  <ShieldCheck size={17} /><span className="flex-1">Keamanan dan Akun</span><LogOut size={15} />
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('pengaturan'); }}>
+                  <CircleHelp size={17} /><span>Pusat Bantuan</span>
                 </button>
                 {(user.email?.toLowerCase() === 'amirmadda10@gmail.com') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsQuickMenuOpen(false);
-                      setActiveMenu('kelola_aplikasi');
-                    }}
-                    className="font-bold text-[#e51c24]"
-                  >
+                  <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('kelola_aplikasi'); }} className="font-bold text-[#e51c24]">
                     <span>🛠️</span><span>Kelola Aplikasi</span>
                   </button>
                 )}
-                <button type="button" onClick={() => { setIsQuickMenuOpen(false); setIsAccountEditable(true); setActiveMenu('akun'); }}>
-                  <UserRound size={17} /><span>Akun</span>
-                </button>
               </div>
             )}
           </div>
@@ -487,11 +498,7 @@ export default function App() {
           )}
 
           {activeMenu === 'pengaturan' && (
-            <PengaturanView
-              currentUser={user}
-              onBack={() => setActiveMenu('home')}
-              onNavigateToAkun={() => { setIsAccountEditable(false); setActiveMenu('akun'); }}
-            />
+            <ComingSoonView title="Pusat Bantuan" subtitle="Panduan penggunaan dan bantuan Pettalopo Mobile sedang disiapkan." icon="❔" onBackToDashboard={() => setActiveMenu('home')} />
           )}
 
           {activeMenu === 'program_kerja' && (
@@ -566,10 +573,10 @@ export default function App() {
         </main>
 
         <nav className="pettalopo-bottom-nav pettalopo-bottom-nav-four" aria-label="Navigasi utama">
-          <button type="button" onClick={() => setActiveMenu('home')} aria-label="Home" aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={27} strokeWidth={1.9}/></button>
-          <button type="button" onClick={() => setActiveMenu('presensi')} aria-label="Presensi" aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={27} strokeWidth={1.9}/></button>
-          <button type="button" onClick={() => setActiveMenu('sku')} aria-label="SKU" aria-current={activeMenu === 'sku' ? 'page' : undefined}><BookOpen size={27} strokeWidth={1.9}/></button>
-          <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-label="Akun" aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={27} strokeWidth={1.9}/></button>
+          <button type="button" onClick={() => setActiveMenu('home')} aria-label="Home" aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={27} strokeWidth={1.9}/><span>Home</span></button>
+          <button type="button" onClick={() => setActiveMenu('presensi')} aria-label="Presensi" aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={27} strokeWidth={1.9}/><span>Presensi</span></button>
+          <button type="button" onClick={() => setActiveMenu('sku')} aria-label="SKU" aria-current={activeMenu === 'sku' || activeMenu === 'skk' || activeMenu === 'sku_skk' ? 'page' : undefined}><BookOpen size={27} strokeWidth={1.9}/><span>SKU</span></button>
+          <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-label="Profil" aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={27} strokeWidth={1.9}/><span>Profil</span></button>
         </nav>
 
         <NotificationsModal

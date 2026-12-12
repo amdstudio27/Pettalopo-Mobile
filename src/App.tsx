@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { Home, Settings, MoreVertical, CalendarCheck, Award, UserRound, RefreshCw } from 'lucide-react';
+import { Home, Settings, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
 
@@ -564,10 +564,10 @@ export default function App() {
         </main>
 
         <nav className="pettalopo-bottom-nav pettalopo-bottom-nav-four" aria-label="Navigasi utama">
-          <button type="button" onClick={() => setActiveMenu('home')} aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={19}/><span>Home</span></button>
-          <button type="button" onClick={() => setActiveMenu('presensi')} aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={19}/><span>Presensi</span></button>
-          <button type="button" onClick={() => setActiveMenu('sku')} aria-current={activeMenu === 'sku' ? 'page' : undefined}><Award size={19}/><span>SKU</span></button>
-          <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={19}/><span>Profil</span></button>
+          <button type="button" onClick={() => setActiveMenu('home')} aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={27} strokeWidth={1.9}/><span>Home</span></button>
+          <button type="button" onClick={() => setActiveMenu('presensi')} aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={27} strokeWidth={1.9}/><span>Presensi</span></button>
+          <button type="button" onClick={() => setActiveMenu('sku')} aria-current={activeMenu === 'sku' ? 'page' : undefined}><BookOpen size={27} strokeWidth={1.9}/><span>SKU</span></button>
+          <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={27} strokeWidth={1.9}/><span>Profil</span></button>
         </nav>
 
         <NotificationsModal

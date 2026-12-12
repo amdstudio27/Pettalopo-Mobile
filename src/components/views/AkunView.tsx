@@ -388,7 +388,7 @@ export const AkunView: React.FC<AkunViewProps> = ({
 
       {onLogout && (
         <div className="flex justify-center pt-1">
-          <button type="button" onClick={onLogout}
+          <button type="button" onClick={() => { if (window.confirm('Apakah Anda yakin ingin keluar dari akun Anda?')) onLogout(); }}
             className="flex w-full max-w-xs items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-[#e51c24] shadow-xs transition-all hover:bg-red-100 active:bg-red-200">
             <span>🚪</span><span>Keluar dari Akun</span>
           </button>

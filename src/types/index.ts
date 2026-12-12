@@ -24,6 +24,7 @@ export type ActiveMenu =
   | 'pengaturan'
   | 'latihan_rutin'
   | 'akun'
+  | 'keamanan_akun'
   | 'database'
   | 'kelola_aplikasi';
 

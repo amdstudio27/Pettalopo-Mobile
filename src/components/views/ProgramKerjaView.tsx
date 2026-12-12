@@ -41,7 +41,7 @@ interface ProgramKerjaViewProps {
   onUpdateList: (list: ProgramKerjaItem[]) => void;
   isAdmin?: boolean;
   onBack?: () => void;
-  fixedTipe?: 'Kegiatan' | 'Latihan Rutin';
+  fixedTipe?: ProgramKerjaItem['tipe'];
   headerTitle?: string;
 }
 
@@ -55,7 +55,7 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
 }) => {
   const [isAdding, setIsAdding] = useState(false);
   const [editingItem, setEditingItem] = useState<ProgramKerjaItem | null>(null);
-  const [filterTipe, setFilterTipe] = useState<'Semua' | 'Kegiatan' | 'Latihan Rutin'>(fixedTipe || 'Semua');
+  const [filterTipe, setFilterTipe] = useState<'Semua' | ProgramKerjaItem['tipe']>(fixedTipe || 'Semua');
   const [showSusunModal, setShowSusunModal] = useState(false);
   
   // FITUR URUTKAN: 'bulan' vs 'tanggal_diubah'
@@ -63,7 +63,7 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
 
   // Form State (Shared for Add & Edit)
-  const [tipe, setTipe] = useState<'Kegiatan' | 'Latihan Rutin'>(fixedTipe || 'Kegiatan');
+  const [tipe, setTipe] = useState<ProgramKerjaItem['tipe']>(fixedTipe || 'Kegiatan');
   const [nama, setNama] = useState('');
   const [selectedBulan, setSelectedBulan] = useState('Juli');
   const [waktu, setWaktu] = useState('');
@@ -98,7 +98,7 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
 
   const handleStartEdit = (item: ProgramKerjaItem) => {
     setEditingItem(item);
-    setTipe(fixedTipe || (item.tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan'));
+    setTipe(fixedTipe || item.tipe || 'Kegiatan');
     setNama(item.nama);
     setSelectedBulan(item.bulan || 'Juli');
     setWaktu(item.waktuPelaksanaan);
@@ -133,7 +133,7 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
             penanggungJawab: penanggungJawab.trim(),
             anggaran: anggaran.trim() || undefined,
             status,
-            deskripsi: deskripsi.trim() || (effectiveTipe === 'Kegiatan' ? 'Agenda kegiatan ambalan.' : 'Materi latihan rutin mingguan.'),
+            deskripsi: deskripsi.trim() || (effectiveTipe === 'Latihan Rutin' ? 'Materi latihan rutin mingguan.' : effectiveTipe === 'Kegiatan Partisipasi' ? 'Agenda partisipasi ambalan.' : 'Agenda kegiatan ambalan.'),
             tempat: tempat.trim() || (effectiveTipe === 'Latihan Rutin' ? 'Sanggar Pramuka / Lapangan' : undefined),
             seragam: seragam.trim() || (effectiveTipe === 'Latihan Rutin' ? 'Seragam Pramuka Lengkap' : undefined),
             updatedAt: Date.now()
@@ -305,7 +305,7 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
 
         {!fixedTipe && (
           <div className="flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-            {(['Semua', 'Kegiatan', 'Latihan Rutin'] as const).map((cat) => (
+            {(['Semua', 'Kegiatan', 'Latihan Rutin', 'Kegiatan Partisipasi'] as const).map((cat) => (
               <button
                 key={cat}
                 onClick={() => setFilterTipe(cat)}
@@ -540,11 +540,12 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
                   </label>
                   <select
                     value={tipe}
-                    onChange={(e) => setTipe(e.target.value as 'Kegiatan' | 'Latihan Rutin')}
+                    onChange={(e) => setTipe(e.target.value as ProgramKerjaItem['tipe'])}
                     className="w-full px-3 py-2.5 border-2 border-amber-400 bg-amber-50/50 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-300"
                   >
                     <option value="Kegiatan">📅 Kegiatan (Perkemahan, Bakti, Lomba, Pelantikan)</option>
                     <option value="Latihan Rutin">🔥 Latihan Rutin (Materi Mingguan, Sandi, Pionering)</option>
+                    <option value="Kegiatan Partisipasi">🤝 Kegiatan Partisipasi</option>
                   </select>
                 </div>
               )}
@@ -587,7 +588,7 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
 
               <div>
                 <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                  Nama {tipe === 'Kegiatan' ? 'Kegiatan' : 'Latihan Rutin'}: *
+                  Nama {tipe === 'Kegiatan' ? 'Kegiatan' : tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan Partisipasi'}: *
                 </label>
                 <input
                   type="text"

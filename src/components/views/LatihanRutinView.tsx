@@ -668,43 +668,19 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
   return (
     <div className="space-y-4 pb-24 font-sans">
-      <MenuHeaderCard
-        title="Presensi"
-        subtitle="Absensi, evaluasi, dan riwayat kegiatan"
-        onBack={onBack || (() => {})}
-      />
+      <MenuHeaderCard title="Presensi" subtitle="Absensi, evaluasi, dan riwayat kegiatan" onBack={onBack || (() => {})} />
 
       <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => setSelectedPresensiTab('active')}
-          className={\`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs \${selectedPresensiTab === 'active' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}\`}
-        >
-          Kegiatan Aktif
-        </button>
-        <button
-          type="button"
-          onClick={() => setSelectedPresensiTab('upcoming')}
-          className={\`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs \${selectedPresensiTab === 'upcoming' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}\`}
-        >
-          Kegiatan Mendatang
-        </button>
-        <button
-          type="button"
-          onClick={() => setSelectedPresensiTab('completed')}
-          className={\`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs \${selectedPresensiTab === 'completed' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}\`}
-        >
-          Kegiatan Selesai
-        </button>
+        <button type="button" onClick={() => setSelectedPresensiTab('active')} className={`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs ${selectedPresensiTab === 'active' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}`}>Kegiatan Aktif</button>
+        <button type="button" onClick={() => setSelectedPresensiTab('upcoming')} className={`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs ${selectedPresensiTab === 'upcoming' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}`}>Kegiatan Mendatang</button>
+        <button type="button" onClick={() => setSelectedPresensiTab('completed')} className={`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs ${selectedPresensiTab === 'completed' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}`}>Kegiatan Selesai</button>
       </div>
 
       {selectedPresensiTab === 'active' && (
         <div className="space-y-3">
           {activeActivities.length === 0 ? (
             <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-                <Lock className="h-6 w-6" />
-              </div>
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><Lock className="h-6 w-6" /></div>
               <h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan yang aktif</h3>
             </div>
           ) : activeActivities.map((session) => {
@@ -718,48 +694,19 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                     <h3 className="mt-2 text-sm font-black leading-snug text-slate-900">{session.title}</h3>
                     <p className="mt-1 text-[11px] text-slate-500">{session.date}</p>
                   </div>
-                  {canShareReports && (
-                    <button
-                      type="button"
-                      onClick={() => { setActiveSession(session); setShowQrModalAdmin(true); }}
-                      className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-bold text-emerald-800"
-                    >
-                      Tampilkan QR
-                    </button>
-                  )}
+                  {canShareReports && <button type="button" onClick={() => { setActiveSession(session); setShowQrModalAdmin(true); }} className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-bold text-emerald-800">Tampilkan QR</button>}
                 </div>
-
                 {attendance && (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
                     <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-                    <div>
-                      <p className="text-xs font-bold text-emerald-900">Absensi sudah dikirim</p>
-                      <p className="text-[11px] text-emerald-700">Status: {attendance.status}</p>
-                    </div>
+                    <div><p className="text-xs font-bold text-emerald-900">Absensi sudah dikirim</p><p className="text-[11px] text-emerald-700">Status: {attendance.status}</p></div>
                   </div>
                 )}
-
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={!!attendance}
-                    onClick={() => { setActiveSession(session); setSelfStatus('Hadir'); setSelfNotes(''); setShowSelfAttendanceModal(true); }}
-                    className="rounded-xl bg-[#c81e28] px-3 py-3 text-xs font-black text-white shadow-xs disabled:bg-emerald-600"
-                  >
-                    {attendance ? 'Absen Terkirim' : 'Absen'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!attendance || !!evaluation}
-                    onClick={() => { setActiveSession(session); setShowEvaluationModal(true); }}
-                    className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs font-black text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {evaluation ? 'Evaluasi Terkirim' : 'Evaluasi'}
-                  </button>
+                  <button type="button" disabled={!!attendance} onClick={() => { setActiveSession(session); setSelfStatus('Hadir'); setSelfNotes(''); setShowSelfAttendanceModal(true); }} className="rounded-xl bg-[#c81e28] px-3 py-3 text-xs font-black text-white shadow-xs disabled:bg-emerald-600">{attendance ? 'Absen Terkirim' : 'Absen'}</button>
+                  <button type="button" disabled={!attendance || !!evaluation} onClick={() => { setActiveSession(session); setShowEvaluationModal(true); }} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs font-black text-amber-900 disabled:cursor-not-allowed disabled:opacity-50">{evaluation ? 'Evaluasi Terkirim' : 'Evaluasi'}</button>
                 </div>
-                {attendance && !evaluation && (
-                  <p className="text-[11px] text-amber-800">Absensi tersimpan. Lengkapi evaluasi dan rating dalam satu formulir agar kegiatan masuk ke Kegiatan Selesai.</p>
-                )}
+                {attendance && !evaluation && <p className="text-[11px] text-amber-800">Absensi tersimpan. Lengkapi evaluasi dan rating dalam satu formulir agar kegiatan masuk ke Kegiatan Selesai.</p>}
               </section>
             );
           })}
@@ -769,16 +716,10 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       {selectedPresensiTab === 'upcoming' && (
         <div className="space-y-3">
           {upcomingActivities.length === 0 ? (
-            <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs">
-              <Clock className="mx-auto mb-3 h-7 w-7 text-slate-300" />
-              <h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan mendatang</h3>
-            </div>
+            <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs"><Clock className="mx-auto mb-3 h-7 w-7 text-slate-300" /><h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan mendatang</h3></div>
           ) : upcomingActivities.map((item) => (
             <section key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-black uppercase text-amber-800">{item.tipe}</span>
-                <span className="text-[10px] font-bold text-slate-500">{getProgramKerjaStartDate(item)?.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-              </div>
+              <div className="flex items-center justify-between gap-2"><span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-black uppercase text-amber-800">{item.tipe}</span><span className="text-[10px] font-bold text-slate-500">{getProgramKerjaStartDate(item)?.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
               <h3 className="mt-2 text-sm font-extrabold leading-snug text-slate-900">{item.nama}</h3>
               {item.deskripsi && <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.deskripsi}</p>}
               {item.tempat && <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-500"><MapPin className="h-3 w-3" />{item.tempat}</p>}
@@ -790,24 +731,11 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       {selectedPresensiTab === 'completed' && (
         <div className="space-y-3">
           {completedActivities.length === 0 ? (
-            <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs">
-              <CheckCircle2 className="mx-auto mb-3 h-7 w-7 text-slate-300" />
-              <h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan selesai</h3>
-              <p className="mt-1 text-xs text-slate-500">Kegiatan akan muncul di sini setelah absensi, evaluasi, dan rating terkirim.</p>
-            </div>
+            <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs"><CheckCircle2 className="mx-auto mb-3 h-7 w-7 text-slate-300" /><h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan selesai</h3><p className="mt-1 text-xs text-slate-500">Kegiatan akan muncul di sini setelah absensi, evaluasi, dan rating terkirim.</p></div>
           ) : completedActivities.map((item) => (
             <section key={item.id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="text-sm font-extrabold leading-snug text-slate-900">{item.title}</h3>
-                  <p className="mt-1 text-[11px] text-slate-500">{item.date}</p>
-                </div>
-                <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-800">Selesai</span>
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <span className="text-[11px] font-bold text-slate-600">Absensi: {item.status}</span>
-                <span className="text-sm" aria-label={\`Rating \${item.rating} dari 5\`}>{'★'.repeat(item.rating)}{'☆'.repeat(Math.max(0, 5 - item.rating))}</span>
-              </div>
+              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="text-sm font-extrabold leading-snug text-slate-900">{item.title}</h3><p className="mt-1 text-[11px] text-slate-500">{item.date}</p></div><span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-800">Selesai</span></div>
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3"><span className="text-[11px] font-bold text-slate-600">Absensi: {item.status}</span><span className="text-sm" aria-label={`Rating ${item.rating} dari 5`}>{'★'.repeat(item.rating)}{'☆'.repeat(Math.max(0, 5 - item.rating))}</span></div>
               <p className="mt-2 text-[10px] font-semibold text-emerald-700">Absensi, evaluasi, dan rating sudah lengkap.</p>
             </section>
           ))}
@@ -844,192 +772,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         </div>
       )}
 
-      {/* 4. ATTENDANCE SUMMARY & LIVE ROLL CALL (When Session is Active or Records Exist) */}
-      {(activeSession?.isOpen || records.length > 0) && (
-        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-3">
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#e51c24]" />
-              <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                Daftar Presensi ({records.length} Anggota)
-              </h3>
-            </div>
-            <button
-              onClick={() => setShowAttendeesList(!showAttendeesList)}
-              className="text-xs text-slate-500 font-bold hover:text-slate-800 flex items-center gap-1"
-            >
-              <span>{showAttendeesList ? 'Sembunyikan' : 'Tampilkan'}</span>
-              {showAttendeesList ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-            {canShareReports && (
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => printReport('Daftar Hadir - ' + (activeSession?.title || 'Kegiatan'), attendanceReportRows)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Cetak Daftar Hadir</button>
-                <button type="button" onClick={() => void shareReport('Daftar Hadir', attendanceReportRows.join('\\n'))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Bagikan Daftar Hadir</button>
-                <button type="button" onClick={() => printReport('Evaluasi - ' + (activeSession?.title || 'Kegiatan'), evaluationReportRows)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Cetak Evaluasi</button>
-                <button type="button" onClick={() => void shareReport('Evaluasi Kegiatan', evaluationReportRows.join('\\n'))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Bagikan Evaluasi</button>
-              </div>
-            )}
-          </div>
-
-          {/* Quick Stats Grid */}
-          <div className="grid grid-cols-4 gap-2 text-center text-xs">
-            <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
-              <span className="text-[10px] text-emerald-800 font-bold block">Hadir</span>
-              <strong className="text-sm font-black text-emerald-950">{totalHadir}</strong>
-            </div>
-            <div className="p-2 rounded-xl bg-amber-50 border border-amber-200">
-              <span className="text-[10px] text-amber-800 font-bold block">Izin</span>
-              <strong className="text-sm font-black text-amber-950">{totalIzin}</strong>
-            </div>
-            <div className="p-2 rounded-xl bg-blue-50 border border-blue-200">
-              <span className="text-[10px] text-blue-800 font-bold block">Sakit</span>
-              <strong className="text-sm font-black text-blue-950">{totalSakit}</strong>
-            </div>
-            <div className="p-2 rounded-xl bg-rose-50 border border-rose-200">
-              <span className="text-[10px] text-rose-800 font-bold block">Alpa</span>
-              <strong className="text-sm font-black text-rose-950">{totalAlpa}</strong>
-            </div>
-          </div>
-
-          {showAttendeesList && (
-            <div className="space-y-3 pt-2">
-              {/* Filter Sangga & Status */}
-              <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
-                <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-                  <span className="text-[10px] font-bold text-slate-500">Sangga:</span>
-                  <select
-                    value={filterSangga}
-                    onChange={(e) => setFilterSangga(e.target.value)}
-                    className="p-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none flex-1"
-                  >
-                    <option value="Semua">Semua Sangga</option>
-                    <option value="Perintis">Perintis</option>
-                    <option value="Penegas">Penegas</option>
-                    <option value="Pendobrak">Pendobrak</option>
-                    <option value="Pencoba">Pencoba</option>
-                    <option value="Pelaksana">Pelaksana</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-                  <span className="text-[10px] font-bold text-slate-500">Status:</span>
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="p-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none flex-1"
-                  >
-                    <option value="Semua">Semua Status</option>
-                    <option value="Hadir">Hadir</option>
-                    <option value="Izin">Izin</option>
-                    <option value="Sakit">Sakit</option>
-                    <option value="Alpa">Alpa</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* List Records */}
-              {filteredRecords.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-400 italic">
-                  Belum ada catatan presensi pada filter ini.
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                  {filteredRecords.map((rec) => (
-                    <div
-                      key={rec.id}
-                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <strong className="text-slate-900 block truncate">{rec.memberName}</strong>
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 font-mono">
-                            {rec.sangga}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5 font-mono">
-                          <span>{rec.timestamp} WITA</span>
-                          <span>•</span>
-                          <span>
-                            {rec.metode === 'lokasi' && '📍 GPS'}
-                            {rec.metode === 'qr_code' && '📷 QR'}
-                            {(!rec.metode || rec.metode === 'manual') && '📝 Form'}
-                          </span>
-                          {rec.notes && <span className="truncate max-w-[150px]">("{rec.notes}")</span>}
-                        </div>
-                      </div>
-
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase shrink-0 ${
-                        rec.status === 'Hadir'
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                          : rec.status === 'Izin'
-                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                          : rec.status === 'Sakit'
-                          ? 'bg-blue-100 text-blue-800 border border-blue-300'
-                          : 'bg-rose-100 text-rose-800 border border-rose-300'
-                      }`}>
-                        {rec.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-            </div>
-          )}
-
-        </div>
-      )}
-
-      {/* 5. JADWAL LATIHAN RUTIN TAHUNAN */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Flame className="w-5 h-5 text-[#e51c24]" />
-            <h2 className="text-sm font-extrabold text-slate-900">
-              Jadwal Silabus Latihan Rutin Penegak
-            </h2>
-          </div>
-          <span className="text-xs text-slate-500 font-bold">
-            {latihanFromProker.length} Agenda
-          </span>
-        </div>
-
-        <div className="space-y-2.5">
-          {latihanFromProker.map((item) => (
-            <div
-              key={item.id}
-              className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-mono">
-                  Bulan {item.bulan}
-                </span>
-                <span className="text-[10px] font-bold text-slate-500">
-                  {item.status}
-                </span>
-              </div>
-
-              <h4 className="font-extrabold text-slate-900 text-xs sm:text-sm">
-                {item.nama}
-              </h4>
-
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                {item.deskripsi}
-              </p>
-
-              <div className="pt-1.5 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-slate-500 font-medium">
-                <span>📍 {item.tempat || 'Sanggar Pramuka'}</span>
-                <span>👕 {item.seragam || 'Seragam Pramuka / Kaos Lapangan'}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ========================================================
-          MODAL 1: TAMPILKAN QR CODE SESI (ADMIN)
-          ======================================================== */}
       {showQrModalAdmin && activeSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs font-sans">
           <div className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 text-center space-y-4 animate-in zoom-in-95 duration-150">
@@ -1147,6 +889,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         />
       )}
 
+
+    </div>
 
     </div>
   );

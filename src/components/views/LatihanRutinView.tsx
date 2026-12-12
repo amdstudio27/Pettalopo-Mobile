@@ -38,6 +38,7 @@ interface LatihanRutinViewProps {
   programKerjaList?: ProgramKerjaItem[];
   currentUser: UserAccount;
   isAdmin: boolean;
+  selectedKegiatan?: ProgramKerjaItem | null;
   onNavigateToProgramKerja?: () => void;
   onBack?: () => void;
 }
@@ -68,6 +69,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   programKerjaList = [],
   currentUser,
   isAdmin,
+  selectedKegiatan,
   onNavigateToProgramKerja,
   onBack
 }) => {
@@ -227,16 +229,19 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
     const now = new Date();
     const todayStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-    const sessionId = activeSession?.id || `sesi_${Date.now()}`;
+    const sessionId = selectedKegiatan?.id || activeSession?.id || `sesi_${Date.now()}`;
     const newStatus = !activeSession?.isOpen;
     const qrToken = `PETTALOPO-LAT-${sessionId}`;
+    const sessionTitle = selectedKegiatan?.nama || `Latihan Rutin Pramuka Penegak - ${todayStr}`;
+    const sessionDate = selectedKegiatan?.waktuPelaksanaan || todayStr;
+    const sessionTipe = selectedKegiatan?.tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan';
 
     try {
       await toggleAttendanceSession(sessionId, newStatus, {
         id: sessionId,
-        title: `Latihan Rutin Pramuka Penegak - ${todayStr}`,
-        date: todayStr,
-        tipe: 'Latihan Rutin',
+        title: sessionTitle,
+        date: sessionDate,
+        tipe: sessionTipe,
         qrToken,
         lokasiPangkalan: PANGKALAN_COORDS.nama
       });
@@ -246,12 +251,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       } else {
         setActiveSession({
           id: sessionId,
-          title: `Latihan Rutin Pramuka Penegak - ${todayStr}`,
-          date: todayStr,
+          title: sessionTitle,
+          date: sessionDate,
           isOpen: true,
           openedAt: now.toISOString(),
           openedBy: currentUser.nama,
-          tipe: 'Latihan Rutin',
+          tipe: sessionTipe,
           qrToken,
           lokasiPangkalan: PANGKALAN_COORDS.nama
         });
@@ -260,12 +265,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       console.error('Error toggling session:', e);
       const fallbackSession: AttendanceSession = {
         id: sessionId,
-        title: `Latihan Rutin Pramuka Penegak - ${todayStr}`,
-        date: todayStr,
+        title: sessionTitle,
+        date: sessionDate,
         isOpen: newStatus,
         openedAt: now.toISOString(),
         openedBy: currentUser.nama,
-        tipe: 'Latihan Rutin',
+        tipe: sessionTipe,
         qrToken,
         lokasiPangkalan: PANGKALAN_COORDS.nama
       };

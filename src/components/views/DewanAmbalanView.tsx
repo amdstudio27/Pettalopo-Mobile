@@ -648,7 +648,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
                   </button>
                   {monthItems.length > 0 ? (
                     <div className="mt-2 space-y-2">
-                      {monthItems.slice(0, 2).map((item, index) => {
+                      {monthItems.map((item, index) => {
                         const week = item.waktuPelaksanaan.match(/pekan\\s+ke-?(\\d+)/i)?.[1];
                         return (
                           <div key={item.id} className="min-w-0">
@@ -661,9 +661,6 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
                   ) : (
                     <p className="mt-2 text-[11px] text-slate-400">Belum ada program kerja.</p>
                   )}
-                  <button type="button" onClick={() => setSelectedProkerMonth(isSelected ? null : month)} className="mt-2 text-[11px] font-bold text-[#e51c24]">
-                    {isSelected ? 'Tutup daftar kegiatan' : 'Lihat kegiatan lainnya'}
-                  </button>
                 </div>
               );
             })}

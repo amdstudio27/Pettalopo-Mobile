@@ -32,6 +32,7 @@ import { ActiveMenu, ProgramKerjaItem, UserAccount } from './types';
 import { get8DewanPositions, subscribeTo8DewanPositions, Dewan8Position, isUserInDewan } from './data/dewanStructure';
 import {
   subscribeToProgramKerja,
+  saveProgramKerjaItem,
   syncUserProfile,
   subscribeToAllMembers,
   DEFAULT_ADMIN_ACCOUNT
@@ -435,7 +436,7 @@ export default function App() {
           {activeMenu === 'mabigus' && <ComingSoonView title="Mabigus" subtitle="Informasi Majelis Pembimbing Gugus Depan sedang disiapkan." icon="🛡️" onBackToDashboard={() => setActiveMenu('home')} />}
           {activeMenu === 'anggota_ambalan' && <AnggotaAmbalanView allMembers={allMembers} onBack={() => setActiveMenu('home')} />}
           {activeMenu === 'ruang_kerja_dewan' && isDewanAccount && (
-            <DewanAmbalanView currentUser={user} allMembers={allMembers} programKerjaList={programKerjaList} onUpdateProgramKerjaList={setProgramKerjaList} onBack={() => setActiveMenu('home')} />
+            <DewanAmbalanView currentUser={user} allMembers={allMembers} programKerjaList={programKerjaList} onUpdateProgramKerjaList={setProgramKerjaList} onSaveProgramKerjaItem={async (item) => { await saveProgramKerjaItem(item); setProgramKerjaList((current) => current.some((existing) => existing.id === item.id) ? current.map((existing) => existing.id === item.id ? item : existing) : [item, ...current]); }} onBack={() => setActiveMenu('home')} />
           )}
 
           {activeMenu === 'sangga' && (

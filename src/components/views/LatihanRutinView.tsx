@@ -22,6 +22,7 @@ import {
   UserPlus
 } from 'lucide-react';
 import QRCode from 'qrcode';
+import { PresensiKegiatanModal } from '../dashboard/PresensiKegiatanModal';
 import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount } from '../../types';
 import { 
   subscribeToActiveSession, 
@@ -101,6 +102,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [showQrModalAdmin, setShowQrModalAdmin] = useState(false);
   const [adminQrDataUrl, setAdminQrDataUrl] = useState<string>('');
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [showEvaluationModal, setShowEvaluationModal] = useState(false);
   const [manualQrInput, setManualQrInput] = useState('');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -388,7 +390,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     const testedToken = (tokenInput || manualQrInput).trim();
 
     // Verifikasi apakah token cocok atau mengandung ID sesi
-    if (!testedToken.includes(activeSession.id) && testedToken !== validToken && testedToken.toLowerCase() !== 'hadir') {
+    if (testedToken !== validToken) {
       alert('Kode QR tidak sesuai dengan sesi latihan aktif hari ini!');
       return;
     }
@@ -414,6 +416,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     try {
       await recordAttendance(newRecord);
       setShowScannerModal(false);
+      setShowEvaluationModal(true);
       setSubmitSuccess(true);
       setTimeout(() => setSubmitSuccess(false), 3000);
     } catch (e) {
@@ -429,6 +432,35 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  // Decode QR values from the live camera stream on supported mobile browsers.
+  const qrVerifyRef = useRef<(token: string) => void>(() => {});
+  qrVerifyRef.current = (token) => { void handleVerifyQrCode(token); };
+  useEffect(() => {
+    if (!showScannerModal) return;
+    const Detector = (window as any).BarcodeDetector;
+    if (!Detector) {
+      setCameraError('Pemindaian QR otomatis tidak didukung pada peramban ini. Masukkan token sesi secara manual.');
+      return;
+    }
+    const detector = new Detector({ formats: ['qr_code'] });
+    let active = true;
+    let frame = 0;
+    const scan = async () => {
+      if (!active) return;
+      const video = videoRef.current;
+      if (video && video.readyState >= 2 && video.videoWidth > 0) {
+        try {
+          const codes = await detector.detect(video);
+          const value = codes?.find((code: any) => typeof code.rawValue === 'string')?.rawValue;
+          if (value) { qrVerifyRef.current(value); return; }
+        } catch { /* Camera frames may be temporarily unreadable. */ }
+      }
+      frame = requestAnimationFrame(scan);
+    };
+    frame = requestAnimationFrame(scan);
+    return () => { active = false; cancelAnimationFrame(frame); };
+  }, [showScannerModal, activeSession?.id]);
 
   // Submit Self Attendance (Manual Form)
   const handleSubmitSelfAttendance = async (e: React.FormEvent) => {
@@ -1214,17 +1246,11 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               Arahkan kamera ke layar QR Code Pembina. Atau klik tombol verifikasi langsung di bawah:
             </p>
 
-            {/* Quick One-tap Verify */}
-            {activeSession && (
-              <button
-                type="button"
-                onClick={() => handleVerifyQrCode(activeSession.qrToken || activeSession.id)}
-                disabled={isSubmitting}
-                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5"
-              >
-                <span>✨ Verifikasi Kehadiran Sesi Ini</span>
-              </button>
-            )}
+            <div className="space-y-2">
+              <label className="block text-[11px] font-bold text-slate-700">Token sesi (jika kamera tidak didukung)</label>
+              <input value={manualQrInput} onChange={(event) => setManualQrInput(event.target.value)} placeholder="Masukkan token dari QR Pembina" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-800" />
+              <button type="button" onClick={() => handleVerifyQrCode()} disabled={isSubmitting || !manualQrInput.trim()} className="w-full rounded-xl bg-[#e51c24] py-2.5 text-xs font-bold text-white disabled:opacity-50">Verifikasi Token</button>
+            </div>
 
             <button
               onClick={() => setShowScannerModal(false)}
@@ -1234,6 +1260,17 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
             </button>
           </div>
         </div>
+      )}
+
+      {showEvaluationModal && activeSession && (
+        <PresensiKegiatanModal
+          isOpen={showEvaluationModal}
+          onClose={() => setShowEvaluationModal(false)}
+          activeKegiatan={{ kegiatanId: activeSession.id, kegiatanNama: activeSession.title, tipe: activeSession.tipe, waktuPelaksanaan: activeSession.date, isRunning: true, isPresensiOpen: true }}
+          allMembers={allRegisteredMembers}
+          currentUser={currentUser}
+          onSuccess={() => setShowEvaluationModal(false)}
+        />
       )}
 
       {/* ========================================================

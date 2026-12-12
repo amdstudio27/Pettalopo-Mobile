@@ -9,7 +9,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFFFFF",
-  "theme_color": "#C81E28",
+  "theme_color": "#E51C24",
   "icons": [
     {
       "src": "assets/pettalopo-logo.png",

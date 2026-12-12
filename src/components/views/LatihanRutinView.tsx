@@ -264,7 +264,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     const sessionId = selectedKegiatan?.id || activeSession?.id || `sesi_${Date.now()}`;
     const selectedSessionIsOpen = activeSession?.id === sessionId && activeSession.isOpen;
     const newStatus = !selectedSessionIsOpen;
-    const qrToken = `PETTALOPO-LAT-${sessionId}`;
     const sessionTitle = selectedKegiatan?.nama || `Latihan Rutin Pramuka Penegak - ${todayStr}`;
     const sessionDate = selectedKegiatan?.waktuPelaksanaan || todayStr;
     const sessionTipe = selectedKegiatan?.tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan';
@@ -484,14 +483,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div><h3 className="text-sm font-black text-slate-900">Absensi Kegiatan</h3><p className="text-[11px] text-slate-500">{activeSession.title}</p></div>
               <button type="button" onClick={() => setShowSelfAttendanceModal(false)} className="text-slate-400">✕</button>
-            </div>
-            <div>
-              <label className="mb-2 block text-xs font-bold text-slate-700">Pilih status kehadiran</label>
-              <div className="grid grid-cols-3 gap-2">
-                {(['Hadir', 'Izin', 'Sakit'] as const).map((status) => (
-                  <button key={status} type="button" onClick={() => setSelfStatus(status)} className={`rounded-xl border px-2 py-3 text-xs font-bold ${selfStatus === status ? 'border-[#e51c24] bg-red-50 text-[#e51c24]' : 'border-slate-200 bg-white text-slate-600'}`}>{status}</button>
-                ))}
-              </div>
             </div>
             <form onSubmit={handleSubmitSelfAttendance} className="space-y-3">
               <div>

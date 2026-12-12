@@ -455,8 +455,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
                         return (
                           <div key={item.id} className="min-w-0">
                             <p className="text-xs font-semibold text-slate-800">{index + 1}. {item.nama}</p>
-                            {week && <p className="mt-0.5 text-[10px] font-semibold text-emerald-700">Pekan kedua</p>}
-                            {week && week !== '2' && <p className="sr-only">Pekan ke-{week}</p>}
+                            {week && <p className="mt-0.5 text-[10px] font-semibold text-emerald-700">{week === '2' ? 'Pekan kedua' : `Pekan ke-{week}`}</p>}
                           </div>
                         );
                       })}

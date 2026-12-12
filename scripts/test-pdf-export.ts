@@ -5,6 +5,7 @@ import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { GeneratedSurat } from '../src/components/views/PersuratanAmbalanView';
 import { createLetterPdf, type PdfAssetLoader } from '../src/services/pdfLetterGenerator';
+import { createActivityReportPdf } from '../src/services/activityReportPdfGenerator';
 
 const loadTestAsset: PdfAssetLoader = async (assetPath) =>
   new Uint8Array(await readFile(path.join(process.cwd(), 'public', assetPath)));
@@ -120,3 +121,65 @@ const longDocument = await PDFDocument.load(longBytes);
 assert.ok(longDocument.getPageCount() >= 2, 'Surat panjang harus menjadi minimal dua halaman');
 await inspectPdf(longBytes, longDocument.getPageCount(), 'Surat panjang dua halaman');
 console.log('PASS Uji karakter: font bawaan PDF dan sanitasi karakter non-WinAnsi terpasang pada mesin ekspor.');
+
+
+const activityReportBase = {
+  activityTitle: 'Latihan Gabungan Ambalan',
+  activityDate: 'Sabtu, 12 Desember 2026',
+  attendanceRows: [
+    { memberName: 'Andi Putra', jabatan: 'Pradana', sangga: 'Perintis', attendanceDateTime: '12 Desember 2026, 08.30 WITA', satuan: 'Putra' as const },
+    { memberName: 'Siti Putri', jabatan: 'Pemangku Adat', sangga: 'Pelaksana', attendanceDateTime: '12 Desember 2026, 08.45 WITA', satuan: 'Putri' as const },
+  ],
+  evaluationRows: [
+    { memberName: 'Andi Putra', evaluation: 'Materi dan kerja sama berjalan baik. Waktu praktik perlu ditambah.', satuan: 'Putra' as const },
+    { memberName: 'Siti Putri', evaluation: 'Kegiatan tertib dan bermanfaat. Perlu lebih banyak praktik lapangan.', satuan: 'Putri' as const },
+  ],
+};
+
+async function inspectActivityReport(bytes: Uint8Array, kind: 'attendance' | 'evaluation') {
+  const document = await PDFDocument.load(bytes);
+  assert.equal(document.getPageCount(), 2, kind + ': laporan harus selalu terdiri dari dua halaman Putra dan Putri');
+  const parsed = await pdfjsLib.getDocument({ data: bytes }).promise;
+  const texts: string[] = [];
+  for (let pageNumber = 1; pageNumber <= parsed.numPages; pageNumber += 1) {
+    const page = await parsed.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const text = content.items.map((item) => ('str' in item ? item.str : '')).join(' ');
+    texts.push(text);
+    assert.ok(text.includes('GERAKAN PRAMUKA'), kind + ': kop surat wajib ada pada kedua halaman');
+    assert.ok(text.includes('Latihan Gabungan Ambalan'), kind + ': judul kegiatan wajib dicetak');
+    assert.ok(text.includes('Sabtu, 12 Desember 2026'), kind + ': tanggal pelaksanaan wajib dicetak');
+  }
+  assert.ok(texts[0].includes('Putra'), kind + ': halaman pertama harus Putra');
+  assert.ok(texts[1].includes('Putri'), kind + ': halaman kedua harus Putri');
+  return texts;
+}
+
+const attendanceReportBytes = await createActivityReportPdf({
+  kind: 'attendance',
+  activityTitle: activityReportBase.activityTitle,
+  activityDate: activityReportBase.activityDate,
+  attendanceRows: activityReportBase.attendanceRows,
+}, loadTestAsset);
+const attendanceReportTexts = await inspectActivityReport(attendanceReportBytes, 'attendance');
+assert.ok(attendanceReportTexts[0].includes('Andi Putra'), 'Daftar hadir Putra harus masuk halaman pertama');
+assert.ok(!attendanceReportTexts[0].includes('Siti Putri'), 'Daftar hadir Putri tidak boleh tercampur pada halaman pertama');
+assert.ok(attendanceReportTexts[1].includes('Siti Putri'), 'Daftar hadir Putri harus masuk halaman kedua');
+assert.ok(!attendanceReportTexts[1].includes('Andi Putra'), 'Daftar hadir Putra tidak boleh tercampur pada halaman kedua');
+assert.ok(attendanceReportTexts[0].includes('Jabatan') && attendanceReportTexts[0].includes('Sangga'), 'Daftar hadir wajib memiliki kolom Jabatan dan Sangga');
+assert.ok(attendanceReportTexts[0].includes('Waktu Absensi'), 'Daftar hadir wajib memiliki kolom Waktu Absensi');
+console.log('PASS Uji PDF daftar hadir: kop surat, metadata kegiatan, tabel, dan pemisahan Putra/Putri dua halaman.');
+
+const evaluationReportBytes = await createActivityReportPdf({
+  kind: 'evaluation',
+  activityTitle: activityReportBase.activityTitle,
+  activityDate: activityReportBase.activityDate,
+  evaluationRows: activityReportBase.evaluationRows,
+}, loadTestAsset);
+const evaluationReportTexts = await inspectActivityReport(evaluationReportBytes, 'evaluation');
+assert.ok(evaluationReportTexts[0].includes('Andi Putra') && evaluationReportTexts[0].includes('Materi dan kerja sama'), 'Evaluasi Putra harus berada pada halaman pertama');
+assert.ok(!evaluationReportTexts[0].includes('Siti Putri'), 'Evaluasi Putri tidak boleh tercampur pada halaman pertama');
+assert.ok(evaluationReportTexts[1].includes('Siti Putri') && evaluationReportTexts[1].includes('Kegiatan tertib'), 'Evaluasi Putri harus berada pada halaman kedua');
+assert.ok(!evaluationReportTexts[1].includes('Andi Putra'), 'Evaluasi Putra tidak boleh tercampur pada halaman kedua');
+assert.ok(evaluationReportTexts[0].includes('Nama Lengkap') && evaluationReportTexts[0].includes('Evaluasi'), 'Evaluasi wajib memiliki kolom Nama Lengkap dan Evaluasi');
+console.log('PASS Uji PDF evaluasi: kop surat, metadata kegiatan, tabel, dan pemisahan Putra/Putri dua halaman.');

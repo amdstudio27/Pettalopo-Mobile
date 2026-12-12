@@ -83,7 +83,7 @@ export async function recordAttendance(record: Omit<AttendanceRecord, 'id'>, cus
   if (!record.sessionId || !userId) throw new Error('Sesi presensi dan akun anggota wajib tersedia.');
   const id = customId || record.sessionId+'_'+userId;
   const payload = { ...record, userId, id, timestamp: record.timestamp || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
-  const { error } = await supabase.from('attendance_records').upsert({ id, session_id: record.sessionId, user_id: userId, payload });
+  const { error } = await supabase.from('attendance_records').insert({ id, session_id: record.sessionId, user_id: userId, payload });
   if (error) throw error;
   return id;
 }
@@ -218,20 +218,38 @@ export async function stopActiveKegiatanSession(): Promise<void> {
   if (error) throw error;
 }
 
+async function kegiatanEvaluationId(kegiatanId: string, userId: string): Promise<string> {
+  const input = new TextEncoder().encode(`${userId}:${kegiatanId}`);
+  const digest = await crypto.subtle.digest('SHA-256', input);
+  const hash = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `eval_${hash}`;
+}
+
+export async function hasSubmittedKegiatanEvaluation(kegiatanId: string): Promise<boolean> {
+  const userId = (await supabase.auth.getUser()).data.user?.id;
+  if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
+  const id = await kegiatanEvaluationId(kegiatanId, userId);
+  const { data, error } = await supabase.from('kegiatan_evaluations').select('id').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
 export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Promise<void> {
   const userId = (await supabase.auth.getUser()).data.user?.id;
   if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
   const isSecret = evalData.sifatEvaluasi === 'rahasia';
-  const evaluationId = evalData.id;
+  const evaluationId = await kegiatanEvaluationId(evalData.kegiatanId, userId);
   const safePayload: KegiatanEvaluation = isSecret
     ? { ...evalData, id: evaluationId, memberUid: undefined, memberName: undefined, satuan: undefined as any, sangga: '', tingkat: undefined }
     : { ...evalData, id: evaluationId, memberUid: undefined };
-  const saved = localStorage.getItem('pettalopo_evaluations_list');
-  let current: KegiatanEvaluation[] = saved ? JSON.parse(saved) : [];
-  current = [safePayload, ...current.filter(e => e.kegiatanId !== evalData.kegiatanId)];
-  localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(current));
-  const { error } = await supabase.from('kegiatan_evaluations').upsert({ id: evaluationId, user_id: userId, payload: safePayload, evaluation_timestamp: evalData.timestamp || Date.now() });
+  const { error } = await supabase.from('kegiatan_evaluations').insert({
+    id: evaluationId, user_id: userId, payload: safePayload,
+    evaluation_timestamp: evalData.timestamp || Date.now()
+  });
   if (error) throw error;
+  const saved = localStorage.getItem('pettalopo_evaluations_list');
+  const current: KegiatanEvaluation[] = saved ? JSON.parse(saved) : [];
+  localStorage.setItem('pettalopo_evaluations_list', JSON.stringify([safePayload, ...current.filter((item) => item.id !== evaluationId)]));
 }
 export function subscribeToKegiatanEvaluations(callback: (evals: KegiatanEvaluation[]) => void) {
   const load = async () => {

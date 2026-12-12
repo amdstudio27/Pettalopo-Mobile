@@ -8,6 +8,7 @@ interface PresensiKegiatanModalProps {
   activeKegiatan: ActiveKegiatanSession;
   allMembers: UserAccount[];
   currentUser: UserAccount;
+  statusKehadiran?: 'Hadir' | 'Izin' | 'Sakit' | 'Alpa';
   onSuccess?: () => void;
 }
 
@@ -17,6 +18,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   activeKegiatan,
   allMembers,
   currentUser,
+  statusKehadiran = 'Hadir',
   onSuccess
 }) => {
   if (!isOpen) return null;
@@ -35,11 +37,11 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!kelebihan.trim()) {
-      setErrorMessage('Kolom Yang Perlu Dipertahankan wajib diisi.');
+      setErrorMessage('Kolom Hal Positif yang Perlu Dipertahankan wajib diisi.');
       return;
     }
     if (!kekurangan.trim()) {
-      setErrorMessage('Kolom Yang Perlu Diperbaiki wajib diisi.');
+      setErrorMessage('Kolom Hal yang Perlu Ditingkatkan wajib diisi.');
       return;
     }
 
@@ -85,11 +87,11 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
 
   const getRatingLabel = (val: number) => {
     switch (val) {
-      case 1: return 'Sangat Kurang';
-      case 2: return 'Kurang';
-      case 3: return 'Cukup Baik';
-      case 4: return 'Sangat Baik';
-      case 5: return 'Luar Biasa / Sempurna';
+      case 1: return 'Tidak bagus';
+      case 2: return 'Kurang bagus';
+      case 3: return 'Cukup bagus';
+      case 4: return 'Bagus';
+      case 5: return 'Sangat bagus';
       default: return '';
     }
   };
@@ -153,13 +155,13 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
               {sifatEvaluasi === 'rahasia' && <p className="text-[10px] leading-relaxed text-slate-500">Nama dan identitas Anda tidak akan ditampilkan pada rekap evaluasi yang dilihat Dewan.</p>}
             </div>
 
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-800">Status Kehadiran: Hadir (terverifikasi melalui QR)</div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-800">Status Kehadiran: {statusKehadiran}{statusKehadiran === 'Hadir' ? ' (terverifikasi melalui QR)' : ''}</div>
 
             {/* 2. Rating Kegiatan (1-5 Bintang) - WAJIB */}
             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] font-bold text-slate-800">
-                  1. Rating Kepuasan Kegiatan: <span className="text-red-600">*</span>
+                  Rating Kegiatan: <span className="text-red-600">*</span>
                 </label>
                 <span className="text-[10px] font-extrabold text-[#e51c24] bg-red-50 px-2 py-0.5 rounded-md border border-red-200">
                   {getRatingLabel(rating)}
@@ -188,7 +190,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
             {/* 3. Evaluasi Kelebihan Kegiatan - WAJIB */}
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                2. Yang Perlu Dipertahankan <span className="text-red-600">*</span>
+                Hal Positif yang Perlu Dipertahankan <span className="text-red-600">*</span>
               </label>
               <textarea
                 rows={2}
@@ -202,7 +204,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
             {/* 4. Evaluasi Kekurangan Kegiatan - WAJIB */}
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                3. Yang Perlu Diperbaiki <span className="text-red-600">*</span>
+                Hal yang Perlu Ditingkatkan <span className="text-red-600">*</span>
               </label>
               <textarea
                 rows={2}

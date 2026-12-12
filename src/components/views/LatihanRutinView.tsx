@@ -30,7 +30,8 @@ import {
   subscribeToSessionRecords, 
   recordAttendance,
   subscribeToAllMembers,
-  subscribeToKegiatanEvaluations
+  subscribeToKegiatanEvaluations,
+  hasSubmittedKegiatanEvaluation
 } from '../../services/supabaseService';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
 
@@ -111,6 +112,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [adminQrDataUrl, setAdminQrDataUrl] = useState<string>('');
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [showEvaluationModal, setShowEvaluationModal] = useState(false);
+  const [showSelfAttendanceModal, setShowSelfAttendanceModal] = useState(false);
+  const [hasSubmittedEvaluation, setHasSubmittedEvaluation] = useState(false);
   const [manualQrInput, setManualQrInput] = useState('');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -206,17 +209,30 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     };
   }, [refreshSequence]);
 
-  // Load evaluations under the same RLS rules as the attendance session.
+  // Load evaluations and check this account's one-time submission for the active activity.
   useEffect(() => {
     const unsubscribe = subscribeToKegiatanEvaluations(setEvaluations);
     return () => { if (unsubscribe) unsubscribe(); };
   }, [refreshSequence]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setHasSubmittedEvaluation(false);
+    if (!activeSession?.id || !currentUser.uid) return;
+    void hasSubmittedKegiatanEvaluation(activeSession.id)
+      .then((submitted) => { if (!cancelled) setHasSubmittedEvaluation(submitted); })
+      .catch((error) => console.error('Gagal memeriksa status evaluasi:', error));
+    return () => { cancelled = true; };
+  }, [activeSession?.id, currentUser.uid, refreshSequence]);
 
   // Close the topmost attendance dialog before leaving the presensi route.
   useEffect(() => {
     const handleNestedBack = (event: Event) => {
       if (showEvaluationModal) {
         setShowEvaluationModal(false);
+        event.preventDefault();
+      } else if (showSelfAttendanceModal) {
+        setShowSelfAttendanceModal(false);
         event.preventDefault();
       } else if (showScannerModal) {
         setShowScannerModal(false);
@@ -231,7 +247,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     };
     window.addEventListener('pettalopo:back', handleNestedBack);
     return () => window.removeEventListener('pettalopo:back', handleNestedBack);
-  }, [showEvaluationModal, showScannerModal, showQrModalAdmin, showAdminManualModal]);
+  }, [showEvaluationModal, showSelfAttendanceModal, showScannerModal, showQrModalAdmin, showAdminManualModal]);
 
   // 5. Clean up camera stream if unmounting or modal closes
   useEffect(() => {
@@ -448,7 +464,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     try {
       await recordAttendance(newRecord);
       setShowScannerModal(false);
-      setShowEvaluationModal(true);
+      setShowSelfAttendanceModal(false);
       setSubmitSuccess(true);
       setTimeout(() => setSubmitSuccess(false), 3000);
     } catch (e) {
@@ -488,41 +504,32 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     return () => { active = false; cancelAnimationFrame(frame); };
   }, [showScannerModal, activeSession?.id]);
 
-  // Submit Self Attendance (Manual Form)
+  // Submit Izin/Sakit; Hadir wajib diverifikasi melalui QR.
   const handleSubmitSelfAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeSession?.isOpen) return;
-
+    if (!activeSession?.isOpen || selfStatus === 'Hadir') return;
+    if (!selfNotes.trim()) {
+      alert('Keterangan wajib diisi untuk status Izin atau Sakit.');
+      return;
+    }
     setIsSubmitting(true);
-    const userId = currentUser.uid || `user_${currentUser.nama.replace(/\s+/g, '_').toLowerCase()}`;
+    const userId = currentUser.uid;
     const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-
     const newRecord: Omit<AttendanceRecord, 'id'> = {
-      sessionId: activeSession.id,
-      userId,
-      date: activeSession.date,
-      sangga: currentUser.sangga,
-      gudep: currentUser.gudep,
-      memberName: currentUser.nama,
-      status: selfStatus,
-      metode: 'manual',
-      notes: selfNotes,
-      timestamp: nowTime,
-      submittedBy: 'self'
+      sessionId: activeSession.id, userId, date: activeSession.date,
+      sangga: currentUser.sangga, gudep: currentUser.gudep, memberName: currentUser.nama,
+      status: selfStatus, metode: 'manual', notes: selfNotes.trim(),
+      timestamp: nowTime, submittedBy: 'self'
     };
-
     try {
       await recordAttendance(newRecord);
+      setShowSelfAttendanceModal(false);
+      setSelfNotes('');
       setSubmitSuccess(true);
       setTimeout(() => setSubmitSuccess(false), 3000);
-    } catch (e) {
-      console.error('Error recording attendance:', e);
-      const localRecord: AttendanceRecord = {
-        ...newRecord,
-        id: `${activeSession.id}_${userId}`
-      };
-      setRecords(prev => [...prev.filter(r => r.userId !== userId), localRecord]);
-      setSubmitSuccess(true);
+    } catch (error) {
+      console.error('Error recording attendance:', error);
+      alert((error as any)?.code === '23505' ? 'Absensi untuk kegiatan ini sudah pernah dikirim.' : 'Absensi gagal disimpan. Periksa koneksi lalu coba kembali.');
     } finally {
       setIsSubmitting(false);
     }
@@ -639,7 +646,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
-                    Panel Kontrol Pembina / Admin
+                    Panel Kontrol Dewan
                   </h2>
                   <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
                     activeSession?.isOpen 
@@ -697,12 +704,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                 {activeSession?.isOpen ? (
                   <>
                     <Lock className="w-4 h-4" />
-                    <span>Tutup Sesi Absen</span>
+                    <span>Nonaktifkan Kegiatan</span>
                   </>
                 ) : (
                   <>
                     <Unlock className="w-4 h-4" />
-                    <span>Buka Sesi Absensi</span>
+                    <span>Aktifkan Kegiatan</span>
                   </>
                 )}
               </button>
@@ -711,323 +718,66 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         </div>
       )}
 
-      {/* 3. MEMBER ATTENDANCE CARD (Presensi Digital Anggota) */}
-      <div className={`rounded-3xl p-4 sm:p-5 border-2 transition-all shadow-xs ${
-        activeSession?.isOpen 
-          ? 'bg-white border-amber-400' 
-          : 'bg-white border-slate-200'
-      }`}>
+      {/* 3. MEMBER ATTENDANCE CARD */}
+      <div className={`rounded-3xl p-4 sm:p-5 border-2 shadow-xs ${activeSession?.isOpen ? 'bg-white border-amber-400' : 'bg-white border-slate-200'}`}>
         {activeSession?.isOpen ? (
-          <div>
-            {/* Header Sesi Aktif */}
-            <div className="flex items-center justify-between pb-3 border-b border-amber-200">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-emerald-500 animate-ping shrink-0" />
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
-                    Sesi Absensi Terbuka
-                  </span>
-                  <h3 className="text-sm font-black text-slate-900 mt-0.5">
-                    {activeSession.title}
-                  </h3>
-                </div>
-              </div>
-              <span className="text-xs font-mono font-bold text-slate-600 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200 shrink-0">
-                {activeSession.date}
-              </span>
+          <div className="space-y-3">
+            <div className="pb-3 border-b border-amber-200">
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">Kegiatan Aktif</span>
+              <h3 className="text-sm font-black text-slate-900 mt-1">{activeSession.title}</h3>
+              <p className="text-[11px] text-slate-500">{activeSession.date}</p>
             </div>
-
-            {/* Sudah Absen vs Belum Absen */}
             {userRecord ? (
-              <div className="mt-3.5 p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
-                    <div>
-                      <h4 className="text-xs sm:text-sm font-black text-emerald-950">
-                        Kehadiran Anda Telah Dicatat!
-                      </h4>
-                      <p className="text-[11px] text-emerald-800">
-                        {currentUser.nama} • Sangga {currentUser.sangga} (Gudep {currentUser.gudep})
-                      </p>
-                    </div>
-                  </div>
-
-                  <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
-                    userRecord.status === 'Hadir' 
-                      ? 'bg-emerald-600 text-white border-emerald-700' 
-                      : userRecord.status === 'Izin' 
-                      ? 'bg-amber-500 text-white border-amber-600' 
-                      : 'bg-blue-500 text-white border-blue-600'
-                  }`}>
-                    {userRecord.status.toUpperCase()}
-                  </span>
-                </div>
-
-                {/* Metode Kehadiran Terverifikasi */}
-                <div className="p-2.5 bg-white/80 rounded-xl border border-emerald-200 text-xs space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-slate-700">Metode Presensi:</span>
-                    <span className="font-extrabold text-emerald-800">
-                      {userRecord.metode === 'lokasi' && '📍 Check-in Lokasi GPS'}
-                      {userRecord.metode === 'qr_code' && '📷 Scan QR Code Resmi'}
-                      {(!userRecord.metode || userRecord.metode === 'manual') && '📝 Pengisian Mandiri'}
-                    </span>
-                  </div>
-
-                  {userRecord.koordinat?.info && (
-                    <p className="text-[10px] text-slate-500 font-mono">
-                      {userRecord.koordinat.info}
-                    </p>
-                  )}
-
-                  {userRecord.notes && (
-                    <p className="text-[11px] text-slate-600 italic">
-                      "{userRecord.notes}"
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-emerald-200 font-mono">
-                  <span>Waktu Catat: {userRecord.timestamp} WITA</span>
-                  <span>Status: Terverifikasi Sistem</span>
-                </div>
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+                <div><p className="text-xs font-bold text-emerald-900">Absensi sudah dikirim</p><p className="text-[11px] text-emerald-700">Status: {userRecord.status}</p></div>
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
               </div>
-            ) : (
-              <div className="mt-3.5 space-y-3">
-                
-                {/* 3 Tab Mode Presensi Digital */}
-                <div className="flex gap-1.5 p-1 bg-slate-100 rounded-2xl text-xs font-bold">
-{isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setAttendanceTab('lokasi')}
-                    className={`flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
-                      attendanceTab === 'lokasi' 
-                        ? 'bg-white text-emerald-700 shadow-xs' 
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <span>📍</span>
-                    <span>Check-in Lokasi</span>
-                  </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setAttendanceTab('qr_code')}
-                    className={`flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
-                      attendanceTab === 'qr_code' 
-                        ? 'bg-white text-blue-700 shadow-xs' 
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <span>📷</span>
-                    <span>Scan QR Code</span>
-                  </button>
-
-{isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setAttendanceTab('manual')}
-                    className={`flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
-                      attendanceTab === 'manual' 
-                        ? 'bg-white text-slate-900 shadow-xs' 
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <span>📝</span>
-                    <span>Izin / Sakit</span>
-                  </button>
-                  )}
-                </div>
-
-                {/* ==============================================
-                    METODE 1: CHECK-IN LOKASI (GPS REALTIME)
-                    ============================================== */}
-                {attendanceTab === 'lokasi' && (
-                  <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3 text-xs">
-                    <div className="flex items-start gap-2.5">
-                      <span className="text-xl">📍</span>
-                      <div>
-                        <h4 className="font-extrabold text-slate-900">
-                          Validasi Kehadiran Berbasis Lokasi Sanggar
-                        </h4>
-                        <p className="text-[11px] text-slate-600 mt-0.5">
-                          Sistem akan memverifikasi koordinat GPS perangkat Anda untuk memastikan kehadiran di area latihan Pangkalan Gudep 10-035 & 10-036.
-                        </p>
-                      </div>
-                    </div>
-
-                    {locationError && (
-                      <div className="p-2.5 bg-rose-50 text-rose-800 rounded-xl border border-rose-200 text-xs">
-                        ⚠️ {locationError}
-                      </div>
-                    )}
-
-                    {locationResult ? (
-                      <div className="p-3 bg-white rounded-xl border border-emerald-300 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-700">Status Jarak:</span>
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
-                            locationResult.isWithinRadius 
-                              ? 'bg-emerald-100 text-emerald-800' 
-                              : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {locationResult.isWithinRadius ? '✅ Dalam Area Sanggar' : '⚠️ Di Luar Radius Pangkalan'}
-                          </span>
-                        </div>
-
-                        <div className="space-y-1 text-[11px] text-slate-600 font-mono">
-                          <p>Radius Jarak: <strong>{locationResult.distance} meter</strong> dari Sanggar</p>
-                          <p>Akurasi GPS: <strong>±{locationResult.accuracy} meter</strong></p>
-                          <p>Koordinat: {locationResult.lat.toFixed(5)}°, {locationResult.lng.toFixed(5)}°</p>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={handleConfirmLocationCheckIn}
-                          disabled={isSubmitting}
-                          className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-xs transition-colors"
-                        >
-                          {isSubmitting ? 'Memproses Check-in...' : 'Konfirmasi Check-in Hadir di Lokasi'}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleGetLocation}
-                        disabled={isLocating}
-                        className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs shadow-xs transition-all flex items-center justify-center gap-2"
-                      >
-                        <span>{isLocating ? '⏳ Sedang Mendeteksi Sinyal GPS...' : '📍 Deteksi Lokasi & Check-in Sekarang'}</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* ==============================================
-                    METODE 2: SCAN QR CODE
-                    ============================================== */}
-                {attendanceTab === 'qr_code' && (
-                  <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3 text-xs">
-                    <div className="flex items-start gap-2.5">
-                      <span className="text-xl">📷</span>
-                      <div>
-                        <h4 className="font-extrabold text-slate-900">
-                          Pindai QR Code Sesi Latihan
-                        </h4>
-                        <p className="text-[11px] text-slate-600 mt-0.5">
-                          Arahkan kamera ke layar HP Pembina / QR Code yang tertera di papan pengumuman sanggar.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="pt-1 flex flex-col gap-2">
-                      <button
-                        type="button"
-                        onClick={startCameraScanner}
-                        className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-xs transition-all flex items-center justify-center gap-2"
-                      >
-                        <span>📷 Buka Kamera Pemindai QR</span>
-                      </button>
-
-                      <div className="flex items-center gap-2 pt-1">
-                        <input
-                          type="text"
-                          placeholder="Atau masukkan token QR sesi..."
-                          value={manualQrInput}
-                          onChange={(e) => setManualQrInput(e.target.value)}
-                          className="flex-1 p-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleVerifyQrCode()}
-                          className="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs shrink-0"
-                        >
-                          Verifikasi
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* ==============================================
-                    METODE 3: FORM MANUAL (IZIN / SAKIT / KETERANGAN)
-                    ============================================== */}
-                {attendanceTab === 'manual' && (
-                  <form onSubmit={handleSubmitSelfAttendance} className="space-y-3">
-                    {/* Pilih Status Kehadiran */}
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                        Pilih Status Kehadiran Anda:
-                      </label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {(['Hadir', 'Izin', 'Sakit'] as const).map((st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            onClick={() => setSelfStatus(st)}
-                            className={`py-2 px-3 rounded-xl text-xs font-black border-2 transition-all flex flex-col items-center gap-1 ${
-                              selfStatus === st
-                                ? st === 'Hadir'
-                                  ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                                  : st === 'Izin'
-                                  ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
-                                  : 'bg-blue-600 text-white border-blue-700 shadow-sm'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                            }`}
-                          >
-                            <span>{st === 'Hadir' ? '🟢' : st === 'Izin' ? '🟡' : '🔵'} {st}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Catatan / Keterangan */}
-                    <div>
-                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                        Keterangan Tambahan {selfStatus !== 'Hadir' && '(Wajib diisi untuk Izin/Sakit)'}:
-                      </label>
-                      <input
-                        type="text"
-                        value={selfNotes}
-                        onChange={(e) => setSelfNotes(e.target.value)}
-                        placeholder={selfStatus === 'Hadir' ? 'Contoh: Hadir tepat waktu dengan seragam lengkap' : 'Contoh: Sakit demam / Mengikuti olimpiade sekolah'}
-                        required={selfStatus !== 'Hadir'}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-medium focus:border-red-500 focus:outline-none"
-                      />
-                    </div>
-
-                    {/* Tombol Kirim */}
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="w-full py-2.5 rounded-xl bg-[#e51c24] hover:bg-red-700 text-white text-xs font-black shadow-xs flex items-center justify-center gap-2 active:scale-98 transition-all"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{isSubmitting ? 'Mengirim Kehadiran...' : 'Kirim Absensi Saya'}</span>
-                    </button>
-                  </form>
-                )}
-
-              </div>
-            )}
+            ) : <p className="text-xs text-slate-600">Silakan isi absensi. Untuk status Hadir, pemindaian barcode kegiatan wajib dilakukan.</p>}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => { setSelfStatus('Hadir'); setShowSelfAttendanceModal(true); }} disabled={!!userRecord} className="rounded-xl bg-[#e51c24] px-3 py-3 text-xs font-black text-white shadow-sm disabled:opacity-50">{userRecord ? 'Absen Terkirim' : 'Absen'}</button>
+              <button type="button" onClick={() => setShowEvaluationModal(true)} disabled={!userRecord || hasSubmittedEvaluation} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs font-black text-amber-900 disabled:opacity-50">{hasSubmittedEvaluation ? 'Evaluasi Terkirim' : 'Evaluasi'}</button>
+            </div>
+            {submitSuccess && <p className="text-[11px] font-semibold text-emerald-700">Absensi berhasil disimpan.</p>}
+            {userRecord && hasSubmittedEvaluation && <p className="text-[11px] text-emerald-700">Absensi dan evaluasi kegiatan telah lengkap.</p>}
           </div>
         ) : (
           <div className="text-center py-6 px-4 space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto border border-slate-200">
-              <Lock className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-extrabold text-slate-800">
-              Sesi Absensi Belum Dibuka
-            </h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Pembina atau Admin belum menyalakan sesi absensi untuk saat ini. Tombol check-in lokasi dan scan QR akan aktif otomatis ketika sesi dinyalakan.
-            </p>
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto border border-slate-200"><Lock className="w-6 h-6" /></div>
+            <h3 className="text-sm font-extrabold text-slate-800">Belum Ada Kegiatan Aktif</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">Dewan belum mengaktifkan kegiatan untuk presensi.</p>
           </div>
         )}
       </div>
+
+      {showSelfAttendanceModal && activeSession?.isOpen && !userRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div><h3 className="text-sm font-black text-slate-900">Absensi Kegiatan</h3><p className="text-[11px] text-slate-500">{activeSession.title}</p></div>
+              <button type="button" onClick={() => setShowSelfAttendanceModal(false)} className="text-slate-400">✕</button>
+            </div>
+            <div>
+              <label className="mb-2 block text-xs font-bold text-slate-700">Pilih status kehadiran</label>
+              <div className="grid grid-cols-3 gap-2">
+                {(['Hadir', 'Izin', 'Sakit'] as const).map((status) => (
+                  <button key={status} type="button" onClick={() => setSelfStatus(status)} className={`rounded-xl border px-2 py-3 text-xs font-bold ${selfStatus === status ? 'border-[#e51c24] bg-red-50 text-[#e51c24]' : 'border-slate-200 bg-white text-slate-600'}`}>{status}</button>
+                ))}
+              </div>
+            </div>
+            {selfStatus === 'Hadir' ? (
+              <div className="space-y-2">
+                <p className="text-[11px] text-slate-600">Status Hadir diverifikasi dengan memindai barcode kegiatan.</p>
+                <button type="button" onClick={() => { setShowSelfAttendanceModal(false); startCameraScanner(); }} className="w-full rounded-xl bg-blue-600 py-3 text-xs font-black text-white">Pindai Barcode</button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitSelfAttendance} className="space-y-3">
+                <div><label className="mb-1 block text-xs font-bold text-slate-700">Keterangan {selfStatus} (wajib)</label><textarea rows={3} value={selfNotes} onChange={(event) => setSelfNotes(event.target.value)} required placeholder={selfStatus === 'Izin' ? 'Tuliskan alasan izin...' : 'Tuliskan keterangan sakit...'} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800" /></div>
+                <button type="submit" disabled={isSubmitting || !selfNotes.trim()} className="w-full rounded-xl bg-[#e51c24] py-3 text-xs font-black text-white disabled:opacity-50">{isSubmitting ? 'Menyimpan...' : 'Kirim Absensi'}</button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 4. ATTENDANCE SUMMARY & LIVE ROLL CALL (When Session is Active or Records Exist) */}
       {(activeSession?.isOpen || records.length > 0) && (
@@ -1327,7 +1077,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
           activeKegiatan={{ kegiatanId: activeSession.id, kegiatanNama: activeSession.title, tipe: activeSession.tipe, waktuPelaksanaan: activeSession.date, isRunning: true, isPresensiOpen: true }}
           allMembers={allRegisteredMembers}
           currentUser={currentUser}
-          onSuccess={() => setShowEvaluationModal(false)}
+          statusKehadiran={userRecord?.status || 'Hadir'}
+          onSuccess={() => { setHasSubmittedEvaluation(true); setShowEvaluationModal(false); }}
         />
       )}
 

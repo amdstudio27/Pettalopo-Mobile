@@ -31,7 +31,6 @@ import {
   toggleAttendanceSession, 
   subscribeToSessionRecords, 
   recordAttendance,
-  subscribeToAllMembers,
   subscribeToKegiatanEvaluations,
   hasSubmittedKegiatanEvaluation
 } from '../../services/supabaseService';
@@ -98,16 +97,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [selectedPresensiTab, setSelectedPresensiTab] = useState<'active' | 'upcoming' | 'completed'>('active');
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [evaluations, setEvaluations] = useState<KegiatanEvaluation[]>([]);
-  const [allRegisteredMembers, setAllRegisteredMembers] = useState<UserAccount[]>([]);
   const [isTogglingSession, setIsTogglingSession] = useState(false);
 
-  // Form Absensi Mandiri State
-  const [selfStatus, setSelfStatus] = useState<'Hadir' | 'Izin' | 'Sakit'>('Hadir');
-  const [selfNotes, setSelfNotes] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitSuccess, setSubmitSuccess] = useState(false);
   const [showEvaluationModal, setShowEvaluationModal] = useState(false);
-  const [showSelfAttendanceModal, setShowSelfAttendanceModal] = useState(false);
   const [hasSubmittedEvaluation, setHasSubmittedEvaluation] = useState(false);
 
   // Admin Manual Attendance Form State
@@ -172,16 +164,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     };
   }, [activeSession?.id, refreshSequence]);
 
-  // 4. Subscribe to all members for admin manual attendance
-  useEffect(() => {
-    const unsubscribe = subscribeToAllMembers((members) => {
-      setAllRegisteredMembers(members);
-    });
-    return () => {
-      if (unsubscribe) unsubscribe();
-    };
-  }, [refreshSequence]);
-
   // Load evaluations and check this account's one-time submission for the active activity.
   useEffect(() => {
     const unsubscribe = subscribeToKegiatanEvaluations(setEvaluations);
@@ -204,9 +186,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       if (showEvaluationModal) {
         setShowEvaluationModal(false);
         event.preventDefault();
-      } else if (showSelfAttendanceModal) {
-        setShowSelfAttendanceModal(false);
-        event.preventDefault();
       } else if (showAdminManualModal) {
         setShowAdminManualModal(false);
         event.preventDefault();
@@ -214,13 +193,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     };
     window.addEventListener('pettalopo:back', handleNestedBack);
     return () => window.removeEventListener('pettalopo:back', handleNestedBack);
-  }, [showEvaluationModal, showSelfAttendanceModal, showAdminManualModal]);
-
-  // Find user's own existing attendance record in this session
-  const userRecord = records.find(r => 
-    (currentUser.uid && r.userId === currentUser.uid) || 
-    r.memberName.toLowerCase() === currentUser.nama.toLowerCase()
-  );
+  }, [showEvaluationModal, showAdminManualModal]);
 
   const completedSessionIds = new Set(
     myAttendanceRecords
@@ -240,8 +213,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         id: record.sessionId as string,
         title: session?.title || programKerjaList.find((item) => item.id === record.sessionId)?.nama || 'Kegiatan',
         date: session?.date || record.date,
-        status: record.status,
         rating: evaluation?.rating || 0,
+        evaluationText: [evaluation?.kelebihan, evaluation?.kekurangan, evaluation?.masukan].filter(Boolean).join('\n\n'),
         timestamp: evaluation?.timestamp || 0
       };
     })
@@ -306,33 +279,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     }
   };
 
-  // Submit attendance using the member-selected status.
-  const handleSubmitSelfAttendance = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeSession?.isOpen || isSubmitting) return;
-    setIsSubmitting(true);
-    const userId = currentUser.uid;
-    const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    const newRecord: Omit<AttendanceRecord, 'id'> = {
-      sessionId: activeSession.id, userId, date: activeSession.date,
-      sangga: currentUser.sangga, gudep: currentUser.gudep, memberName: currentUser.nama,
-      status: selfStatus, metode: 'manual', notes: selfNotes.trim() || undefined,
-      timestamp: nowTime, submittedBy: 'self'
-    };
-    try {
-      await recordAttendance(newRecord);
-      setShowSelfAttendanceModal(false);
-      setSelfNotes('');
-      setSubmitSuccess(true);
-      setTimeout(() => setSubmitSuccess(false), 3000);
-    } catch (error) {
-      console.error('Error recording attendance:', error);
-      alert((error as any)?.code === '23505' ? 'Absensi untuk kegiatan ini sudah pernah dikirim.' : 'Absensi gagal disimpan. Periksa koneksi lalu coba kembali.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   // Submit Admin Manual Attendance
   const handleAdminManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -389,7 +335,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     popup.document.close(); popup.focus(); popup.print();
   };
   const attendanceReportRows = records.map((record, index) => `${index + 1}. ${record.memberName} — ${record.sangga} — ${record.status} — ${record.timestamp || '-'}`);
-  const evaluationReportRows = sessionEvaluations.map((item, index) => `${index + 1}. ${item.sifatEvaluasi === 'rahasia' ? 'Anonim' : (item.memberName || 'Tanpa nama')} | Rating ${item.rating}/5 | Dipertahankan: ${item.kelebihan} | Diperbaiki: ${item.kekurangan} | Catatan: ${item.masukan || '-'}`);
+  const evaluationReportRows = sessionEvaluations.map((item, index) => `${index + 1}. ${item.memberName || 'Tanpa nama'} | Rating ${item.rating}/5 | Evaluasi: ${[item.kelebihan, item.kekurangan, item.masukan].filter(Boolean).join(' — ')}`);
 
   // Stats
   const totalHadir = records.filter(r => r.status === 'Hadir').length;
@@ -421,33 +367,18 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><Lock className="h-6 w-6" /></div>
               <h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan yang aktif</h3>
             </div>
-          ) : activeActivities.map((session) => {
-            const attendance = myAttendanceRecords.find((record) => record.sessionId === session.id);
-            const evaluation = myEvaluations.find((item) => item.kegiatanId === session.id);
-            return (
-              <section key={session.id} className="space-y-3 rounded-3xl border-2 border-emerald-300 bg-white p-4 shadow-xs">
-                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div className="min-w-0">
-                    <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-emerald-800">Kegiatan Aktif</span>
-                    <h3 className="mt-2 text-sm font-black leading-snug text-slate-900">{session.title}</h3>
-                    <p className="mt-1 text-[11px] text-slate-500">{session.date}</p>
-                  </div>
-                  
-                </div>
-                {attendance && (
-                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-                    <div><p className="text-xs font-bold text-emerald-900">Absensi sudah dikirim</p><p className="text-[11px] text-emerald-700">Status: {attendance.status}</p></div>
-                  </div>
-                )}
-                <div className="grid grid-cols-2 gap-2">
-                  <button type="button" disabled={!!attendance} onClick={() => { setActiveSession(session); setSelfStatus('Hadir'); setSelfNotes(''); setShowSelfAttendanceModal(true); }} className="rounded-xl bg-[#c81e28] px-3 py-3 text-xs font-black text-white shadow-xs disabled:bg-emerald-600">{attendance ? 'Absen Terkirim' : 'Absen'}</button>
-                  <button type="button" disabled={!attendance || !!evaluation} onClick={() => { setActiveSession(session); setShowEvaluationModal(true); }} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs font-black text-amber-900 disabled:cursor-not-allowed disabled:opacity-50">{evaluation ? 'Evaluasi Terkirim' : 'Evaluasi'}</button>
-                </div>
-                {attendance && !evaluation && <p className="text-[11px] text-amber-800">Absensi tersimpan. Lengkapi evaluasi dan rating dalam satu formulir agar kegiatan masuk ke Kegiatan Selesai.</p>}
-              </section>
-            );
-          })}
+          ) : activeActivities.map((session) => (
+            <section key={session.id} className="rounded-3xl border-2 border-emerald-300 bg-white p-4 shadow-xs">
+              <div className="mb-3 border-b border-slate-100 pb-3">
+                <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-emerald-800">Kegiatan Aktif</span>
+                <h3 className="mt-2 text-sm font-black leading-snug text-slate-900">{session.title}</h3>
+                <p className="mt-1 text-[11px] text-slate-500">{session.date}</p>
+              </div>
+              <button type="button" onClick={() => { setActiveSession(session); setShowEvaluationModal(true); }} className="w-full rounded-2xl bg-[#c81e28] px-4 py-4 text-sm font-black text-white shadow-xs transition-colors hover:bg-red-700">
+                Isi Presensi
+              </button>
+            </section>
+          ))}
         </div>
       )}
 
@@ -469,40 +400,17 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       {selectedPresensiTab === 'completed' && (
         <div className="space-y-3">
           {completedActivities.length === 0 ? (
-            <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs"><CheckCircle2 className="mx-auto mb-3 h-7 w-7 text-slate-300" /><h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan selesai</h3><p className="mt-1 text-xs text-slate-500">Kegiatan akan muncul di sini setelah absensi, evaluasi, dan rating terkirim.</p></div>
+            <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs"><CheckCircle2 className="mx-auto mb-3 h-7 w-7 text-slate-300" /><h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan selesai</h3><p className="mt-1 text-xs text-slate-500">Kegiatan akan muncul di sini setelah formulir presensi dikirim.</p></div>
           ) : completedActivities.map((item) => (
             <section key={item.id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-xs">
               <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="text-sm font-extrabold leading-snug text-slate-900">{item.title}</h3><p className="mt-1 text-[11px] text-slate-500">{item.date}</p></div><span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-800">Selesai</span></div>
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3"><span className="text-[11px] font-bold text-slate-600">Absensi: {item.status}</span><span className="text-sm" aria-label={`Rating ${item.rating} dari 5`}>{'★'.repeat(item.rating)}{'☆'.repeat(Math.max(0, 5 - item.rating))}</span></div>
-              <p className="mt-2 text-[10px] font-semibold text-emerald-700">Absensi, evaluasi, dan rating sudah lengkap.</p>
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3"><span className="text-[11px] font-bold text-slate-600">Kehadiran: Hadir</span><span className="text-sm" aria-label={`Rating ${item.rating} dari 5`}>{'★'.repeat(item.rating)}{'☆'.repeat(Math.max(0, 5 - item.rating))}</span></div>
+              <div className="mt-3 rounded-xl bg-slate-50 p-3">
+                <p className="text-[10px] font-black uppercase tracking-wide text-slate-500">Evaluasi Kegiatan</p>
+                <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">{item.evaluationText || 'Evaluasi tidak tersedia.'}</p>
+              </div>
             </section>
           ))}
-        </div>
-      )}
-
-      {showSelfAttendanceModal && activeSession?.isOpen && !myAttendanceRecords.some((record) => record.sessionId === activeSession.id) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div><h3 className="text-sm font-black text-slate-900">Absensi Kegiatan</h3><p className="text-[11px] text-slate-500">{activeSession.title}</p></div>
-              <button type="button" onClick={() => setShowSelfAttendanceModal(false)} className="text-slate-400">✕</button>
-            </div>
-            <form onSubmit={handleSubmitSelfAttendance} className="space-y-3">
-              <div>
-                <label className="mb-2 block text-xs font-bold text-slate-700">Pilih status kehadiran</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['Hadir', 'Sakit', 'Izin'] as const).map((status) => (
-                    <button key={status} type="button" onClick={() => setSelfStatus(status)} className={`rounded-xl border px-2 py-3 text-xs font-bold ${selfStatus === status ? 'border-[#e51c24] bg-red-50 text-[#e51c24]' : 'border-slate-200 bg-white text-slate-600'}`}>{status}</button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Keterangan (opsional)</label>
-                <textarea rows={3} value={selfNotes} onChange={(event) => setSelfNotes(event.target.value)} placeholder={selfStatus === 'Izin' ? 'Alasan izin (opsional)...' : selfStatus === 'Sakit' ? 'Keterangan sakit (opsional)...' : 'Tambahkan keterangan jika diperlukan...'} className="w-full rounded-xl border border-slate-200 p-3 text-xs outline-none focus:border-red-400" />
-              </div>
-              <button type="submit" disabled={isSubmitting} className="w-full rounded-xl bg-[#e51c24] py-3 text-xs font-black text-white disabled:opacity-50">{isSubmitting ? 'Menyimpan...' : 'Kirim Absensi'}</button>
-            </form>
-          </div>
         </div>
       )}
 
@@ -511,10 +419,25 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
           isOpen={showEvaluationModal}
           onClose={() => setShowEvaluationModal(false)}
           activeKegiatan={{ kegiatanId: activeSession.id, kegiatanNama: activeSession.title, tipe: activeSession.tipe, waktuPelaksanaan: activeSession.date, isRunning: true, isPresensiOpen: true }}
-          allMembers={allRegisteredMembers}
           currentUser={currentUser}
-          statusKehadiran={myAttendanceRecords.find((record) => record.sessionId === activeSession.id)?.status || userRecord?.status || 'Hadir'}
-          onSuccess={() => { setHasSubmittedEvaluation(true); setShowEvaluationModal(false); }}
+          onSuccess={(evaluation) => {
+            setHasSubmittedEvaluation(true);
+            setShowEvaluationModal(false);
+            setMyEvaluations((previous) => [evaluation, ...previous.filter((item) => item.kegiatanId !== activeSession.id)]);
+            const attendanceRecord: AttendanceRecord = {
+              id: `${activeSession.id}_${currentUser.uid}`,
+              sessionId: activeSession.id,
+              userId: currentUser.uid,
+              date: activeSession.date,
+              sangga: currentUser.sangga,
+              gudep: currentUser.gudep,
+              memberName: currentUser.nama,
+              status: 'Hadir',
+              metode: 'manual',
+              submittedBy: 'self'
+            };
+            setMyAttendanceRecords((previous) => [attendanceRecord, ...previous.filter((record) => record.sessionId !== activeSession.id)]);
+          }}
         />
       )}
 

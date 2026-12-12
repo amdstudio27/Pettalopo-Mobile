@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { Home, MessageCircle, Settings, MoreVertical, Megaphone, CalendarCheck, UserRound, RefreshCw } from 'lucide-react';
+import { Home, Settings, MoreVertical, CalendarCheck, CalendarDays, UserRound, RefreshCw } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
 
@@ -41,7 +41,7 @@ export default function App() {
   const [activeMenu, setActiveMenu] = useState<ActiveMenu>(() => {
     try {
       const saved = localStorage.getItem('pettalopo_last_active_menu');
-      if (saved) return saved as ActiveMenu;
+      if (saved) return (saved === 'chat' ? 'home' : saved) as ActiveMenu;
     } catch {}
     return 'home';
   });
@@ -539,14 +539,12 @@ export default function App() {
           )}
         </main>
 
-        {activeMenu !== 'chat' && (
-          <nav className="pettalopo-bottom-nav pettalopo-bottom-nav-four" aria-label="Navigasi utama">
-            <button type="button" onClick={() => setActiveMenu('home')} aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={19}/><span>Home</span></button>
-            <button type="button" onClick={() => setActiveMenu('presensi')} aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={19}/><span>Presensi</span></button>
-            <button type="button" onClick={() => setActiveMenu('chat')}><MessageCircle size={19}/><span>Ruang Ambalan</span></button>
-            <button type="button" onClick={() => setActiveMenu('pengumuman')} aria-current={activeMenu === 'pengumuman' ? 'page' : undefined}><Megaphone size={19}/><span>Pengumuman</span></button>
-          </nav>
-        )}
+        <nav className="pettalopo-bottom-nav pettalopo-bottom-nav-four" aria-label="Navigasi utama">
+          <button type="button" onClick={() => setActiveMenu('home')} aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={19}/><span>Home</span></button>
+          <button type="button" onClick={() => setActiveMenu('presensi')} aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={19}/><span>Absensi</span></button>
+          <button type="button" onClick={() => setActiveMenu('dashboard')} aria-current={activeMenu === 'dashboard' || activeMenu === 'kegiatan_latihan' ? 'page' : undefined}><CalendarDays size={19}/><span>Kegiatan</span></button>
+          <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={19}/><span>Akun</span></button>
+        </nav>
 
         <NotificationsModal
           isOpen={isNotificationsOpen}

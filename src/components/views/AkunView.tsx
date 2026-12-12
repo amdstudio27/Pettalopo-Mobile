@@ -239,16 +239,18 @@ export const AkunView: React.FC<AkunViewProps> = ({
         title={editable ? "Akun Saya" : "Profil Saya"}
         subtitle={editable ? "Kelola informasi akun Pettalopo" : "Informasi profil pengguna Pettalopo"}
         onBack={onBack || (() => {})}
-      />
-
-      {!editable && user.uid && onEdit && (
-        <div className="flex justify-end">
-          <button type="button" onClick={onEdit}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#e51c24] px-4 py-2.5 text-sm font-bold text-white shadow-sm">
-            <Pencil size={16} /> Edit Profil
+        actionRight={!editable && user.uid && onEdit ? (
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label="Edit profil"
+            title="Edit profil"
+            className="w-9 h-9 rounded-full bg-[#fcebed] hover:bg-[#f7dadd] active:scale-95 text-[#c8202b] flex items-center justify-center transition-all"
+          >
+            <Pencil size={18} strokeWidth={2.2} />
           </button>
-        </div>
-      )}
+        ) : undefined}
+      />
 
       <section className="w-full rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
         <div className="flex flex-col items-center">

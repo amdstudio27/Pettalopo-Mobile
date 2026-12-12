@@ -771,3 +771,12 @@ html, body, #root {
   margin-right: -16px !important;
   background: #c8202b !important;
 }
+
+
+/* Match every application top bar to the splash-screen brand red. */
+.pettalopo-topbar,
+.pettalopo-page-topbar,
+.pettalopo-chat-topbar {
+  background-color: #E51C24 !important;
+  color: #fff !important;
+}

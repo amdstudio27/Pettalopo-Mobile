@@ -788,10 +788,10 @@ html, body, #root {
 }
 
 
-/* Bottom navigation: 70px touch targets with proportionally larger icons. */
+/* Bottom navigation: compact 55px icon-only touch targets. */
 .pettalopo-bottom-nav button {
-  height: 70px !important;
-  gap: 5px !important;
+  height: 55px !important;
+  gap: 0 !important;
 }
 .pettalopo-bottom-nav button > svg {
   width: 27px !important;

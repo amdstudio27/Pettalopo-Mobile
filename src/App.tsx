@@ -564,10 +564,10 @@ export default function App() {
         </main>
 
         <nav className="pettalopo-bottom-nav pettalopo-bottom-nav-four" aria-label="Navigasi utama">
-          <button type="button" onClick={() => setActiveMenu('home')} aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={27} strokeWidth={1.9}/><span>Home</span></button>
-          <button type="button" onClick={() => setActiveMenu('presensi')} aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={27} strokeWidth={1.9}/><span>Presensi</span></button>
+          <button type="button" onClick={() => setActiveMenu('home')} aria-label="Home" aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={27} strokeWidth={1.9}/></button>
+          <button type="button" onClick={() => setActiveMenu('presensi')} aria-label="Presensi" aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={27} strokeWidth={1.9}/></button>
           <button type="button" onClick={() => setActiveMenu('sku')} aria-label="SKU" aria-current={activeMenu === 'sku' ? 'page' : undefined}><BookOpen size={27} strokeWidth={1.9}/></button>
-          <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={27} strokeWidth={1.9}/><span>Profil</span></button>
+          <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-label="Akun" aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={27} strokeWidth={1.9}/></button>
         </nav>
 
         <NotificationsModal

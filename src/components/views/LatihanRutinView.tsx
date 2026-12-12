@@ -399,7 +399,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
   // Submit via QR Code Scan / Token Verification
   const handleVerifyQrCode = async (tokenInput?: string) => {
-    if (!activeSession?.isOpen) return;
+    if (!activeSession?.isOpen || isSubmitting) return;
 
     const validToken = activeSession.qrToken || `PETTALOPO-LAT-${activeSession.id}`;
     const testedToken = (tokenInput || manualQrInput).trim();
@@ -436,13 +436,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       setTimeout(() => setSubmitSuccess(false), 3000);
     } catch (e) {
       console.error('Error recording QR attendance:', e);
-      const localRecord: AttendanceRecord = {
-        ...newRecord,
-        id: `${activeSession.id}_${userId}`
-      };
-      setRecords(prev => [...prev.filter(r => r.userId !== userId), localRecord]);
-      setShowScannerModal(false);
-      setSubmitSuccess(true);
+      setCameraError('Presensi belum tersimpan ke server. Periksa koneksi internet lalu pindai QR kembali.');
     } finally {
       setIsSubmitting(false);
     }

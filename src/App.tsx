@@ -517,6 +517,7 @@ export default function App() {
             <AkunView
               user={user}
               editable={isAccountEditable}
+              onEdit={() => setIsAccountEditable(true)}
               onUpdateUser={(updated) => setUser(updated)}
               onLogout={handleLogout}
               onBack={() => { setIsAccountEditable(false); setActiveMenu('home'); }}

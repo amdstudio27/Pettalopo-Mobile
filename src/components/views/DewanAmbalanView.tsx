@@ -135,7 +135,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
     setEditingMonthlyProker(item || null);
     setMonthlyProkerNama(item?.nama || '');
     setMonthlyProkerBulan(item?.bulan || selectedProkerMonth || MONTH_NAMES[new Date().getMonth()]);
-    const weekMatch = item?.waktuPelaksanaan.match(/pekan\\s+ke-?(\\d+)/i);
+    const weekMatch = item?.waktuPelaksanaan.match(/pekan\s+ke-?(\d+)/i);
     setMonthlyProkerPekan(weekMatch?.[1] || '1');
     setMonthlyProkerPJ(item?.penanggungJawab || '');
     setMonthlyProkerTipe(item?.tipe || 'Kegiatan');

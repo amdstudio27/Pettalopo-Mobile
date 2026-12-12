@@ -360,7 +360,6 @@ export async function activateAttendanceSessionForProgramKerja(item: ProgramKerj
     openedAt: now,
     openedBy: userId,
     tipe: item.tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan',
-    qrToken: 'PETTALOPO-LAT-' + item.id,
     lokasiPangkalan: item.tempat || ''
   };
   const { error } = await supabase.from('attendance_sessions').upsert({

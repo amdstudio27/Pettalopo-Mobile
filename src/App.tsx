@@ -79,6 +79,7 @@ export default function App() {
     };
   }, [isQuickMenuOpen]);
   const [selectedAgendaId, setSelectedAgendaId] = useState<string | null>(null);
+  const [selectedAttendanceActivity, setSelectedAttendanceActivity] = useState<ProgramKerjaItem | null>(null);
   const [selectedDashboardMonthIndex, setSelectedDashboardMonthIndex] = useState<number | undefined>(undefined);
   const [isAccountEditable, setIsAccountEditable] = useState(false);
   // Splash React singkat; portal login tetap dibuka setelah splash selesai.
@@ -463,7 +464,7 @@ export default function App() {
           {activeMenu === 'mabigus' && <ComingSoonView title="Mabigus" subtitle="Informasi Majelis Pembimbing Gugus Depan sedang disiapkan." icon="🛡️" onBackToDashboard={() => setActiveMenu('home')} />}
           {activeMenu === 'anggota_ambalan' && <AnggotaAmbalanView allMembers={allMembers} onBack={() => setActiveMenu('home')} />}
           {activeMenu === 'ruang_kerja_dewan' && isDewanAccount && (
-            <DewanAmbalanView currentUser={user} allMembers={allMembers} programKerjaList={programKerjaList} onUpdateProgramKerjaList={setProgramKerjaList} onSaveProgramKerjaItem={async (item) => { await saveProgramKerjaItem(item); setProgramKerjaList((current) => current.some((existing) => existing.id === item.id) ? current.map((existing) => existing.id === item.id ? item : existing) : [item, ...current]); }} onBack={() => setActiveMenu('home')} />
+            <DewanAmbalanView currentUser={user} allMembers={allMembers} programKerjaList={programKerjaList} onUpdateProgramKerjaList={setProgramKerjaList} onSaveProgramKerjaItem={async (item) => { await saveProgramKerjaItem(item); setProgramKerjaList((current) => current.some((existing) => existing.id === item.id) ? current.map((existing) => existing.id === item.id ? item : existing) : [item, ...current]); }} onSelectActivity={(item) => setSelectedAttendanceActivity(item)} onNavigateMenu={(menu) => setActiveMenu(menu as ActiveMenu)} onBack={() => setActiveMenu('home')} />
           )}
 
           {activeMenu === 'sangga' && (
@@ -501,7 +502,7 @@ export default function App() {
           )}
 
           {activeMenu === 'presensi' && (
-            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} onBack={() => setActiveMenu('home')} onNavigateToProgramKerja={() => setActiveMenu('program_kerja')} />
+            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} selectedKegiatan={selectedAttendanceActivity} onBack={() => setActiveMenu('home')} onNavigateToProgramKerja={() => setActiveMenu('program_kerja')} />
           )}
 
           {activeMenu === 'misi_pramuka' && (
@@ -533,7 +534,8 @@ export default function App() {
             <LatihanRutinView
               programKerjaList={programKerjaList}
               currentUser={user}
-              isAdmin={isAdmin}
+              isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan}
+              selectedKegiatan={selectedAttendanceActivity}
               onBack={() => setActiveMenu('home')}
               onNavigateToProgramKerja={() => setActiveMenu('program_kerja')}
             />

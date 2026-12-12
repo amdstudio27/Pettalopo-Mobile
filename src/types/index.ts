@@ -34,7 +34,8 @@ export interface KegiatanEvaluation {
   kegiatanNama: string;
   kegiatanTipe?: 'Kegiatan' | 'Latihan Rutin';
   memberUid?: string;
-  memberName: string;
+  memberName?: string;
+  sifatEvaluasi: 'biasa' | 'rahasia';
   satuan: 'Putra' | 'Putri';
   sangga: string;
   tingkat?: string;

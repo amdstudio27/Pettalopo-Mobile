@@ -42,6 +42,7 @@ interface LatihanRutinViewProps {
   canShareReports?: boolean;
   onNavigateToProgramKerja?: () => void;
   onBack?: () => void;
+  refreshSequence?: number;
 }
 
 // Koordinat Pangkalan Sanggar Gudep 10-035 & 10-036 (Maros, Sulawesi Selatan)
@@ -73,7 +74,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   selectedKegiatan,
   canShareReports = false,
   onNavigateToProgramKerja,
-  onBack
+  onBack,
+  refreshSequence = 0
 }) => {
   const latihanFromProker = programKerjaList.filter(p => p.tipe === 'Latihan Rutin');
 
@@ -150,7 +152,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, []);
+  }, [refreshSequence]);
 
   // 2. Subscribe to Records when active session exists
   useEffect(() => {
@@ -175,7 +177,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, [activeSession?.id]);
+  }, [activeSession?.id, refreshSequence]);
 
   // 3. Generate QR Code image when admin opens QR modal or session changes
   useEffect(() => {
@@ -202,13 +204,34 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, []);
+  }, [refreshSequence]);
 
   // Load evaluations under the same RLS rules as the attendance session.
   useEffect(() => {
     const unsubscribe = subscribeToKegiatanEvaluations(setEvaluations);
     return () => { if (unsubscribe) unsubscribe(); };
-  }, []);
+  }, [refreshSequence]);
+
+  // Close the topmost attendance dialog before leaving the presensi route.
+  useEffect(() => {
+    const handleNestedBack = (event: Event) => {
+      if (showEvaluationModal) {
+        setShowEvaluationModal(false);
+        event.preventDefault();
+      } else if (showScannerModal) {
+        setShowScannerModal(false);
+        event.preventDefault();
+      } else if (showQrModalAdmin) {
+        setShowQrModalAdmin(false);
+        event.preventDefault();
+      } else if (showAdminManualModal) {
+        setShowAdminManualModal(false);
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('pettalopo:back', handleNestedBack);
+    return () => window.removeEventListener('pettalopo:back', handleNestedBack);
+  }, [showEvaluationModal, showScannerModal, showQrModalAdmin, showAdminManualModal]);
 
   // 5. Clean up camera stream if unmounting or modal closes
   useEffect(() => {
@@ -232,13 +255,18 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     const now = new Date();
     const todayStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     const sessionId = selectedKegiatan?.id || activeSession?.id || `sesi_${Date.now()}`;
-    const newStatus = !activeSession?.isOpen;
+    const selectedSessionIsOpen = activeSession?.id === sessionId && activeSession.isOpen;
+    const newStatus = !selectedSessionIsOpen;
     const qrToken = `PETTALOPO-LAT-${sessionId}`;
     const sessionTitle = selectedKegiatan?.nama || `Latihan Rutin Pramuka Penegak - ${todayStr}`;
     const sessionDate = selectedKegiatan?.waktuPelaksanaan || todayStr;
     const sessionTipe = selectedKegiatan?.tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan';
 
     try {
+      // Close a different open session before opening the selected activity.
+      if (newStatus && activeSession?.isOpen && activeSession.id !== sessionId) {
+        await toggleAttendanceSession(activeSession.id, false);
+      }
       await toggleAttendanceSession(sessionId, newStatus, {
         id: sessionId,
         title: sessionTitle,
@@ -265,18 +293,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       }
     } catch (e) {
       console.error('Error toggling session:', e);
-      const fallbackSession: AttendanceSession = {
-        id: sessionId,
-        title: sessionTitle,
-        date: sessionDate,
-        isOpen: newStatus,
-        openedAt: now.toISOString(),
-        openedBy: currentUser.nama,
-        tipe: sessionTipe,
-        qrToken,
-        lokasiPangkalan: PANGKALAN_COORDS.nama
-      };
-      setActiveSession(newStatus ? fallbackSession : null);
+      alert('Sesi presensi gagal diperbarui di server. Periksa koneksi atau hak akses, lalu coba kembali.');
     } finally {
       setIsTogglingSession(false);
     }

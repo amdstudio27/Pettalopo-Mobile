@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
 import { Home, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw, Bell, Sun, Moon, ShieldCheck, CircleHelp } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
@@ -49,6 +48,40 @@ export default function App() {
     } catch {}
     return 'home';
   });
+
+  const navigationStackRef = useRef<ActiveMenu[]>([]);
+  const activeMenuRef = useRef<ActiveMenu>(activeMenu);
+
+  const navigateToMenu = (menu: ActiveMenu) => {
+    const current = activeMenuRef.current;
+    if (menu === current) return;
+    navigationStackRef.current.push(current);
+    activeMenuRef.current = menu;
+    setActiveMenu(menu);
+    window.history.pushState({ pettalopoMenu: menu }, '', window.location.href);
+  };
+
+  const resetNavigation = (menu: ActiveMenu) => {
+    navigationStackRef.current = [];
+    activeMenuRef.current = menu;
+    setActiveMenu(menu);
+    window.history.replaceState({ pettalopoMenu: menu }, '', window.location.href);
+  };
+
+  const navigateBack = (): boolean => {
+    const nestedBack = new Event('pettalopo:back', { cancelable: true });
+    window.dispatchEvent(nestedBack);
+    if (nestedBack.defaultPrevented) return true;
+    if (navigationStackRef.current.length > 0) {
+      window.history.back();
+      return true;
+    }
+    if (activeMenuRef.current !== 'home') {
+      resetNavigation('home');
+      return true;
+    }
+    return false;
+  };
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
@@ -148,8 +181,8 @@ export default function App() {
   const isDewanAccount = isAdmin || user.role === 'dewan' || user.isDewan === true || isUserInDewan(user, dewanPositions);
 
   useEffect(() => {
-    if (activeMenu === 'ruang_kerja_dewan' && !isDewanAccount) setActiveMenu('home');
-    if (activeMenu === 'kelola_aplikasi' && !isAdmin) setActiveMenu('home');
+    if (activeMenu === 'ruang_kerja_dewan' && !isDewanAccount) resetNavigation('home');
+    if (activeMenu === 'kelola_aplikasi' && !isAdmin) resetNavigation('home');
   }, [activeMenu, isDewanAccount, isAdmin]);
 
   // Logout dari Supabase Auth dan kembali ke halaman login
@@ -163,7 +196,7 @@ export default function App() {
     localStorage.removeItem('ambalan_user_account_v3');
     setUser({ ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Tamu Ambalan', role: 'anggota' });
     setIsAuthPortalOpen(true);
-    setActiveMenu('home');
+    resetNavigation('home');
     setIsQuickMenuOpen(false);
   };
 
@@ -179,8 +212,40 @@ export default function App() {
   }, []);
 
 
-  // Android hardware/system back button: close overlays first, then return to Home.
-  // Pressing Back again while already on Home exits the native application.
+  // Keep browser and Android back navigation aligned with the in-app route stack.
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const nestedBack = new Event('pettalopo:back', { cancelable: true });
+      window.dispatchEvent(nestedBack);
+      if (nestedBack.defaultPrevented) {
+        window.history.pushState({ pettalopoMenu: activeMenuRef.current }, '', window.location.href);
+        return;
+      }
+      if (isNotificationsOpen) {
+        setIsNotificationsOpen(false);
+        window.history.pushState({ pettalopoMenu: activeMenuRef.current }, '', window.location.href);
+        return;
+      }
+      if (isQuickMenuOpen) {
+        setIsQuickMenuOpen(false);
+        window.history.pushState({ pettalopoMenu: activeMenuRef.current }, '', window.location.href);
+        return;
+      }
+      const target = event.state?.pettalopoMenu as ActiveMenu | undefined;
+      if (target && navigationStackRef.current[navigationStackRef.current.length - 1] === target) {
+        navigationStackRef.current.pop();
+      } else {
+        navigationStackRef.current.push(activeMenuRef.current);
+      }
+      const nextMenu = target || navigationStackRef.current.pop() || 'home';
+      activeMenuRef.current = nextMenu;
+      setActiveMenu(nextMenu);
+      if (nextMenu === 'home') setSelectedAgendaId(null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [isNotificationsOpen, isQuickMenuOpen]);
+
   useEffect(() => {
     let cancelled = false;
     let listener: { remove: () => Promise<void> } | undefined;
@@ -194,18 +259,11 @@ export default function App() {
         setIsQuickMenuOpen(false);
         return;
       }
-      if (activeMenu !== 'home') {
-        setActiveMenu('home');
-        setSelectedAgendaId(null);
-        return;
-      }
+      if (navigateBack()) return;
       void CapacitorApp.exitApp();
     }).then((handle) => {
-      if (cancelled) {
-        void handle.remove();
-      } else {
-        listener = handle;
-      }
+      if (cancelled) void handle.remove();
+      else listener = handle;
     }).catch((error) => {
       console.warn('Android back button listener could not be registered:', error);
     });
@@ -214,7 +272,11 @@ export default function App() {
       cancelled = true;
       if (listener) void listener.remove();
     };
-  }, [activeMenu, isNotificationsOpen, isQuickMenuOpen]);
+  }, [isNotificationsOpen, isQuickMenuOpen]);
+
+  useEffect(() => {
+    window.history.replaceState({ pettalopoMenu: activeMenuRef.current }, '', window.location.href);
+  }, []);
 
 
 
@@ -322,21 +384,7 @@ export default function App() {
     setRefreshError('');
     void (async () => {
       try {
-        // On the PWA, pull-to-refresh must reload the deployed web bundle,
-        // not only re-fetch Supabase data. The native APK keeps its current flow.
-        if (!Capacitor.isNativePlatform()) {
-          try {
-            const registration = 'serviceWorker' in navigator
-              ? await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL)
-              : undefined;
-            if (registration) await registration.update();
-          } catch (updateError) {
-            console.warn('PWA update check failed; reloading the current cached app:', updateError);
-          }
-          window.location.reload();
-          return;
-        }
-
+        // Refresh live data in place; do not tear down the web app or reset its navigation.
         const { data: { session }, error } = await supabase.auth.getSession();
         if (error) throw error;
         if (session) {
@@ -370,7 +418,7 @@ export default function App() {
         {/* Dynamic Main Body Scroll View */}
         {activeMenu === 'home' && (
         <header className="pettalopo-topbar pettalopo-topbar-home">
-          <button type="button" className="pettalopo-member-shortcut" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-label={isSignedIn ? "Buka Profil Saya" : "Masuk ke akun"}>
+          <button type="button" className="pettalopo-member-shortcut" onClick={() => { setIsAccountEditable(false); navigateToMenu('akun'); }} aria-label={isSignedIn ? "Buka Profil Saya" : "Masuk ke akun"}>
             <span className="pettalopo-member-avatar">
               {isSignedIn && profilePhoto && !profilePhotoFailed
                 ? <img src={profilePhoto} alt="" referrerPolicy="no-referrer" onError={() => setProfilePhotoFailed(true)} />
@@ -387,7 +435,7 @@ export default function App() {
             </button>
             {isQuickMenuOpen && (
               <div className="pettalopo-overflow-menu" role="menu" aria-label="Pengaturan aplikasi">
-                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsAccountEditable(false); setActiveMenu('akun'); }}>
+                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsAccountEditable(false); navigateToMenu('akun'); }}>
                   <UserRound size={17} /><span>Profil</span>
                 </button>
                 <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsNotificationsOpen(true); }}>
@@ -398,10 +446,10 @@ export default function App() {
                   <span className="flex-1">Tema</span>
                   <small className="pettalopo-theme-value">{isDarkMode ? 'Gelap' : 'Terang'}</small>
                 </button>
-                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('keamanan_akun'); }}>
+                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); navigateToMenu('keamanan_akun'); }}>
                   <ShieldCheck size={17} /><span>Keamanan dan Akun</span>
                 </button>
-                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('pengaturan'); }}>
+                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); navigateToMenu('pengaturan'); }}>
                   <CircleHelp size={17} /><span>Pusat Bantuan</span>
                 </button>
                </div>
@@ -431,15 +479,15 @@ export default function App() {
             <HomeView
               user={user}
               showDewanWorkspace={isDewanAccount}
-              onNavigateMenu={(m) => setActiveMenu(m)}
+              onNavigateMenu={(m) => navigateToMenu(m)}
               onOpenMonthDetails={(monthIndex) => {
                 setSelectedDashboardMonthIndex(monthIndex);
                 setSelectedAgendaId(null);
-                setActiveMenu('dashboard');
+                navigateToMenu('dashboard');
               }}
               onOpenAgenda={(id) => {
                 setSelectedAgendaId(id);
-                setActiveMenu('dashboard');
+                navigateToMenu('dashboard');
               }}
               programKerjaList={programKerjaList}
             />
@@ -447,9 +495,9 @@ export default function App() {
 
           {(activeMenu === 'dashboard' || activeMenu === 'kegiatan_latihan') && (
             <DashboardView
-              onBack={() => setActiveMenu('home')}
+              onBack={navigateBack}
               programKerjaList={programKerjaList}
-              onNavigateToProgramKerja={() => setActiveMenu('program_kerja')}
+              onNavigateToProgramKerja={() => navigateToMenu('program_kerja')}
               initialSelectedAgendaId={selectedAgendaId}
               initialSelectedMonthIndex={selectedDashboardMonthIndex}
               onAgendaDetailOpened={() => setSelectedAgendaId(null)}
@@ -457,39 +505,39 @@ export default function App() {
           )}
 
           {activeMenu === 'profil_ambalan' && (
-            <ProfilAmbalanView isAdmin={isAdmin} allMembers={allMembers} onBack={() => setActiveMenu('home')} />
+            <ProfilAmbalanView isAdmin={isAdmin} allMembers={allMembers} onBack={navigateBack} />
           )}
 
-          {activeMenu === 'dewan_ambalan' && <DewanAmbalanRosterView allMembers={allMembers} onBack={() => setActiveMenu('home')} />}
-          {activeMenu === 'mabigus' && <ComingSoonView title="Mabigus" subtitle="Informasi Majelis Pembimbing Gugus Depan sedang disiapkan." icon="🛡️" onBackToDashboard={() => setActiveMenu('home')} />}
-          {activeMenu === 'anggota_ambalan' && <AnggotaAmbalanView allMembers={allMembers} onBack={() => setActiveMenu('home')} />}
+          {activeMenu === 'dewan_ambalan' && <DewanAmbalanRosterView allMembers={allMembers} onBack={navigateBack} />}
+          {activeMenu === 'mabigus' && <ComingSoonView title="Mabigus" subtitle="Informasi Majelis Pembimbing Gugus Depan sedang disiapkan." icon="🛡️" onBackToDashboard={navigateBack} />}
+          {activeMenu === 'anggota_ambalan' && <AnggotaAmbalanView allMembers={allMembers} onBack={navigateBack} />}
           {activeMenu === 'ruang_kerja_dewan' && isDewanAccount && (
-            <DewanAmbalanView currentUser={user} allMembers={allMembers} programKerjaList={programKerjaList} onUpdateProgramKerjaList={setProgramKerjaList} onSaveProgramKerjaItem={async (item) => { await saveProgramKerjaItem(item); setProgramKerjaList((current) => current.some((existing) => existing.id === item.id) ? current.map((existing) => existing.id === item.id ? item : existing) : [item, ...current]); }} canShareReports={user.role === 'dewan' || user.isDewan === true} onSelectActivity={(item) => setSelectedAttendanceActivity(item)} onNavigateMenu={(menu) => setActiveMenu(menu as ActiveMenu)} onBack={() => setActiveMenu('home')} />
+            <DewanAmbalanView currentUser={user} allMembers={allMembers} programKerjaList={programKerjaList} onUpdateProgramKerjaList={setProgramKerjaList} onSaveProgramKerjaItem={async (item) => { await saveProgramKerjaItem(item); setProgramKerjaList((current) => current.some((existing) => existing.id === item.id) ? current.map((existing) => existing.id === item.id ? item : existing) : [item, ...current]); }} canShareReports={user.role === 'dewan' || user.isDewan === true} onSelectActivity={(item) => setSelectedAttendanceActivity(item)} onNavigateMenu={(menu) => navigateToMenu(menu as ActiveMenu)} onBack={navigateBack} />
           )}
 
           {activeMenu === 'sangga' && (
             <SanggaView
               currentUser={user}
               allMembers={allMembers}
-              onBack={() => setActiveMenu('home')}
+              onBack={navigateBack}
             />
           )}
 
           {activeMenu === 'sku' && (
-            <ComingSoonView title="SKU" subtitle="Fitur Syarat Kecakapan Umum sedang disiapkan." icon="📘" onBackToDashboard={() => setActiveMenu('home')} />
+            <ComingSoonView title="SKU" subtitle="Fitur Syarat Kecakapan Umum sedang disiapkan." icon="📘" onBackToDashboard={navigateBack} />
           )}
           {(activeMenu === 'skk' || activeMenu === 'sku_skk') && (
-            <SkuSkkView initialTab="skk" onBack={() => setActiveMenu('home')} />
+            <SkuSkkView initialTab="skk" onBack={navigateBack} />
           )}
 
           {activeMenu === 'ruang_belajar' && (
-            <ComingSoonView title="Ruang Belajar" subtitle="Materi, panduan, dan pengetahuan kepramukaan sedang disiapkan." icon="📚" onBackToDashboard={() => setActiveMenu('home')} />
+            <ComingSoonView title="Ruang Belajar" subtitle="Materi, panduan, dan pengetahuan kepramukaan sedang disiapkan." icon="📚" onBackToDashboard={navigateBack} />
           )}
 
           {activeMenu === 'quiz' && (
             <QuizPramukaView
               currentUser={user}
-              onBackToHome={() => setActiveMenu('home')}
+              onBackToHome={() => navigateToMenu('home')}
             />
           )}
 
@@ -497,28 +545,28 @@ export default function App() {
             <ChatAmbalanView 
               currentUser={user} 
               programKerjaList={programKerjaList}
-              onBack={() => setActiveMenu('home')}
+              onBack={navigateBack}
             />
           )}
 
           {activeMenu === 'presensi' && (
-            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} selectedKegiatan={selectedAttendanceActivity} canShareReports={user.role === 'dewan' || user.isDewan === true} onBack={() => setActiveMenu('home')} onNavigateToProgramKerja={() => setActiveMenu('program_kerja')} />
+            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} refreshSequence={refreshSequence} selectedKegiatan={selectedAttendanceActivity} canShareReports={user.role === 'dewan' || user.isDewan === true} onBack={navigateBack} onNavigateToProgramKerja={() => navigateToMenu('program_kerja')} />
           )}
 
           {activeMenu === 'misi_pramuka' && (
-            <ComingSoonView title="Misi Pramuka" subtitle="Tantangan bakti dan misi kepramukaan sedang disiapkan." icon="🎯" onBackToDashboard={() => setActiveMenu('home')} />
+            <ComingSoonView title="Misi Pramuka" subtitle="Tantangan bakti dan misi kepramukaan sedang disiapkan." icon="🎯" onBackToDashboard={navigateBack} />
           )}
 
           {activeMenu === 'games' && (
-            <ComingSoonView title="Games" subtitle="Kuis dan permainan kepramukaan sedang disiapkan." icon="🎮" onBackToDashboard={() => setActiveMenu('home')} />
+            <ComingSoonView title="Games" subtitle="Kuis dan permainan kepramukaan sedang disiapkan." icon="🎮" onBackToDashboard={navigateBack} />
           )}
 
           {activeMenu === 'pengumuman' && (
-            <ComingSoonView title="Pengumuman" subtitle="Pusat informasi dan pengumuman Ambalan sedang disiapkan." icon="📢" onBackToDashboard={() => setActiveMenu('home')} />
+            <ComingSoonView title="Pengumuman" subtitle="Pusat informasi dan pengumuman Ambalan sedang disiapkan." icon="📢" onBackToDashboard={navigateBack} />
           )}
 
           {activeMenu === 'pengaturan' && (
-            <ComingSoonView title="Pusat Bantuan" subtitle="Panduan penggunaan dan bantuan Pettalopo Mobile sedang disiapkan." icon="❔" onBackToDashboard={() => setActiveMenu('home')} />
+            <ComingSoonView title="Pusat Bantuan" subtitle="Panduan penggunaan dan bantuan Pettalopo Mobile sedang disiapkan." icon="❔" onBackToDashboard={navigateBack} />
           )}
 
           {activeMenu === 'program_kerja' && (
@@ -526,7 +574,7 @@ export default function App() {
               programKerjaList={programKerjaList}
               onUpdateList={setProgramKerjaList}
               isAdmin={isAdmin}
-              onBack={() => setActiveMenu('home')}
+              onBack={navigateBack}
             />
           )}
 
@@ -535,10 +583,11 @@ export default function App() {
               programKerjaList={programKerjaList}
               currentUser={user}
               isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan}
+              refreshSequence={refreshSequence}
               selectedKegiatan={selectedAttendanceActivity}
               canShareReports={user.role === 'dewan' || user.isDewan === true}
-              onBack={() => setActiveMenu('home')}
-              onNavigateToProgramKerja={() => setActiveMenu('program_kerja')}
+              onBack={navigateBack}
+              onNavigateToProgramKerja={() => navigateToMenu('program_kerja')}
             />
           )}
 
@@ -546,7 +595,7 @@ export default function App() {
             <KeamananAkunView
               email={user.email || ''}
               userId={user.uid || ''}
-              onBack={() => setActiveMenu('home')}
+              onBack={navigateBack}
               onLogout={handleLogout}
             />
           )}
@@ -559,14 +608,14 @@ export default function App() {
               onUpdateUser={(updated) => setUser(updated)}
               onSaved={() => setIsAccountEditable(false)}
               onLogout={handleLogout}
-              onBack={() => { setIsAccountEditable(false); setActiveMenu('home'); }}
+              onBack={() => { setIsAccountEditable(false); navigateBack(); }}
             />
           )}
 
           {activeMenu === 'kelola_aplikasi' && (
             <KelolaAplikasiView
               currentUser={user}
-              onBack={() => setActiveMenu('home')}
+              onBack={navigateBack}
               onTriggerReLogin={() => {
                 handleLogout();
               }}
@@ -577,7 +626,7 @@ export default function App() {
             <DatabaseAnggotaView
               allMembers={allMembers}
               currentUser={user}
-              onBack={() => setActiveMenu('home')}
+              onBack={navigateBack}
               onSelectUserForTesting={(selectedUser) => {
                 setUser(selectedUser);
               }}
@@ -589,7 +638,7 @@ export default function App() {
               programKerjaList={programKerjaList}
               currentUser={user}
               allMembers={allMembers}
-              onBack={() => setActiveMenu('home')}
+              onBack={navigateBack}
             />
           )}
 
@@ -598,16 +647,16 @@ export default function App() {
               title="Organisasi Ambalan"
               subtitle="Informasi organisasi dan tata kelola Ambalan La Surullah Petta Lopo."
               icon="🏕️"
-              onBackToDashboard={() => setActiveMenu('home')}
+              onBackToDashboard={navigateBack}
             />
           )}
         </main>
 
         <nav className="pettalopo-bottom-nav pettalopo-bottom-nav-four" aria-label="Navigasi utama">
-          <button type="button" onClick={() => setActiveMenu('home')} aria-label="Home" aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={27} strokeWidth={1.9}/><span>Home</span></button>
-          <button type="button" onClick={() => setActiveMenu('presensi')} aria-label="Presensi" aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={27} strokeWidth={1.9}/><span>Presensi</span></button>
-          <button type="button" onClick={() => setActiveMenu('sku')} aria-label="SKU" aria-current={activeMenu === 'sku' || activeMenu === 'skk' || activeMenu === 'sku_skk' ? 'page' : undefined}><BookOpen size={27} strokeWidth={1.9}/><span>SKU</span></button>
-          <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-label="Profil" aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={27} strokeWidth={1.9}/><span>Profil</span></button>
+          <button type="button" onClick={() => resetNavigation('home')} aria-label="Home" aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={27} strokeWidth={1.9}/><span>Home</span></button>
+          <button type="button" onClick={() => navigateToMenu('presensi')} aria-label="Presensi" aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={27} strokeWidth={1.9}/><span>Presensi</span></button>
+          <button type="button" onClick={() => navigateToMenu('sku')} aria-label="SKU" aria-current={activeMenu === 'sku' || activeMenu === 'skk' || activeMenu === 'sku_skk' ? 'page' : undefined}><BookOpen size={27} strokeWidth={1.9}/><span>SKU</span></button>
+          <button type="button" onClick={() => { setIsAccountEditable(false); navigateToMenu('akun'); }} aria-label="Profil" aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={27} strokeWidth={1.9}/><span>Profil</span></button>
         </nav>
 
         <NotificationsModal

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { Home, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw, Bell, Sun, Moon, ShieldCheck, CircleHelp, LogOut } from 'lucide-react';
+import { Home, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw, Bell, Sun, Moon, ShieldCheck, CircleHelp } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
 
@@ -13,6 +13,7 @@ import { ProgramKerjaView } from './components/views/ProgramKerjaView';
 import { DewanAmbalanView } from './components/views/DewanAmbalanView';
 import { LatihanRutinView } from './components/views/LatihanRutinView';
 import { AkunView, getScoutMemberStatus } from './components/views/AkunView';
+import { KeamananAkunView } from './components/views/KeamananAkunView';
 import { DatabaseAnggotaView } from './components/views/DatabaseAnggotaView';
 import { AnggotaAmbalanView } from './components/views/AnggotaAmbalanView';
 import { DewanAmbalanRosterView } from './components/views/DewanAmbalanRosterView';
@@ -51,6 +52,7 @@ export default function App() {
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  const quickMenuRef = useRef<HTMLDivElement | null>(null);
   const [isDarkMode, setIsDarkMode] = useState(() => {
     try { return localStorage.getItem('pettalopo_theme') === 'dark'; } catch { return false; }
   });
@@ -58,6 +60,24 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem('pettalopo_theme', isDarkMode ? 'dark' : 'light'); } catch {}
   }, [isDarkMode]);
+
+  useEffect(() => {
+    if (!isQuickMenuOpen) return;
+    const handleOutsidePointer = (event: PointerEvent) => {
+      if (quickMenuRef.current && !quickMenuRef.current.contains(event.target as Node)) {
+        setIsQuickMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsQuickMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutsidePointer);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointer);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isQuickMenuOpen]);
   const [selectedAgendaId, setSelectedAgendaId] = useState<string | null>(null);
   const [selectedDashboardMonthIndex, setSelectedDashboardMonthIndex] = useState<number | undefined>(undefined);
   const [isAccountEditable, setIsAccountEditable] = useState(false);
@@ -359,7 +379,7 @@ export default function App() {
               {isSignedIn && <small>{profileRole}</small>}
             </span>
           </button>
-          <div className="pettalopo-overflow-wrap">
+          <div className="pettalopo-overflow-wrap" ref={quickMenuRef}>
             <button type="button" className="pettalopo-menu-button" onClick={() => setIsQuickMenuOpen((open) => !open)} aria-label="Buka menu lainnya" aria-expanded={isQuickMenuOpen}>
               <MoreVertical size={21} />
             </button>
@@ -376,18 +396,13 @@ export default function App() {
                   <span className="flex-1">Tema</span>
                   <small className="pettalopo-theme-value">{isDarkMode ? 'Gelap' : 'Terang'}</small>
                 </button>
-                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); void handleLogout(); }}>
-                  <ShieldCheck size={17} /><span className="flex-1">Keamanan dan Akun</span><LogOut size={15} />
+                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('keamanan_akun'); }}>
+                  <ShieldCheck size={17} /><span>Keamanan dan Akun</span>
                 </button>
                 <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('pengaturan'); }}>
                   <CircleHelp size={17} /><span>Pusat Bantuan</span>
                 </button>
-                {(user.email?.toLowerCase() === 'amirmadda10@gmail.com') && (
-                  <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setActiveMenu('kelola_aplikasi'); }} className="font-bold text-[#e51c24]">
-                    <span>🛠️</span><span>Kelola Aplikasi</span>
-                  </button>
-                )}
-              </div>
+               </div>
             )}
           </div>
         </header>
@@ -517,6 +532,15 @@ export default function App() {
               isAdmin={isAdmin}
               onBack={() => setActiveMenu('home')}
               onNavigateToProgramKerja={() => setActiveMenu('program_kerja')}
+            />
+          )}
+
+          {activeMenu === 'keamanan_akun' && (
+            <KeamananAkunView
+              email={user.email || ''}
+              userId={user.uid || ''}
+              onBack={() => setActiveMenu('home')}
+              onLogout={handleLogout}
             />
           )}
 

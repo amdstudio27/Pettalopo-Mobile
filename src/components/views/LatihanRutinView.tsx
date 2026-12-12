@@ -26,6 +26,9 @@ import { PresensiKegiatanModal } from '../dashboard/PresensiKegiatanModal';
 import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount, KegiatanEvaluation } from '../../types';
 import { 
   subscribeToActiveSession, 
+  subscribeToAttendanceSessions,
+  subscribeToMyAttendanceRecords,
+  subscribeToMyKegiatanEvaluations,
   toggleAttendanceSession, 
   subscribeToSessionRecords, 
   recordAttendance,
@@ -52,6 +55,29 @@ const PANGKALAN_COORDS = {
   lng: 119.5746,
   nama: 'Sanggar Ambalan La Surullah Petta Lopo (Gudep 10-035 & 10-036)'
 };
+
+
+const INDONESIAN_MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+function getProgramKerjaStartDate(item: ProgramKerjaItem): Date | null {
+  const raw = item.waktuPelaksanaan || '';
+  const monthPattern = INDONESIAN_MONTH_NAMES.join('|');
+  const explicitDate = raw.match(new RegExp('(\\d{1,2})(?:\\s*[-–]\\s*\\d{1,2})?\\s+(' + monthPattern + ')\\s+(20\\d{2})', 'i'));
+  if (explicitDate) {
+    const monthIndex = INDONESIAN_MONTH_NAMES.findIndex((month) => month.toLowerCase() === explicitDate[2].toLowerCase());
+    return new Date(Number(explicitDate[3]), monthIndex, Number(explicitDate[1]));
+  }
+
+  const monthName = raw.match(new RegExp(monthPattern, 'i'))?.[0] || item.bulan;
+  const monthIndex = INDONESIAN_MONTH_NAMES.findIndex((month) => month.toLowerCase() === String(monthName || '').toLowerCase());
+  if (monthIndex < 0) return null;
+
+  const now = new Date();
+  const explicitYear = raw.match(/\b(20\d{2})\b/)?.[1];
+  const year = explicitYear ? Number(explicitYear) : now.getFullYear() + (monthIndex < now.getMonth() ? 1 : 0);
+  const week = Number(raw.match(/pekan\s*(?:ke[- ]?)?(\d+)/i)?.[1] || 1);
+  return new Date(year, monthIndex, 1 + Math.max(0, week - 1) * 7);
+}
 
 // Hitung jarak Haversine dalam meter
 function calculateDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -82,6 +108,10 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
   // Firebase Real-time Session & Records
   const [activeSession, setActiveSession] = useState<AttendanceSession | null>(null);
+  const [attendanceSessions, setAttendanceSessions] = useState<AttendanceSession[]>([]);
+  const [myAttendanceRecords, setMyAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [myEvaluations, setMyEvaluations] = useState<KegiatanEvaluation[]>([]);
+  const [selectedPresensiTab, setSelectedPresensiTab] = useState<'active' | 'upcoming' | 'completed'>('active');
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [evaluations, setEvaluations] = useState<KegiatanEvaluation[]>([]);
   const [allRegisteredMembers, setAllRegisteredMembers] = useState<UserAccount[]>([]);
@@ -132,30 +162,29 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [filterStatus, setFilterStatus] = useState<string>('Semua');
   const [showAttendeesList, setShowAttendeesList] = useState(true);
 
-  // 1. Subscribe to Active Session
+  // Sesi kegiatan dibaca dari server; setiap kegiatan aktif tetap tersedia sampai anggota menyelesaikan kewajibannya.
   useEffect(() => {
-    const localSessionKey = 'ambalan_local_active_session';
-    const savedLocal = localStorage.getItem(localSessionKey);
-    if (savedLocal) {
-      try {
-        setActiveSession(JSON.parse(savedLocal));
-      } catch {}
-    }
-
-    const unsubscribe = subscribeToActiveSession((session) => {
-      if (session) {
-        setActiveSession(session);
-        localStorage.setItem(localSessionKey, JSON.stringify(session));
-      } else {
-        setActiveSession(null);
-        localStorage.removeItem(localSessionKey);
-      }
+    const unsubscribe = subscribeToAttendanceSessions((sessions) => {
+      setAttendanceSessions(sessions);
+      setActiveSession((current) => {
+        if (current && sessions.some((session) => session.id === current.id && session.isOpen)) {
+          return sessions.find((session) => session.id === current.id) || current;
+        }
+        return sessions.find((session) => session.isOpen) || null;
+      });
     });
-
-    return () => {
-      if (unsubscribe) unsubscribe();
-    };
+    return () => { if (unsubscribe) unsubscribe(); };
   }, [refreshSequence]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToMyAttendanceRecords(currentUser.uid || '', setMyAttendanceRecords);
+    return () => { if (unsubscribe) unsubscribe(); };
+  }, [currentUser.uid, refreshSequence]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToMyKegiatanEvaluations(currentUser.uid || '', setMyEvaluations);
+    return () => { if (unsubscribe) unsubscribe(); };
+  }, [currentUser.uid, refreshSequence]);
 
   // 2. Subscribe to Records when active session exists
   useEffect(() => {
@@ -262,6 +291,41 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     (currentUser.uid && r.userId === currentUser.uid) || 
     r.memberName.toLowerCase() === currentUser.nama.toLowerCase()
   );
+
+  const completedSessionIds = new Set(
+    myAttendanceRecords
+      .filter((record) => record.sessionId && myEvaluations.some((evaluation) => evaluation.kegiatanId === record.sessionId))
+      .map((record) => record.sessionId as string)
+  );
+  if (activeSession && hasSubmittedEvaluation && myAttendanceRecords.some((record) => record.sessionId === activeSession.id)) {
+    completedSessionIds.add(activeSession.id);
+  }
+  const activeActivities = attendanceSessions.filter((session) => session.isOpen && programKerjaList.some((item) => item.id === session.id) && !completedSessionIds.has(session.id));
+  const completedActivities = myAttendanceRecords
+    .filter((record) => record.sessionId && completedSessionIds.has(record.sessionId))
+    .map((record) => {
+      const session = attendanceSessions.find((item) => item.id === record.sessionId);
+      const evaluation = myEvaluations.find((item) => item.kegiatanId === record.sessionId);
+      return {
+        id: record.sessionId as string,
+        title: session?.title || programKerjaList.find((item) => item.id === record.sessionId)?.nama || 'Kegiatan',
+        date: session?.date || record.date,
+        status: record.status,
+        rating: evaluation?.rating || 0,
+        timestamp: evaluation?.timestamp || 0
+      };
+    })
+    .sort((a, b) => b.timestamp - a.timestamp);
+  const activeSessionIds = new Set(attendanceSessions.filter((session) => session.isOpen).map((session) => session.id));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const upcomingActivities = programKerjaList
+    .filter((item) => {
+      if (activeSessionIds.has(item.id) || completedSessionIds.has(item.id)) return false;
+      const date = getProgramKerjaStartDate(item);
+      return !!date && date >= today;
+    })
+    .sort((a, b) => (getProgramKerjaStartDate(a)?.getTime() || 0) - (getProgramKerjaStartDate(b)?.getTime() || 0));
 
   // Toggle Session (Admin Only)
   const handleToggleSession = async () => {
@@ -608,148 +672,81 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
   return (
     <div className="space-y-4 pb-24 font-sans">
-      
-      {/* Header Card Latihan Rutin dengan Tombol Kembali Melingkar */}
-      <MenuHeaderCard
-        title="Latihan Rutin"
-        subtitle="Presensi digital & materi penegak mingguan"
-        onBack={onBack || (() => {})}
-        actionRight={
-          isAdmin && onNavigateToProgramKerja ? (
-            <button
-              onClick={onNavigateToProgramKerja}
-              className="px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold border border-white/30 transition-all shrink-0 cursor-pointer"
-              title="Kelola jadwal latihan rutin di Program Kerja"
-            >
-              Jadwal
-            </button>
-          ) : undefined
-        }
-      />
+      <MenuHeaderCard title="Presensi" subtitle="Absensi, evaluasi, dan riwayat kegiatan" onBack={onBack || (() => {})} />
 
-      {/* 2. ADMIN ATTENDANCE TOGGLE BAR (Visible to Admin) */}
-      {isAdmin && (
-        <div className={`rounded-3xl p-4 sm:p-5 border-2 transition-all shadow-xs ${
-          activeSession?.isOpen 
-            ? 'bg-emerald-50/80 border-emerald-400' 
-            : 'bg-slate-50 border-slate-300'
-        }`}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border ${
-                activeSession?.isOpen 
-                  ? 'bg-emerald-600 text-white border-emerald-700' 
-                  : 'bg-slate-200 text-slate-600 border-slate-300'
-              }`}>
-                {activeSession?.isOpen ? <Radio className="w-5 h-5 animate-spin" /> : <Lock className="w-5 h-5" />}
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
-                    Panel Kontrol Dewan
-                  </h2>
-                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                    activeSession?.isOpen 
-                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                      : 'bg-slate-200 text-slate-700'
-                  }`}>
-                    {activeSession?.isOpen ? '🟢 SEDANG DIBUKA' : '🔴 DITUTUP'}
-                  </span>
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1">
+        <button type="button" onClick={() => setSelectedPresensiTab('active')} className={`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs ${selectedPresensiTab === 'active' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}`}>Kegiatan Aktif</button>
+        <button type="button" onClick={() => setSelectedPresensiTab('upcoming')} className={`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs ${selectedPresensiTab === 'upcoming' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}`}>Kegiatan Mendatang</button>
+        <button type="button" onClick={() => setSelectedPresensiTab('completed')} className={`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs ${selectedPresensiTab === 'completed' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}`}>Kegiatan Selesai</button>
+      </div>
+
+      {selectedPresensiTab === 'active' && (
+        <div className="space-y-3">
+          {activeActivities.length === 0 ? (
+            <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><Lock className="h-6 w-6" /></div>
+              <h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan yang aktif</h3>
+            </div>
+          ) : activeActivities.map((session) => {
+            const attendance = myAttendanceRecords.find((record) => record.sessionId === session.id);
+            const evaluation = myEvaluations.find((item) => item.kegiatanId === session.id);
+            return (
+              <section key={session.id} className="space-y-3 rounded-3xl border-2 border-emerald-300 bg-white p-4 shadow-xs">
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div className="min-w-0">
+                    <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-emerald-800">Kegiatan Aktif</span>
+                    <h3 className="mt-2 text-sm font-black leading-snug text-slate-900">{session.title}</h3>
+                    <p className="mt-1 text-[11px] text-slate-500">{session.date}</p>
+                  </div>
+                  {canShareReports && <button type="button" onClick={() => { setActiveSession(session); setShowQrModalAdmin(true); }} className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-bold text-emerald-800">Tampilkan QR</button>}
                 </div>
-                <p className="text-xs font-bold text-slate-800 mt-0.5">
-                  {activeSession?.isOpen 
-                    ? `Sesi aktif: ${activeSession.title}` 
-                    : 'Absensi saat ini ditutup. Buka sesi agar anggota bisa melakukan presensi digital.'}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {activeSession?.isOpen 
-                    ? 'Anggota dapat check-in lokasi atau memindai QR Code sesi hari ini.' 
-                    : 'Anggota tidak dapat absen saat sesi dalam status tertutup.'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
-              {activeSession?.isOpen && (
-                <>
-                  {/* Tombol Tampilkan QR Code Resmi */}
-                  <button
-                    onClick={() => setShowQrModalAdmin(true)}
-                    className="px-3 py-2 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 text-xs font-bold flex items-center gap-1.5 shadow-xs"
-                    title="Tampilkan QR code untuk discan anggota"
-                  >
-                    <span>📱</span>
-                    <span>Tampilkan QR Code</span>
-                  </button>
-
-                  <button
-                    onClick={() => setShowAdminManualModal(true)}
-                    className="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:border-slate-400 text-slate-800 text-xs font-bold flex items-center gap-1.5 shadow-xs"
-                  >
-                    <UserPlus className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Absen Manual</span>
-                  </button>
-                </>
-              )}
-
-              <button
-                onClick={handleToggleSession}
-                disabled={isTogglingSession}
-                className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 shadow-sm transition-transform active:scale-95 ${
-                  activeSession?.isOpen
-                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                }`}
-              >
-                {activeSession?.isOpen ? (
-                  <>
-                    <Lock className="w-4 h-4" />
-                    <span>Nonaktifkan Kegiatan</span>
-                  </>
-                ) : (
-                  <>
-                    <Unlock className="w-4 h-4" />
-                    <span>Aktifkan Kegiatan</span>
-                  </>
+                {attendance && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                    <div><p className="text-xs font-bold text-emerald-900">Absensi sudah dikirim</p><p className="text-[11px] text-emerald-700">Status: {attendance.status}</p></div>
+                  </div>
                 )}
-              </button>
-            </div>
-          </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" disabled={!!attendance} onClick={() => { setActiveSession(session); setSelfStatus('Hadir'); setSelfNotes(''); setShowSelfAttendanceModal(true); }} className="rounded-xl bg-[#c81e28] px-3 py-3 text-xs font-black text-white shadow-xs disabled:bg-emerald-600">{attendance ? 'Absen Terkirim' : 'Absen'}</button>
+                  <button type="button" disabled={!attendance || !!evaluation} onClick={() => { setActiveSession(session); setShowEvaluationModal(true); }} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs font-black text-amber-900 disabled:cursor-not-allowed disabled:opacity-50">{evaluation ? 'Evaluasi Terkirim' : 'Evaluasi'}</button>
+                </div>
+                {attendance && !evaluation && <p className="text-[11px] text-amber-800">Absensi tersimpan. Lengkapi evaluasi dan rating dalam satu formulir agar kegiatan masuk ke Kegiatan Selesai.</p>}
+              </section>
+            );
+          })}
         </div>
       )}
 
-      {/* 3. MEMBER ATTENDANCE CARD */}
-      <div className={`rounded-3xl p-4 sm:p-5 border-2 shadow-xs ${activeSession?.isOpen ? 'bg-white border-amber-400' : 'bg-white border-slate-200'}`}>
-        {activeSession?.isOpen ? (
-          <div className="space-y-3">
-            <div className="pb-3 border-b border-amber-200">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">Kegiatan Aktif</span>
-              <h3 className="text-sm font-black text-slate-900 mt-1">{activeSession.title}</h3>
-              <p className="text-[11px] text-slate-500">{activeSession.date}</p>
-            </div>
-            {userRecord ? (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
-                <div><p className="text-xs font-bold text-emerald-900">Absensi sudah dikirim</p><p className="text-[11px] text-emerald-700">Status: {userRecord.status}</p></div>
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-              </div>
-            ) : <p className="text-xs text-slate-600">Silakan isi absensi. Untuk status Hadir, pemindaian barcode kegiatan wajib dilakukan.</p>}
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => { setSelfStatus('Hadir'); setShowSelfAttendanceModal(true); }} disabled={!!userRecord} className="rounded-xl bg-[#e51c24] px-3 py-3 text-xs font-black text-white shadow-sm disabled:opacity-50">{userRecord ? 'Absen Terkirim' : 'Absen'}</button>
-              <button type="button" onClick={() => setShowEvaluationModal(true)} disabled={!userRecord || hasSubmittedEvaluation} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs font-black text-amber-900 disabled:opacity-50">{hasSubmittedEvaluation ? 'Evaluasi Terkirim' : 'Evaluasi'}</button>
-            </div>
-            {submitSuccess && <p className="text-[11px] font-semibold text-emerald-700">Absensi berhasil disimpan.</p>}
-            {userRecord && hasSubmittedEvaluation && <p className="text-[11px] text-emerald-700">Absensi dan evaluasi kegiatan telah lengkap.</p>}
-          </div>
-        ) : (
-          <div className="text-center py-6 px-4 space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto border border-slate-200"><Lock className="w-6 h-6" /></div>
-            <h3 className="text-sm font-extrabold text-slate-800">Belum Ada Kegiatan Aktif</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">Dewan belum mengaktifkan kegiatan untuk presensi.</p>
-          </div>
-        )}
-      </div>
+      {selectedPresensiTab === 'upcoming' && (
+        <div className="space-y-3">
+          {upcomingActivities.length === 0 ? (
+            <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs"><Clock className="mx-auto mb-3 h-7 w-7 text-slate-300" /><h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan mendatang</h3></div>
+          ) : upcomingActivities.map((item) => (
+            <section key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-2"><span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-black uppercase text-amber-800">{item.tipe}</span><span className="text-[10px] font-bold text-slate-500">{getProgramKerjaStartDate(item)?.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+              <h3 className="mt-2 text-sm font-extrabold leading-snug text-slate-900">{item.nama}</h3>
+              {item.deskripsi && <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.deskripsi}</p>}
+              {item.tempat && <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-500"><MapPin className="h-3 w-3" />{item.tempat}</p>}
+            </section>
+          ))}
+        </div>
+      )}
 
-      {showSelfAttendanceModal && activeSession?.isOpen && !userRecord && (
+      {selectedPresensiTab === 'completed' && (
+        <div className="space-y-3">
+          {completedActivities.length === 0 ? (
+            <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs"><CheckCircle2 className="mx-auto mb-3 h-7 w-7 text-slate-300" /><h3 className="text-sm font-extrabold text-slate-800">Belum ada kegiatan selesai</h3><p className="mt-1 text-xs text-slate-500">Kegiatan akan muncul di sini setelah absensi, evaluasi, dan rating terkirim.</p></div>
+          ) : completedActivities.map((item) => (
+            <section key={item.id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-xs">
+              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="text-sm font-extrabold leading-snug text-slate-900">{item.title}</h3><p className="mt-1 text-[11px] text-slate-500">{item.date}</p></div><span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-800">Selesai</span></div>
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3"><span className="text-[11px] font-bold text-slate-600">Absensi: {item.status}</span><span className="text-sm" aria-label={`Rating ${item.rating} dari 5`}>{'★'.repeat(item.rating)}{'☆'.repeat(Math.max(0, 5 - item.rating))}</span></div>
+              <p className="mt-2 text-[10px] font-semibold text-emerald-700">Absensi, evaluasi, dan rating sudah lengkap.</p>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {showSelfAttendanceModal && activeSession?.isOpen && !myAttendanceRecords.some((record) => record.sessionId === activeSession.id) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -779,192 +776,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         </div>
       )}
 
-      {/* 4. ATTENDANCE SUMMARY & LIVE ROLL CALL (When Session is Active or Records Exist) */}
-      {(activeSession?.isOpen || records.length > 0) && (
-        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-3">
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#e51c24]" />
-              <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                Daftar Presensi ({records.length} Anggota)
-              </h3>
-            </div>
-            <button
-              onClick={() => setShowAttendeesList(!showAttendeesList)}
-              className="text-xs text-slate-500 font-bold hover:text-slate-800 flex items-center gap-1"
-            >
-              <span>{showAttendeesList ? 'Sembunyikan' : 'Tampilkan'}</span>
-              {showAttendeesList ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-            {canShareReports && (
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => printReport('Daftar Hadir - ' + (activeSession?.title || 'Kegiatan'), attendanceReportRows)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Cetak Daftar Hadir</button>
-                <button type="button" onClick={() => void shareReport('Daftar Hadir', attendanceReportRows.join('\\n'))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Bagikan Daftar Hadir</button>
-                <button type="button" onClick={() => printReport('Evaluasi - ' + (activeSession?.title || 'Kegiatan'), evaluationReportRows)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Cetak Evaluasi</button>
-                <button type="button" onClick={() => void shareReport('Evaluasi Kegiatan', evaluationReportRows.join('\\n'))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Bagikan Evaluasi</button>
-              </div>
-            )}
-          </div>
-
-          {/* Quick Stats Grid */}
-          <div className="grid grid-cols-4 gap-2 text-center text-xs">
-            <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
-              <span className="text-[10px] text-emerald-800 font-bold block">Hadir</span>
-              <strong className="text-sm font-black text-emerald-950">{totalHadir}</strong>
-            </div>
-            <div className="p-2 rounded-xl bg-amber-50 border border-amber-200">
-              <span className="text-[10px] text-amber-800 font-bold block">Izin</span>
-              <strong className="text-sm font-black text-amber-950">{totalIzin}</strong>
-            </div>
-            <div className="p-2 rounded-xl bg-blue-50 border border-blue-200">
-              <span className="text-[10px] text-blue-800 font-bold block">Sakit</span>
-              <strong className="text-sm font-black text-blue-950">{totalSakit}</strong>
-            </div>
-            <div className="p-2 rounded-xl bg-rose-50 border border-rose-200">
-              <span className="text-[10px] text-rose-800 font-bold block">Alpa</span>
-              <strong className="text-sm font-black text-rose-950">{totalAlpa}</strong>
-            </div>
-          </div>
-
-          {showAttendeesList && (
-            <div className="space-y-3 pt-2">
-              {/* Filter Sangga & Status */}
-              <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
-                <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-                  <span className="text-[10px] font-bold text-slate-500">Sangga:</span>
-                  <select
-                    value={filterSangga}
-                    onChange={(e) => setFilterSangga(e.target.value)}
-                    className="p-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none flex-1"
-                  >
-                    <option value="Semua">Semua Sangga</option>
-                    <option value="Perintis">Perintis</option>
-                    <option value="Penegas">Penegas</option>
-                    <option value="Pendobrak">Pendobrak</option>
-                    <option value="Pencoba">Pencoba</option>
-                    <option value="Pelaksana">Pelaksana</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-                  <span className="text-[10px] font-bold text-slate-500">Status:</span>
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="p-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none flex-1"
-                  >
-                    <option value="Semua">Semua Status</option>
-                    <option value="Hadir">Hadir</option>
-                    <option value="Izin">Izin</option>
-                    <option value="Sakit">Sakit</option>
-                    <option value="Alpa">Alpa</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* List Records */}
-              {filteredRecords.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-400 italic">
-                  Belum ada catatan presensi pada filter ini.
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                  {filteredRecords.map((rec) => (
-                    <div
-                      key={rec.id}
-                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <strong className="text-slate-900 block truncate">{rec.memberName}</strong>
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 font-mono">
-                            {rec.sangga}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5 font-mono">
-                          <span>{rec.timestamp} WITA</span>
-                          <span>•</span>
-                          <span>
-                            {rec.metode === 'lokasi' && '📍 GPS'}
-                            {rec.metode === 'qr_code' && '📷 QR'}
-                            {(!rec.metode || rec.metode === 'manual') && '📝 Form'}
-                          </span>
-                          {rec.notes && <span className="truncate max-w-[150px]">("{rec.notes}")</span>}
-                        </div>
-                      </div>
-
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase shrink-0 ${
-                        rec.status === 'Hadir'
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                          : rec.status === 'Izin'
-                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                          : rec.status === 'Sakit'
-                          ? 'bg-blue-100 text-blue-800 border border-blue-300'
-                          : 'bg-rose-100 text-rose-800 border border-rose-300'
-                      }`}>
-                        {rec.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-            </div>
-          )}
-
-        </div>
-      )}
-
-      {/* 5. JADWAL LATIHAN RUTIN TAHUNAN */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Flame className="w-5 h-5 text-[#e51c24]" />
-            <h2 className="text-sm font-extrabold text-slate-900">
-              Jadwal Silabus Latihan Rutin Penegak
-            </h2>
-          </div>
-          <span className="text-xs text-slate-500 font-bold">
-            {latihanFromProker.length} Agenda
-          </span>
-        </div>
-
-        <div className="space-y-2.5">
-          {latihanFromProker.map((item) => (
-            <div
-              key={item.id}
-              className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-mono">
-                  Bulan {item.bulan}
-                </span>
-                <span className="text-[10px] font-bold text-slate-500">
-                  {item.status}
-                </span>
-              </div>
-
-              <h4 className="font-extrabold text-slate-900 text-xs sm:text-sm">
-                {item.nama}
-              </h4>
-
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                {item.deskripsi}
-              </p>
-
-              <div className="pt-1.5 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-slate-500 font-medium">
-                <span>📍 {item.tempat || 'Sanggar Pramuka'}</span>
-                <span>👕 {item.seragam || 'Seragam Pramuka / Kaos Lapangan'}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ========================================================
-          MODAL 1: TAMPILKAN QR CODE SESI (ADMIN)
-          ======================================================== */}
       {showQrModalAdmin && activeSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs font-sans">
           <div className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 text-center space-y-4 animate-in zoom-in-95 duration-150">
@@ -1077,125 +888,11 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
           activeKegiatan={{ kegiatanId: activeSession.id, kegiatanNama: activeSession.title, tipe: activeSession.tipe, waktuPelaksanaan: activeSession.date, isRunning: true, isPresensiOpen: true }}
           allMembers={allRegisteredMembers}
           currentUser={currentUser}
-          statusKehadiran={userRecord?.status || 'Hadir'}
+          statusKehadiran={myAttendanceRecords.find((record) => record.sessionId === activeSession.id)?.status || userRecord?.status || 'Hadir'}
           onSuccess={() => { setHasSubmittedEvaluation(true); setShowEvaluationModal(false); }}
         />
       )}
 
-      {/* ========================================================
-          MODAL 3: ADMIN MANUAL ATTENDANCE
-          ======================================================== */}
-      {showAdminManualModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs font-sans">
-          <div className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-extrabold text-slate-900 text-sm">
-                Catat Absen Anggota Manual (Pembina)
-              </h3>
-              <button
-                onClick={() => setShowAdminManualModal(false)}
-                className="p-1 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 text-xs font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleAdminManualSubmit} className="space-y-3 text-xs">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  Nama Anggota:
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ketik nama anggota..."
-                  value={manualMemberName}
-                  onChange={(e) => setManualMemberName(e.target.value)}
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-medium focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                    Gugus Depan:
-                  </label>
-                  <select
-                    value={manualGudep}
-                    onChange={(e) => setManualGudep(e.target.value as any)}
-                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none"
-                  >
-                    <option value="10-035">Putra (10-035)</option>
-                    <option value="10-036">Putri (10-036)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                    Sangga:
-                  </label>
-                  <select
-                    value={manualSangga}
-                    onChange={(e) => setManualSangga(e.target.value as any)}
-                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none"
-                  >
-                    <option value="Perintis">Perintis</option>
-                    <option value="Penegas">Penegas</option>
-                    <option value="Pendobrak">Pendobrak</option>
-                    <option value="Pencoba">Pencoba</option>
-                    <option value="Pelaksana">Pelaksana</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  Status Kehadiran:
-                </label>
-                <select
-                  value={manualStatus}
-                  onChange={(e) => setManualStatus(e.target.value as any)}
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none"
-                >
-                  <option value="Hadir">🟢 Hadir</option>
-                  <option value="Izin">🟡 Izin</option>
-                  <option value="Sakit">🔵 Sakit</option>
-                  <option value="Alpa">🔴 Alpa</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  Catatan / Keterangan:
-                </label>
-                <input
-                  type="text"
-                  placeholder="Catatan dari pembina..."
-                  value={manualNotes}
-                  onChange={(e) => setManualNotes(e.target.value)}
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none"
-                />
-              </div>
-
-              <div className="pt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAdminManualModal(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800"
-                >
-                  Simpan Absen
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
     </div>
   );

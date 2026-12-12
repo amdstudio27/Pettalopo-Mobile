@@ -281,3 +281,94 @@ export function subscribeToAmbalanNotifications(callback: (items: AmbalanNotific
   const channel = liveChannel('ambalan-notifications').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_notifications' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
+
+export function subscribeToAttendanceSessions(callback: (sessions: AttendanceSession[]) => void) {
+  const load = async () => {
+    const { data, error } = await supabase
+      .from('attendance_sessions')
+      .select('id,payload,is_open,opened_by')
+      .order('updated_at', { ascending: false });
+    if (error) { callback([]); return; }
+    callback((data || []).map((row) => ({
+      ...(row.payload as AttendanceSession),
+      id: row.id,
+      isOpen: row.is_open,
+      openedBy: row.opened_by || ''
+    })));
+  };
+  void load();
+  const channel = liveChannel('attendance-sessions-history')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_sessions' }, load)
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export function subscribeToMyAttendanceRecords(userId: string, callback: (records: AttendanceRecord[]) => void) {
+  if (!userId) { callback([]); return () => {}; }
+  const load = async () => {
+    const { data, error } = await supabase
+      .from('attendance_records')
+      .select('id,session_id,user_id,payload')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (error) { callback([]); return; }
+    callback((data || []).map((row) => ({
+      ...(row.payload as AttendanceRecord),
+      id: row.id,
+      sessionId: row.session_id,
+      userId: row.user_id
+    })));
+  };
+  void load();
+  const channel = liveChannel('my-attendance-records')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'user_id=eq.' + userId }, load)
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export function subscribeToMyKegiatanEvaluations(userId: string, callback: (evaluations: KegiatanEvaluation[]) => void) {
+  if (!userId) { callback([]); return () => {}; }
+  const load = async () => {
+    const { data, error } = await supabase
+      .from('kegiatan_evaluations')
+      .select('id,payload')
+      .eq('user_id', userId)
+      .order('evaluation_timestamp', { ascending: false });
+    if (error) { callback([]); return; }
+    callback((data || []).map((row) => ({ ...(row.payload as KegiatanEvaluation), id: row.id })));
+  };
+  void load();
+  const channel = liveChannel('my-kegiatan-evaluations')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations', filter: 'user_id=eq.' + userId }, load)
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+export async function activateAttendanceSessionForProgramKerja(item: ProgramKerjaItem): Promise<AttendanceSession> {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  const userId = authData.user?.id;
+  if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
+
+  const now = new Date().toISOString();
+
+  const session: AttendanceSession = {
+    id: item.id,
+    title: item.nama,
+    date: item.waktuPelaksanaan,
+    isOpen: true,
+    openedAt: now,
+    openedBy: userId,
+    tipe: item.tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan',
+    qrToken: 'PETTALOPO-LAT-' + item.id,
+    lokasiPangkalan: item.tempat || ''
+  };
+  const { error } = await supabase.from('attendance_sessions').upsert({
+    id: item.id,
+    payload: session,
+    is_open: true,
+    opened_by: userId
+  });
+  if (error) throw error;
+  return session;
+}

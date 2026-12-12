@@ -21,8 +21,6 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   statusKehadiran = 'Hadir',
   onSuccess
 }) => {
-  if (!isOpen) return null;
-
   // Selected member
   const [sifatEvaluasi, setSifatEvaluasi] = useState<'biasa' | 'rahasia'>('biasa');
   const [rating, setRating] = useState<number>(5);
@@ -32,6 +30,9 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  if (!isOpen) return null;
+
 
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,7 +111,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
               </span>
             </div>
             <h3 className="text-base font-black text-slate-900 mt-0.5 leading-tight">
-              Presensi & Evaluasi Kegiatan
+              Evaluasi & Rating Kegiatan
             </h3>
             <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
               {activeKegiatan.kegiatanNama}
@@ -129,7 +130,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
           <div className="py-8 text-center space-y-2">
             <span className="text-4xl block">✅</span>
             <h4 className="text-sm font-black text-slate-900">
-              Presensi & Evaluasi Tersimpan!
+              Evaluasi & Rating Tersimpan!
             </h4>
             <p className="text-xs text-slate-600">
               Terima kasih atas partisipasi dan masukan evaluasi Anda. Data telah masuk ke rekap laporan ambalan.
@@ -237,7 +238,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
                 className="w-full py-3 rounded-xl bg-[#e51c24] hover:bg-red-700 text-white font-black text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
               >
                 <span>{isSubmitting ? '⏳' : '💾'}</span>
-                <span>{isSubmitting ? 'Menyimpan Presensi & Evaluasi...' : 'Kirim Presensi & Evaluasi'}</span>
+                <span>{isSubmitting ? 'Menyimpan Presensi & Evaluasi...' : 'Kirim Evaluasi & Rating'}</span>
               </button>
             </div>
 

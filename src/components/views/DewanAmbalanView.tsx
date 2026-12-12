@@ -1,11 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { UserAccount, ProgramKerjaItem, ActiveKegiatanSession, AmbalanNotificationItem } from '../../types';
+import { UserAccount, ProgramKerjaItem, ActiveKegiatanSession, AmbalanNotificationItem, AttendanceSession } from '../../types';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
 import { ProgramKerjaView } from './ProgramKerjaView';
 import { CalendarDays, Dumbbell, ChevronRight, Crown, Users, Settings, RotateCcw, Check, Plus, Pencil, Save, X } from 'lucide-react';
 import { PersuratanAmbalanView } from './PersuratanAmbalanView';
 import { ComingSoonView } from './ComingSoonView';
-import { deleteProgramKerjaItem } from '../../services/supabaseService';
+import { activateAttendanceSessionForProgramKerja, deleteProgramKerjaItem, subscribeToAttendanceSessions } from '../../services/supabaseService';
 import { supabase } from '../../lib/supabase';
 
 interface DewanAmbalanViewProps {
@@ -83,6 +83,28 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [savingMonthlyProker, setSavingMonthlyProker] = useState(false);
   const [monthlyProkerError, setMonthlyProkerError] = useState('');
   const canManageProker = currentUser?.role === 'admin' || currentUser?.role === 'dewan';
+  const [activeAttendanceSessions, setActiveAttendanceSessions] = useState<AttendanceSession[]>([]);
+
+  useEffect(() => subscribeToAttendanceSessions(setActiveAttendanceSessions), []);
+
+  const activateSelectedActivity = async () => {
+    if (!selectedMonthlyProker || !canManageProker) return;
+    setActivityActionLoading(true);
+    try {
+      await activateAttendanceSessionForProgramKerja(selectedMonthlyProker);
+      onSelectActivity?.(selectedMonthlyProker);
+      setSelectedMonthlyProker(null);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Kegiatan gagal diaktifkan. Periksa koneksi dan hak akses Dewan.');
+    } finally {
+      setActivityActionLoading(false);
+    }
+  };
+
+  const isSelectedActivityActive = Boolean(
+    selectedMonthlyProker &&
+    activeAttendanceSessions.some((session) => session.id === selectedMonthlyProker.id && session.isOpen)
+  );
 
   const updateSelectedActivityStatus = async (status: 'Terlaksana' | 'Tidak Terlaksana') => {
     if (!selectedMonthlyProker) return;
@@ -581,8 +603,22 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4">
           <section className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 shadow-2xl">
             <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold text-slate-900">{selectedMonthlyProker.nama}</h2><p className="mt-1 text-[11px] text-slate-500">{selectedMonthlyProker.waktuPelaksanaan} · {selectedMonthlyProker.penanggungJawab}</p></div><button type="button" onClick={() => setSelectedMonthlyProker(null)} className="rounded-lg bg-slate-100 p-2" aria-label="Tutup"><X className="h-4 w-4" /></button></div>
-            <div className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-slate-500">Status Kegiatan</p><p className="mt-1 text-sm font-extrabold text-slate-900">{selectedMonthlyProker.status || 'Direncanakan'}</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" disabled={activityActionLoading} onClick={() => void updateSelectedActivityStatus('Terlaksana')} className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-bold text-white disabled:opacity-50">Terlaksana</button><button type="button" disabled={activityActionLoading} onClick={() => void updateSelectedActivityStatus('Tidak Terlaksana')} className="rounded-lg bg-slate-200 px-2 py-2 text-xs font-bold text-slate-800 disabled:opacity-50">Tidak Terlaksana</button></div></div>
-            <button type="button" onClick={() => { onSelectActivity?.(selectedMonthlyProker); onNavigateMenu?.('presensi'); }} className="w-full rounded-xl bg-[#e51c24] px-3 py-3 text-xs font-extrabold text-white">Lakukan Presensi dan Evaluasi</button>
+            <div className="rounded-xl bg-slate-50 p-3 space-y-1.5">
+              <p className="text-[10px] font-bold uppercase text-slate-500">Keterangan</p>
+              <p className="text-xs leading-relaxed text-slate-700">{selectedMonthlyProker.deskripsi || 'Belum ada keterangan untuk program kerja ini.'}</p>
+              <p className="pt-1 text-[11px] text-slate-500">Pelaksanaan: {selectedMonthlyProker.waktuPelaksanaan}</p>
+              <p className="text-[11px] text-slate-500">Penanggung Jawab: {selectedMonthlyProker.penanggungJawab}</p>
+            </div>
+            {canManageProker && (
+              <button
+                type="button"
+                disabled={activityActionLoading || isSelectedActivityActive}
+                onClick={() => void activateSelectedActivity()}
+                className="w-full rounded-xl bg-[#e51c24] px-3 py-3 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:bg-emerald-600"
+              >
+                {activityActionLoading ? 'Mengaktifkan...' : isSelectedActivityActive ? 'Kegiatan Sedang Aktif' : 'Aktifkan Kegiatan'}
+              </button>
+            )}
 {canShareReports && (
             <div className="grid grid-cols-2 gap-2"><button type="button" disabled={activityActionLoading} onClick={() => void printActivityReport('attendance')} className="rounded-lg border border-slate-200 px-2 py-2 text-[10px] font-bold text-slate-700 disabled:opacity-50">Cetak Daftar Hadir</button><button type="button" disabled={activityActionLoading} onClick={() => void printActivityReport('evaluation')} className="rounded-lg border border-slate-200 px-2 py-2 text-[10px] font-bold text-slate-700 disabled:opacity-50">Cetak Evaluasi</button><button type="button" disabled={activityActionLoading} onClick={() => void shareActivityReport('attendance')} className="rounded-lg border border-slate-200 px-2 py-2 text-[10px] font-bold text-slate-700 disabled:opacity-50">Bagikan Daftar Hadir</button><button type="button" disabled={activityActionLoading} onClick={() => void shareActivityReport('evaluation')} className="rounded-lg border border-slate-200 px-2 py-2 text-[10px] font-bold text-slate-700 disabled:opacity-50">Bagikan Evaluasi</button></div>
             )}

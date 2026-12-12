@@ -419,9 +419,25 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
           isOpen={showEvaluationModal}
           onClose={() => setShowEvaluationModal(false)}
           activeKegiatan={{ kegiatanId: activeSession.id, kegiatanNama: activeSession.title, tipe: activeSession.tipe, waktuPelaksanaan: activeSession.date, isRunning: true, isPresensiOpen: true }}
-          allMembers={[]}
           currentUser={currentUser}
-          onSuccess={() => { setHasSubmittedEvaluation(true); setShowEvaluationModal(false); }}
+          onSuccess={(evaluation) => {
+            setHasSubmittedEvaluation(true);
+            setShowEvaluationModal(false);
+            setMyEvaluations((previous) => [evaluation, ...previous.filter((item) => item.kegiatanId !== activeSession.id)]);
+            const attendanceRecord: AttendanceRecord = {
+              id: `${activeSession.id}_${currentUser.uid}`,
+              sessionId: activeSession.id,
+              userId: currentUser.uid,
+              date: activeSession.date,
+              sangga: currentUser.sangga,
+              gudep: currentUser.gudep,
+              memberName: currentUser.nama,
+              status: 'Hadir',
+              metode: 'manual',
+              submittedBy: 'self'
+            };
+            setMyAttendanceRecords((previous) => [attendanceRecord, ...previous.filter((record) => record.sessionId !== activeSession.id)]);
+          }}
         />
       )}
 

@@ -219,7 +219,7 @@ export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Prom
   const userId = (await supabase.auth.getUser()).data.user?.id;
   if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
   const isSecret = evalData.sifatEvaluasi === 'rahasia';
-  const evaluationId = `eval_${evalData.kegiatanId}_${userId}`;
+  const evaluationId = evalData.id;
   const safePayload: KegiatanEvaluation = isSecret
     ? { ...evalData, id: evaluationId, memberUid: undefined, memberName: undefined, satuan: undefined as any, sangga: '', tingkat: undefined }
     : { ...evalData, id: evaluationId, memberUid: undefined };

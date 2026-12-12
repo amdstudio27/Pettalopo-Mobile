@@ -12,6 +12,7 @@ import {
   Brain
 } from 'lucide-react';
 import { UserAccount } from '../../types';
+import { MenuHeaderCard } from '../common/MenuHeaderCard';
 
 interface QuizPramukaViewProps {
   currentUser: UserAccount;
@@ -180,6 +181,7 @@ export const QuizPramukaView: React.FC<QuizPramukaViewProps> = ({ currentUser, o
 
   return (
     <div className="space-y-4 pb-24 font-sans">
+      <MenuHeaderCard title="Quiz Kepramukaan" subtitle="Uji wawasan Penegak" onBack={onBackToHome || (() => {})} />
       
       {/* Header Banner */}
       <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs relative overflow-hidden">

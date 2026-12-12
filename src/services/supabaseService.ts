@@ -88,6 +88,28 @@ export async function recordAttendance(record: Omit<AttendanceRecord, 'id'>, cus
   return id;
 }
 
+export async function recordAttendanceAsPresent(record: Omit<AttendanceRecord, 'id'>): Promise<string> {
+  const authUser = await supabase.auth.getUser();
+  const userId = authUser.data.user?.id;
+  if (!record.sessionId || !userId) throw new Error('Sesi presensi dan akun anggota wajib tersedia.');
+  const id = record.sessionId + '_' + userId;
+  const payload: AttendanceRecord = {
+    ...record,
+    id,
+    userId,
+    status: 'Hadir',
+    metode: 'manual',
+    notes: undefined,
+    timestamp: record.timestamp || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+  };
+  const { error } = await supabase.from('attendance_records').upsert(
+    { id, session_id: record.sessionId, user_id: userId, payload },
+    { onConflict: 'id' }
+  );
+  if (error) throw error;
+  return id;
+}
+
 export async function seedDefaultProgramKerja(items: ProgramKerjaItem[]): Promise<void> {
   const { error } = await supabase.from('program_kerja').upsert(items.map(item => ({ id: item.id, payload: item })));
   if (error) throw error;

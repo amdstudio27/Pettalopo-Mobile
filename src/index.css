@@ -876,7 +876,7 @@ html, body, #root {
 .pettalopo-topbar-home .pettalopo-overflow-menu {
   background: #fff !important;
   border: 1px solid #e5e7eb !important;
-  border-radius: 0 !important;
+  border-radius: 16px !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .16) !important;
 }
 .pettalopo-topbar-home .pettalopo-overflow-menu button,
@@ -890,8 +890,9 @@ html, body, #root {
 .pettalopo-topbar-home .pettalopo-overflow-menu button small {
   color: #202124 !important;
 }
-.pettalopo-topbar-home .pettalopo-overflow-menu button:active {
+ .pettalopo-topbar-home .pettalopo-overflow-menu button:active {
   background: #f3f4f6 !important;
+  border-radius: 12px !important;
 }
 
 /* Security and account page uses the same red 70px header as other app pages. */

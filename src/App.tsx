@@ -232,12 +232,18 @@ export default function App() {
         return;
       }
       const target = event.state?.pettalopoMenu as ActiveMenu | undefined;
-      if (target && navigationStackRef.current[navigationStackRef.current.length - 1] === target) {
-        navigationStackRef.current.pop();
+      let nextMenu: ActiveMenu | undefined;
+      if (target) {
+        if (navigationStackRef.current[navigationStackRef.current.length - 1] === target) {
+          navigationStackRef.current.pop();
+        } else {
+          navigationStackRef.current.push(activeMenuRef.current);
+        }
+        nextMenu = target;
       } else {
-        navigationStackRef.current.push(activeMenuRef.current);
+        nextMenu = navigationStackRef.current.pop();
       }
-      const nextMenu = target || navigationStackRef.current.pop() || 'home';
+      if (!nextMenu) return;
       activeMenuRef.current = nextMenu;
       setActiveMenu(nextMenu);
       if (nextMenu === 'home') setSelectedAgendaId(null);
@@ -537,7 +543,7 @@ export default function App() {
           {activeMenu === 'quiz' && (
             <QuizPramukaView
               currentUser={user}
-              onBackToHome={() => navigateToMenu('home')}
+              onBackToHome={() => resetNavigation('home')}
             />
           )}
 

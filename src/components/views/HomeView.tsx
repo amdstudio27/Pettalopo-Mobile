@@ -40,8 +40,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda
 
   const monthAgendas = useMemo(() => programKerjaList
     .map((item) => ({ item, date: parseAgendaDate(item.waktuPelaksanaan) }))
-    .filter((entry) => entry.date && entry.date.getMonth() === selectedMonthIndex && entry.date.getFullYear() === currentYear)
-    .sort((a, b) => a.date!.getTime() - b.date!.getTime()), [programKerjaList, selectedMonthIndex, currentYear]);
+    .filter(({ item, date }) => {
+      const itemMonthIndex = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+        .findIndex((month) => month.toLowerCase() === (item.bulan || '').toLowerCase());
+      return itemMonthIndex === selectedMonthIndex || date?.getMonth() === selectedMonthIndex;
+    })
+    .sort((a, b) => (a.date?.getTime() ?? 0) - (b.date?.getTime() ?? 0)), [programKerjaList, selectedMonthIndex]);
 
 
 

@@ -42,15 +42,7 @@ export const ComingSoonView: React.FC<ComingSoonViewProps> = ({
           ⏳ Fitur ini sedang disiapkan oleh Tim Dewan Ambalan La Surullah Petta Lopo.
         </div>
 
-        {onBackToDashboard && (
-          <button
-            onClick={onBackToDashboard}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-black active:scale-95 text-white text-xs font-bold transition-all shadow-xs"
-          >
-            <span>←</span>
-            <span>Kembali ke Beranda</span>
-          </button>
-        )}
+
       </div>
     </div>
   );

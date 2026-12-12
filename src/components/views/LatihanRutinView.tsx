@@ -23,13 +23,14 @@ import {
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { PresensiKegiatanModal } from '../dashboard/PresensiKegiatanModal';
-import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount } from '../../types';
+import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount, KegiatanEvaluation } from '../../types';
 import { 
   subscribeToActiveSession, 
   toggleAttendanceSession, 
   subscribeToSessionRecords, 
   recordAttendance,
-  subscribeToAllMembers
+  subscribeToAllMembers,
+  subscribeToKegiatanEvaluations
 } from '../../services/supabaseService';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
 
@@ -75,6 +76,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   // Firebase Real-time Session & Records
   const [activeSession, setActiveSession] = useState<AttendanceSession | null>(null);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [evaluations, setEvaluations] = useState<KegiatanEvaluation[]>([]);
   const [allRegisteredMembers, setAllRegisteredMembers] = useState<UserAccount[]>([]);
   const [isTogglingSession, setIsTogglingSession] = useState(false);
 
@@ -196,6 +198,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     return () => {
       if (unsubscribe) unsubscribe();
     };
+  }, []);
+
+  // Load evaluations under the same RLS rules as the attendance session.
+  useEffect(() => {
+    const unsubscribe = subscribeToKegiatanEvaluations(setEvaluations);
+    return () => { if (unsubscribe) unsubscribe(); };
   }, []);
 
   // 5. Clean up camera stream if unmounting or modal closes
@@ -539,6 +547,26 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       setShowAdminManualModal(false);
     }
   };
+
+  const sessionEvaluations = evaluations.filter(item => item.kegiatanId === activeSession?.id);
+  const shareReport = async (title: string, text: string) => {
+    try {
+      if (navigator.share) await navigator.share({ title, text });
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); alert('Laporan disalin. Silakan bagikan melalui aplikasi pilihan Anda.'); }
+      else alert('Fitur berbagi tidak tersedia pada perangkat ini.');
+    } catch (error) {
+      if ((error as Error)?.name !== 'AbortError') alert('Laporan gagal dibagikan.');
+    }
+  };
+  const printReport = (title: string, rows: string[]) => {
+    const popup = window.open('', '_blank', 'width=800,height=700');
+    if (!popup) { alert('Izinkan pop-up untuk mencetak laporan.'); return; }
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
+    popup.document.write(`<!doctype html><html><head><title>${escapeHtml(title)}</title><style>body{font:12px Arial,sans-serif;padding:28px;color:#111}h1{font-size:18px}li{margin:8px 0;line-height:1.5}</style></head><body><h1>${escapeHtml(title)}</h1><ol>${rows.map(row => `<li>${escapeHtml(row)}</li>`).join('')}</ol></body></html>`);
+    popup.document.close(); popup.focus(); popup.print();
+  };
+  const attendanceReportRows = records.map((record, index) => `${index + 1}. ${record.memberName} — ${record.sangga} — ${record.status} — ${record.timestamp || '-'}`);
+  const evaluationReportRows = sessionEvaluations.map((item, index) => `${index + 1}. ${item.sifatEvaluasi === 'rahasia' ? 'Anonim' : (item.memberName || 'Tanpa nama')} | Rating ${item.rating}/5 | Dipertahankan: ${item.kelebihan} | Diperbaiki: ${item.kekurangan} | Catatan: ${item.masukan || '-'}`);
 
   // Stats
   const totalHadir = records.filter(r => r.status === 'Hadir').length;
@@ -997,6 +1025,14 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               <span>{showAttendeesList ? 'Sembunyikan' : 'Tampilkan'}</span>
               {showAttendeesList ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
+            {isAdmin && (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => printReport('Daftar Hadir - ' + (activeSession?.title || 'Kegiatan'), attendanceReportRows)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Cetak Daftar Hadir</button>
+                <button type="button" onClick={() => void shareReport('Daftar Hadir', attendanceReportRows.join('\\n'))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Bagikan Daftar Hadir</button>
+                <button type="button" onClick={() => printReport('Evaluasi - ' + (activeSession?.title || 'Kegiatan'), evaluationReportRows)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Cetak Evaluasi</button>
+                <button type="button" onClick={() => void shareReport('Evaluasi Kegiatan', evaluationReportRows.join('\\n'))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Bagikan Evaluasi</button>
+              </div>
+            )}
           </div>
 
           {/* Quick Stats Grid */}

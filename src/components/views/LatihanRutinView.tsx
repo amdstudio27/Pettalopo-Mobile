@@ -895,7 +895,5 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
 
     </div>
-
-    </div>
   );
 };

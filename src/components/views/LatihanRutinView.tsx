@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Flame, 
   Clock, 
@@ -21,7 +21,6 @@ import {
   Filter,
   UserPlus
 } from 'lucide-react';
-import QRCode from 'qrcode';
 import { PresensiKegiatanModal } from '../dashboard/PresensiKegiatanModal';
 import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount, KegiatanEvaluation } from '../../types';
 import { 
@@ -79,21 +78,6 @@ function getProgramKerjaStartDate(item: ProgramKerjaItem): Date | null {
   return new Date(year, monthIndex, 1 + Math.max(0, week - 1) * 7);
 }
 
-// Hitung jarak Haversine dalam meter
-function calculateDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371e3;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(R * c);
-}
-
 export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   programKerjaList = [],
   currentUser,
@@ -117,37 +101,11 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [allRegisteredMembers, setAllRegisteredMembers] = useState<UserAccount[]>([]);
   const [isTogglingSession, setIsTogglingSession] = useState(false);
 
-  // Mode Tab Pengisian Absen: 'manual' | 'lokasi' | 'qr_code'
-  const [attendanceTab, setAttendanceTab] = useState<'lokasi' | 'qr_code' | 'manual'>('qr_code');
-
   // Form Absensi Mandiri State
   const [selfStatus, setSelfStatus] = useState<'Hadir' | 'Izin' | 'Sakit'>('Hadir');
   const [selfNotes, setSelfNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
-
-  // Digital Location State
-  const [isLocating, setIsLocating] = useState(false);
-  const [locationResult, setLocationResult] = useState<{
-    lat: number;
-    lng: number;
-    accuracy: number;
-    distance: number;
-    isWithinRadius: boolean;
-  } | null>(null);
-  const [locationError, setLocationError] = useState<string | null>(null);
-
-  // QR Code States
-  const [showQrModalAdmin, setShowQrModalAdmin] = useState(false);
-  const [adminQrDataUrl, setAdminQrDataUrl] = useState<string>('');
-  const [showScannerModal, setShowScannerModal] = useState(false);
-  const [showEvaluationModal, setShowEvaluationModal] = useState(false);
-  const [showSelfAttendanceModal, setShowSelfAttendanceModal] = useState(false);
-  const [hasSubmittedEvaluation, setHasSubmittedEvaluation] = useState(false);
-  const [manualQrInput, setManualQrInput] = useState('');
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
 
   // Admin Manual Attendance Form State
   const [showAdminManualModal, setShowAdminManualModal] = useState(false);
@@ -211,23 +169,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     };
   }, [activeSession?.id, refreshSequence]);
 
-  // 3. Generate QR Code image when admin opens QR modal or session changes
-  useEffect(() => {
-    if (activeSession?.id) {
-      const token = activeSession.qrToken || `PETTALOPO-LAT-${activeSession.id}`;
-      QRCode.toDataURL(token, {
-        width: 320,
-        margin: 2,
-        color: {
-          dark: '#991b1b',
-          light: '#ffffff'
-        }
-      })
-        .then(url => setAdminQrDataUrl(url))
-        .catch(() => {});
-    }
-  }, [activeSession?.id, activeSession?.qrToken]);
-
   // 4. Subscribe to all members for admin manual attendance
   useEffect(() => {
     const unsubscribe = subscribeToAllMembers((members) => {
@@ -263,12 +204,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       } else if (showSelfAttendanceModal) {
         setShowSelfAttendanceModal(false);
         event.preventDefault();
-      } else if (showScannerModal) {
-        setShowScannerModal(false);
-        event.preventDefault();
-      } else if (showQrModalAdmin) {
-        setShowQrModalAdmin(false);
-        event.preventDefault();
       } else if (showAdminManualModal) {
         setShowAdminManualModal(false);
         event.preventDefault();
@@ -276,15 +211,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     };
     window.addEventListener('pettalopo:back', handleNestedBack);
     return () => window.removeEventListener('pettalopo:back', handleNestedBack);
-  }, [showEvaluationModal, showSelfAttendanceModal, showScannerModal, showQrModalAdmin, showAdminManualModal]);
-
-  // 5. Clean up camera stream if unmounting or modal closes
-  useEffect(() => {
-    if (!showScannerModal && streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-    }
-  }, [showScannerModal]);
+  }, [showEvaluationModal, showSelfAttendanceModal, showAdminManualModal]);
 
   // Find user's own existing attendance record in this session
   const userRecord = records.find(r => 
@@ -352,7 +279,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         title: sessionTitle,
         date: sessionDate,
         tipe: sessionTipe,
-        qrToken,
         lokasiPangkalan: PANGKALAN_COORDS.nama
       });
 
@@ -367,7 +293,6 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
           openedAt: now.toISOString(),
           openedBy: currentUser.nama,
           tipe: sessionTipe,
-          qrToken,
           lokasiPangkalan: PANGKALAN_COORDS.nama
         });
       }
@@ -379,210 +304,17 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     }
   };
 
-  // Check-in Geolocation (GPS)
-  const handleGetLocation = () => {
-    if (!navigator.geolocation) {
-      setLocationError('Perangkat Anda tidak mendukung fitur deteksi lokasi (GPS).');
-      return;
-    }
-
-    setIsLocating(true);
-    setLocationError(null);
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const accuracy = Math.round(pos.coords.accuracy || 10);
-        const dist = calculateDistanceMeters(lat, lng, PANGKALAN_COORDS.lat, PANGKALAN_COORDS.lng);
-        
-        // Radius toleransi kehadiran di pangkalan (misal 500 meter)
-        const isWithin = dist <= 500;
-
-        setLocationResult({
-          lat,
-          lng,
-          accuracy,
-          distance: dist,
-          isWithinRadius: isWithin
-        });
-        setIsLocating(false);
-      },
-      (err) => {
-        console.warn('Geolocation error:', err);
-        setIsLocating(false);
-        setLocationError(
-          err.code === 1 
-            ? 'Izin akses lokasi ditolak. Silakan izinkan lokasi di pengaturan browser.'
-            : 'Gagal mendeteksi koordinat GPS satelit. Coba pastikan GPS perangkat aktif.'
-        );
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0
-      }
-    );
-  };
-
-  // Submit Kehadiran via Check-in Lokasi
-  const handleConfirmLocationCheckIn = async () => {
-    if (!activeSession?.isOpen || !locationResult) return;
-    setIsSubmitting(true);
-
-    const userId = currentUser.uid || `user_${currentUser.nama.replace(/\s+/g, '_').toLowerCase()}`;
-    const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-
-    const newRecord: Omit<AttendanceRecord, 'id'> = {
-      sessionId: activeSession.id,
-      userId,
-      date: activeSession.date,
-      sangga: currentUser.sangga,
-      gudep: currentUser.gudep,
-      memberName: currentUser.nama,
-      status: 'Hadir',
-      metode: 'lokasi',
-      koordinat: {
-        lat: locationResult.lat,
-        lng: locationResult.lng,
-        akurasi: locationResult.accuracy,
-        info: `Check-in GPS: Radius ${locationResult.distance}m dari pangkalan (Akurasi: ±${locationResult.accuracy}m)`
-      },
-      notes: `[Check-in Lokasi]: Terverifikasi di radius ${locationResult.distance} meter dari Sanggar Ambalan.`,
-      timestamp: nowTime,
-      submittedBy: 'self'
-    };
-
-    try {
-      await recordAttendance(newRecord);
-      setSubmitSuccess(true);
-      setTimeout(() => setSubmitSuccess(false), 3000);
-    } catch (e) {
-      console.error('Error recording location attendance:', e);
-      const localRecord: AttendanceRecord = {
-        ...newRecord,
-        id: `${activeSession.id}_${userId}`
-      };
-      setRecords(prev => [...prev.filter(r => r.userId !== userId), localRecord]);
-      setSubmitSuccess(true);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Start Camera Scanner
-  const startCameraScanner = async () => {
-    setShowScannerModal(true);
-    setCameraError(null);
-
-    try {
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' }
-        });
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-      } else {
-        setCameraError('Kamera tidak didukung di peramban ini. Anda bisa menggunakan token sesi langsung.');
-      }
-    } catch (err) {
-      console.warn('Camera error:', err);
-      setCameraError('Tidak dapat membuka kamera. Pastikan izin kamera telah diberikan atau masukkan token sesi di bawah.');
-    }
-  };
-
-  // Submit via QR Code Scan / Token Verification
-  const handleVerifyQrCode = async (tokenInput?: string) => {
-    if (!activeSession?.isOpen || isSubmitting) return;
-
-    const validToken = activeSession.qrToken || `PETTALOPO-LAT-${activeSession.id}`;
-    const testedToken = (tokenInput || manualQrInput).trim();
-
-    // Verifikasi apakah token cocok atau mengandung ID sesi
-    if (testedToken !== validToken) {
-      alert('Kode QR tidak sesuai dengan sesi latihan aktif hari ini!');
-      return;
-    }
-
-    setIsSubmitting(true);
-    const userId = currentUser.uid || `user_${currentUser.nama.replace(/\s+/g, '_').toLowerCase()}`;
-    const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-
-    const newRecord: Omit<AttendanceRecord, 'id'> = {
-      sessionId: activeSession.id,
-      userId,
-      date: activeSession.date,
-      sangga: currentUser.sangga,
-      gudep: currentUser.gudep,
-      memberName: currentUser.nama,
-      status: 'Hadir',
-      metode: 'qr_code',
-      notes: '[Scan QR Code]: Kehadiran berhasil diverifikasi melalui pemindaian QR code sesi.',
-      timestamp: nowTime,
-      submittedBy: 'self'
-    };
-
-    try {
-      await recordAttendance(newRecord);
-      setShowScannerModal(false);
-      setShowSelfAttendanceModal(false);
-      setSubmitSuccess(true);
-      setTimeout(() => setSubmitSuccess(false), 3000);
-    } catch (e) {
-      console.error('Error recording QR attendance:', e);
-      setCameraError('Presensi belum tersimpan ke server. Periksa koneksi internet lalu pindai QR kembali.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Decode QR values from the live camera stream on supported mobile browsers.
-  const qrVerifyRef = useRef<(token: string) => void>(() => {});
-  qrVerifyRef.current = (token) => { void handleVerifyQrCode(token); };
-  useEffect(() => {
-    if (!showScannerModal) return;
-    const Detector = (window as any).BarcodeDetector;
-    if (!Detector) {
-      setCameraError('Pemindaian QR otomatis tidak didukung pada peramban ini. Masukkan token sesi secara manual.');
-      return;
-    }
-    const detector = new Detector({ formats: ['qr_code'] });
-    let active = true;
-    let frame = 0;
-    const scan = async () => {
-      if (!active) return;
-      const video = videoRef.current;
-      if (video && video.readyState >= 2 && video.videoWidth > 0) {
-        try {
-          const codes = await detector.detect(video);
-          const value = codes?.find((code: any) => typeof code.rawValue === 'string')?.rawValue;
-          if (value) { qrVerifyRef.current(value); return; }
-        } catch { /* Camera frames may be temporarily unreadable. */ }
-      }
-      frame = requestAnimationFrame(scan);
-    };
-    frame = requestAnimationFrame(scan);
-    return () => { active = false; cancelAnimationFrame(frame); };
-  }, [showScannerModal, activeSession?.id]);
-
-  // Submit Izin/Sakit; Hadir wajib diverifikasi melalui QR.
+  // Submit attendance using the member-selected status.
   const handleSubmitSelfAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeSession?.isOpen || selfStatus === 'Hadir') return;
-    if (!selfNotes.trim()) {
-      alert('Keterangan wajib diisi untuk status Izin atau Sakit.');
-      return;
-    }
+    if (!activeSession?.isOpen || isSubmitting) return;
     setIsSubmitting(true);
     const userId = currentUser.uid;
     const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     const newRecord: Omit<AttendanceRecord, 'id'> = {
       sessionId: activeSession.id, userId, date: activeSession.date,
       sangga: currentUser.sangga, gudep: currentUser.gudep, memberName: currentUser.nama,
-      status: selfStatus, metode: 'manual', notes: selfNotes.trim(),
+      status: selfStatus, metode: 'manual', notes: selfNotes.trim() || undefined,
       timestamp: nowTime, submittedBy: 'self'
     };
     try {
@@ -698,7 +430,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                     <h3 className="mt-2 text-sm font-black leading-snug text-slate-900">{session.title}</h3>
                     <p className="mt-1 text-[11px] text-slate-500">{session.date}</p>
                   </div>
-                  {canShareReports && <button type="button" onClick={() => { setActiveSession(session); setShowQrModalAdmin(true); }} className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-bold text-emerald-800">Tampilkan QR</button>}
+                  
                 </div>
                 {attendance && (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
@@ -761,122 +493,21 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                 ))}
               </div>
             </div>
-            {selfStatus === 'Hadir' ? (
-              <div className="space-y-2">
-                <p className="text-[11px] text-slate-600">Status Hadir diverifikasi dengan memindai barcode kegiatan.</p>
-                <button type="button" onClick={() => { setShowSelfAttendanceModal(false); startCameraScanner(); }} className="w-full rounded-xl bg-blue-600 py-3 text-xs font-black text-white">Pindai Barcode</button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmitSelfAttendance} className="space-y-3">
-                <div><label className="mb-1 block text-xs font-bold text-slate-700">Keterangan {selfStatus} (wajib)</label><textarea rows={3} value={selfNotes} onChange={(event) => setSelfNotes(event.target.value)} required placeholder={selfStatus === 'Izin' ? 'Tuliskan alasan izin...' : 'Tuliskan keterangan sakit...'} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800" /></div>
-                <button type="submit" disabled={isSubmitting || !selfNotes.trim()} className="w-full rounded-xl bg-[#e51c24] py-3 text-xs font-black text-white disabled:opacity-50">{isSubmitting ? 'Menyimpan...' : 'Kirim Absensi'}</button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-
-      {showQrModalAdmin && activeSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs font-sans">
-          <div className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 text-center space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-extrabold text-slate-900 text-sm">
-                QR Code Presensi Sesi Latihan
-              </h3>
-              <button
-                onClick={() => setShowQrModalAdmin(false)}
-                className="p-1 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 text-xs font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-500">
-              Tunjukkan QR Code ini kepada anggota ambalan untuk dipindai saat kegiatan berlangsung.
-            </p>
-
-            {/* QR Image */}
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex justify-center">
-              {adminQrDataUrl ? (
-                <img src={adminQrDataUrl} alt="QR Code Presensi" className="w-56 h-56 rounded-xl shadow-xs" />
-              ) : (
-                <div className="w-56 h-56 flex items-center justify-center text-slate-400">
-                  Membuat QR...
+            <form onSubmit={handleSubmitSelfAttendance} className="space-y-3">
+              <div>
+                <label className="mb-2 block text-xs font-bold text-slate-700">Pilih status kehadiran</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['Hadir', 'Sakit', 'Izin'] as const).map((status) => (
+                    <button key={status} type="button" onClick={() => setSelfStatus(status)} className={`rounded-xl border px-2 py-3 text-xs font-bold ${selfStatus === status ? 'border-[#e51c24] bg-red-50 text-[#e51c24]' : 'border-slate-200 bg-white text-slate-600'}`}>{status}</button>
+                  ))}
                 </div>
-              )}
-            </div>
-
-            <div className="p-2 bg-slate-100 rounded-xl text-[11px] font-mono text-slate-700">
-              Token Sesi: <strong>{activeSession.qrToken || activeSession.id}</strong>
-            </div>
-
-            <button
-              onClick={() => setShowQrModalAdmin(false)}
-              className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition-colors"
-            >
-              Tutup QR Code
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================
-          MODAL 2: SCANNER QR CODE ANGGOTA
-          ======================================================== */}
-      {showScannerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs font-sans">
-          <div className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
-                <span>📷</span>
-                <span>Pindai QR Code Presensi</span>
-              </h3>
-              <button
-                onClick={() => setShowScannerModal(false)}
-                className="p-1 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 text-xs font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Camera Viewfinder */}
-            <div className="relative w-full h-64 bg-black rounded-2xl overflow-hidden flex items-center justify-center border-2 border-slate-800">
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-              />
-
-              {/* Viewfinder Overlay Frame */}
-              <div className="absolute inset-8 border-2 border-dashed border-white/70 rounded-2xl pointer-events-none flex items-center justify-center">
-                <div className="w-full h-0.5 bg-red-500 animate-pulse" />
               </div>
-
-              {cameraError && (
-                <div className="absolute inset-0 bg-slate-900/90 p-4 text-center flex flex-col items-center justify-center text-xs text-white space-y-2">
-                  <span>📷</span>
-                  <p className="text-[11px] text-slate-300">{cameraError}</p>
-                </div>
-              )}
-            </div>
-
-            <p className="text-[11px] text-slate-500 text-center">
-              Arahkan kamera ke layar QR Code Pembina. Atau klik tombol verifikasi langsung di bawah:
-            </p>
-
-            <div className="space-y-2">
-              <label className="block text-[11px] font-bold text-slate-700">Token sesi (jika kamera tidak didukung)</label>
-              <input value={manualQrInput} onChange={(event) => setManualQrInput(event.target.value)} placeholder="Masukkan token dari QR Pembina" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-800" />
-              <button type="button" onClick={() => handleVerifyQrCode()} disabled={isSubmitting || !manualQrInput.trim()} className="w-full rounded-xl bg-[#e51c24] py-2.5 text-xs font-bold text-white disabled:opacity-50">Verifikasi Token</button>
-            </div>
-
-            <button
-              onClick={() => setShowScannerModal(false)}
-              className="w-full py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200 transition-colors"
-            >
-              Batal
-            </button>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Keterangan (opsional)</label>
+                <textarea rows={3} value={selfNotes} onChange={(event) => setSelfNotes(event.target.value)} placeholder={selfStatus === 'Izin' ? 'Alasan izin (opsional)...' : selfStatus === 'Sakit' ? 'Keterangan sakit (opsional)...' : 'Tambahkan keterangan jika diperlukan...'} className="w-full rounded-xl border border-slate-200 p-3 text-xs outline-none focus:border-red-400" />
+              </div>
+              <button type="submit" disabled={isSubmitting} className="w-full rounded-xl bg-[#e51c24] py-3 text-xs font-black text-white disabled:opacity-50">{isSubmitting ? 'Menyimpan...' : 'Kirim Absensi'}</button>
+            </form>
           </div>
         </div>
       )}

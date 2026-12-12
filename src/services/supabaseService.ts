@@ -259,11 +259,13 @@ export async function hasSubmittedKegiatanEvaluation(kegiatanId: string): Promis
 export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Promise<void> {
   const userId = (await supabase.auth.getUser()).data.user?.id;
   if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
-  const isSecret = evalData.sifatEvaluasi === 'rahasia';
   const evaluationId = await kegiatanEvaluationId(evalData.kegiatanId, userId);
-  const safePayload: KegiatanEvaluation = isSecret
-    ? { ...evalData, id: evaluationId, memberUid: undefined, memberName: undefined, satuan: undefined as any, sangga: '', tingkat: undefined }
-    : { ...evalData, id: evaluationId, memberUid: undefined };
+  const safePayload: KegiatanEvaluation = {
+    ...evalData,
+    id: evaluationId,
+    memberUid: undefined,
+    sifatEvaluasi: 'biasa'
+  };
   const { error } = await supabase.from('kegiatan_evaluations').insert({
     id: evaluationId, user_id: userId, payload: safePayload,
     evaluation_timestamp: evalData.timestamp || Date.now()

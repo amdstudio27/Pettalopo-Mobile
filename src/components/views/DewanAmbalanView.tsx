@@ -141,7 +141,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
     try {
       const title = selectedMonthlyProker.nama;
       const membersByUid = new Map(
-        allMembers.filter((member) => member.uid).map((member) => [member.uid as string, member])
+        allMembers.filter((member) => member.uid).map((member) => [member.uid as string, member] as const)
       );
       const findMember = (userId: string | null | undefined, name?: string) =>
         (userId ? membersByUid.get(userId) : undefined) ||

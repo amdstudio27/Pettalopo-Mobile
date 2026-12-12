@@ -5,7 +5,7 @@ import { ProgramKerjaView } from './ProgramKerjaView';
 import { CalendarDays, Dumbbell, ChevronRight, Crown, Users, Settings, RotateCcw, Check, Plus, Pencil, Save, X } from 'lucide-react';
 import { PersuratanAmbalanView } from './PersuratanAmbalanView';
 import { ComingSoonView } from './ComingSoonView';
-import { activateAttendanceSessionForProgramKerja, deleteProgramKerjaItem, subscribeToActiveSession } from '../../services/supabaseService';
+import { activateAttendanceSessionForProgramKerja, deleteProgramKerjaItem, subscribeToAttendanceSessions } from '../../services/supabaseService';
 import { supabase } from '../../lib/supabase';
 
 interface DewanAmbalanViewProps {
@@ -83,9 +83,9 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [savingMonthlyProker, setSavingMonthlyProker] = useState(false);
   const [monthlyProkerError, setMonthlyProkerError] = useState('');
   const canManageProker = currentUser?.role === 'admin' || currentUser?.role === 'dewan';
-  const [activeAttendanceSession, setActiveAttendanceSession] = useState<AttendanceSession | null>(null);
+  const [activeAttendanceSessions, setActiveAttendanceSessions] = useState<AttendanceSession[]>([]);
 
-  useEffect(() => subscribeToActiveSession(setActiveAttendanceSession), []);
+  useEffect(() => subscribeToAttendanceSessions(setActiveAttendanceSessions), []);
 
   const activateSelectedActivity = async () => {
     if (!selectedMonthlyProker || !canManageProker) return;
@@ -103,8 +103,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
 
   const isSelectedActivityActive = Boolean(
     selectedMonthlyProker &&
-    activeAttendanceSession?.id === selectedMonthlyProker.id &&
-    activeAttendanceSession.isOpen
+    activeAttendanceSessions.some((session) => session.id === selectedMonthlyProker.id && session.isOpen)
   );
 
   const updateSelectedActivityStatus = async (status: 'Terlaksana' | 'Tidak Terlaksana') => {

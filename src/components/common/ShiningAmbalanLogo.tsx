@@ -9,9 +9,7 @@ interface ShiningAmbalanLogoProps {
 }
 
 /**
- * Reusable Shining Logo Ambalan:
- * Memiliki efek kilauan berdurasi 1 detik dan berulang setiap 15 detik (siklus 16s)
- * dengan silhouette mask PNG bersih tanpa kotak di belakangnya.
+ * Logo Ambalan dengan tampilan asli tanpa efek kilap atau pantulan.
  */
 export const ShiningAmbalanLogo: React.FC<ShiningAmbalanLogoProps> = ({
   className = 'w-9 h-9',
@@ -20,34 +18,15 @@ export const ShiningAmbalanLogo: React.FC<ShiningAmbalanLogoProps> = ({
   onClick
 }) => {
   return (
-    <div 
+    <div
       className={`relative flex items-center justify-center shrink-0 ${onClick ? 'cursor-pointer active:scale-95 transition-transform' : ''} ${className}`}
       onClick={onClick}
     >
       <img
         src={LOGO_IMAGE_PATH}
         alt={alt}
-        className={`${imgClassName} relative z-10`}
+        className={imgClassName}
       />
-
-      {/* Sinar Kilap Berdurasi 1 Detik, Berulang Setiap 15 Detik */}
-      <div 
-        className="absolute inset-0 pointer-events-none z-20 overflow-hidden"
-        style={{
-          WebkitMaskImage: `url('${LOGO_IMAGE_PATH}')`,
-          maskImage: `url('${LOGO_IMAGE_PATH}')`,
-          WebkitMaskSize: 'contain',
-          maskSize: 'contain',
-          WebkitMaskRepeat: 'no-repeat',
-          maskRepeat: 'no-repeat',
-          WebkitMaskPosition: 'center',
-          maskPosition: 'center',
-        }}
-      >
-        <div 
-          className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/80 to-transparent pointer-events-none apk-logo-shine-interval"
-        />
-      </div>
     </div>
   );
 };

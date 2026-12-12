@@ -83,7 +83,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [isTogglingSession, setIsTogglingSession] = useState(false);
 
   // Mode Tab Pengisian Absen: 'manual' | 'lokasi' | 'qr_code'
-  const [attendanceTab, setAttendanceTab] = useState<'lokasi' | 'qr_code' | 'manual'>('lokasi');
+  const [attendanceTab, setAttendanceTab] = useState<'lokasi' | 'qr_code' | 'manual'>('qr_code');
 
   // Form Absensi Mandiri State
   const [selfStatus, setSelfStatus] = useState<'Hadir' | 'Izin' | 'Sakit'>('Hadir');
@@ -785,7 +785,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                 
                 {/* 3 Tab Mode Presensi Digital */}
                 <div className="flex gap-1.5 p-1 bg-slate-100 rounded-2xl text-xs font-bold">
-                  <button
+{isAdmin && (\n                  <button
                     type="button"
                     onClick={() => setAttendanceTab('lokasi')}
                     className={`flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
@@ -796,7 +796,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                   >
                     <span>📍</span>
                     <span>Check-in Lokasi</span>
-                  </button>
+                  </button>\n                  )}
 
                   <button
                     type="button"
@@ -811,7 +811,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                     <span>Scan QR Code</span>
                   </button>
 
-                  <button
+{isAdmin && (\n                  <button
                     type="button"
                     onClick={() => setAttendanceTab('manual')}
                     className={`flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
@@ -822,7 +822,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                   >
                     <span>📝</span>
                     <span>Izin / Sakit</span>
-                  </button>
+                  </button>\n                  )}
                 </div>
 
                 {/* ==============================================

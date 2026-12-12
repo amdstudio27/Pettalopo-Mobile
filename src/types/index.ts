@@ -110,7 +110,7 @@ export type ProgramKerjaStatus =
 
 export interface ProgramKerjaItem {
   id: string;
-  tipe: 'Kegiatan' | 'Latihan Rutin';
+  tipe: 'Kegiatan' | 'Latihan Rutin' | 'Kegiatan Partisipasi';
   nama: string;
   waktuPelaksanaan: string;
   bulan: string; // e.g. 'Juli', 'Agustus', 'September', 'Oktober', etc.

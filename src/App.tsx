@@ -402,6 +402,7 @@ export default function App() {
 
           {(activeMenu === 'dashboard' || activeMenu === 'kegiatan_latihan') && (
             <DashboardView
+              onBack={() => setActiveMenu('home')}
               programKerjaList={programKerjaList}
               onNavigateToProgramKerja={() => setActiveMenu('program_kerja')}
               initialSelectedAgendaId={selectedAgendaId}
@@ -429,7 +430,7 @@ export default function App() {
           )}
 
           {(activeMenu === 'sku' || activeMenu === 'skk' || activeMenu === 'sku_skk') && (
-            <SkuSkkView initialTab={activeMenu === 'skk' ? 'skk' : 'sku'} />
+            <SkuSkkView initialTab={activeMenu === 'skk' ? 'skk' : 'sku'} onBack={() => setActiveMenu('home')} />
           )}
 
           {activeMenu === 'ruang_belajar' && (

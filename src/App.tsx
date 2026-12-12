@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { Home, Settings, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw } from 'lucide-react';
+import { Home, Settings, MoreVertical, CalendarCheck, Award, Medal, UserRound, RefreshCw } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
 
@@ -16,6 +16,7 @@ import { DatabaseAnggotaView } from './components/views/DatabaseAnggotaView';
 import { AnggotaAmbalanView } from './components/views/AnggotaAmbalanView';
 import { DewanAmbalanRosterView } from './components/views/DewanAmbalanRosterView';
 import { SanggaView } from './components/views/SanggaView';
+import { SkuSkkView } from './components/views/SkuSkkView';
 import { QuizPramukaView } from './components/views/QuizPramukaView';
 import { ChatAmbalanView } from './components/views/ChatAmbalanView';
 import { PengaturanView } from './components/views/PengaturanView';
@@ -427,8 +428,8 @@ export default function App() {
             />
           )}
 
-          {activeMenu === 'sku_skk' && (
-            <ComingSoonView title="Jelajahi SKU" subtitle="Fitur penjelajahan Syarat Kecakapan Umum sedang disiapkan." icon="🎖️" onBackToDashboard={() => setActiveMenu('home')} />
+          {(activeMenu === 'sku' || activeMenu === 'skk' || activeMenu === 'sku_skk') && (
+            <SkuSkkView initialTab={activeMenu === 'skk' ? 'skk' : 'sku'} />
           )}
 
           {activeMenu === 'ruang_belajar' && (
@@ -539,10 +540,11 @@ export default function App() {
           )}
         </main>
 
-        <nav className="pettalopo-bottom-nav pettalopo-bottom-nav-four" aria-label="Navigasi utama">
+        <nav className="pettalopo-bottom-nav" aria-label="Navigasi utama">
           <button type="button" onClick={() => setActiveMenu('home')} aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={19}/><span>Home</span></button>
           <button type="button" onClick={() => setActiveMenu('presensi')} aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={19}/><span>Absensi</span></button>
-          <button type="button" onClick={() => setActiveMenu('ruang_belajar')} aria-current={activeMenu === 'ruang_belajar' ? 'page' : undefined}><BookOpen size={19}/><span>Belajar</span></button>
+          <button type="button" onClick={() => setActiveMenu('sku')} aria-current={activeMenu === 'sku' ? 'page' : undefined}><Award size={19}/><span>SKU</span></button>
+          <button type="button" onClick={() => setActiveMenu('skk')} aria-current={activeMenu === 'skk' ? 'page' : undefined}><Medal size={19}/><span>SKK</span></button>
           <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={19}/><span>Akun</span></button>
         </nav>
 

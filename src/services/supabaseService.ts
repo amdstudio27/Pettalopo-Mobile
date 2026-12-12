@@ -350,22 +350,7 @@ export async function activateAttendanceSessionForProgramKerja(item: ProgramKerj
   const userId = authData.user?.id;
   if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
 
-  const { data: openSessions, error: sessionsError } = await supabase
-    .from('attendance_sessions')
-    .select('id,payload')
-    .eq('is_open', true);
-  if (sessionsError) throw sessionsError;
-
   const now = new Date().toISOString();
-  for (const existing of openSessions || []) {
-    if (existing.id === item.id) continue;
-    const payload = { ...(existing.payload || {}), id: existing.id, isOpen: false, closedAt: now };
-    const { error } = await supabase
-      .from('attendance_sessions')
-      .update({ payload, is_open: false })
-      .eq('id', existing.id);
-    if (error) throw error;
-  }
 
   const session: AttendanceSession = {
     id: item.id,

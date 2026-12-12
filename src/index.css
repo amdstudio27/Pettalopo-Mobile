@@ -780,3 +780,9 @@ html, body, #root {
   background-color: #E51C24 !important;
   color: #fff !important;
 }
+
+
+/* Home selector specificity: match the splash-screen red exactly. */
+.pettalopo-topbar.pettalopo-topbar-home {
+  background-color: #E51C24 !important;
+}

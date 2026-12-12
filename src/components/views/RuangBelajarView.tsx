@@ -333,6 +333,8 @@ Kompas bidik adalah alat navigasi yang digunakan untuk menentukan arah mata angi
   };
 
   const handleDelete = (id: string) => {
+    const target = materiList.find(m => m.id === id);
+    if (!target || !window.confirm(`Apakah Anda yakin ingin menghapus materi ${target.judul}?`)) return;
     const updated = materiList.filter(m => m.id !== id);
     setMateriList(updated);
     localStorage.setItem('ambalan_ruang_belajar_v3', JSON.stringify(updated));
@@ -876,6 +878,7 @@ Kompas bidik adalah alat navigasi yang digunakan untuk menentukan arah mata angi
                   <button
                     type="button"
                     onClick={() => {
+                      if (!window.confirm('Apakah Anda yakin ingin menghapus berkas PDF dari formulir ini?')) return;
                       setUploadedPdf(null);
                       setIsTeks('');
                     }}

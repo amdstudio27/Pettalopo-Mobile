@@ -22,8 +22,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   if (!isOpen) return null;
 
   // Selected member
-  const [selectedMemberName, setSelectedMemberName] = useState<string>(currentUser.nama || '');
-  const [statusKehadiran, setStatusKehadiran] = useState<'Hadir' | 'Izin' | 'Sakit'>('Hadir');
+  const [sifatEvaluasi, setSifatEvaluasi] = useState<'biasa' | 'rahasia'>('biasa');
   const [rating, setRating] = useState<number>(5);
   const [kelebihan, setKelebihan] = useState<string>('');
   const [kekurangan, setKekurangan] = useState<string>('');
@@ -32,21 +31,15 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   const [successMessage, setSuccessMessage] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Selected member object
-  const selectedMember = allMembers.find((m) => m.nama === selectedMemberName) || currentUser;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMemberName.trim()) {
-      setErrorMessage('Silakan pilih nama anggota terlebih dahulu.');
-      return;
-    }
     if (!kelebihan.trim()) {
-      setErrorMessage('Wajib mengisi evaluasi kelebihan kegiatan.');
+      setErrorMessage('Kolom Yang Perlu Dipertahankan wajib diisi.');
       return;
     }
     if (!kekurangan.trim()) {
-      setErrorMessage('Wajib mengisi evaluasi kekurangan kegiatan.');
+      setErrorMessage('Kolom Yang Perlu Diperbaiki wajib diisi.');
       return;
     }
 
@@ -59,12 +52,12 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
         kegiatanId: activeKegiatan.kegiatanId,
         kegiatanNama: activeKegiatan.kegiatanNama,
         kegiatanTipe: activeKegiatan.tipe,
-        memberUid: selectedMember.uid || selectedMember.username,
-        memberName: selectedMember.nama,
-        satuan: selectedMember.satuan || 'Putra',
-        sangga: selectedMember.sangga || 'Perintis',
-        tingkat: selectedMember.tingkat || 'Penegak Bantara',
-        statusKehadiran,
+        ...(sifatEvaluasi === 'biasa' ? { memberUid: currentUser.uid || currentUser.username, memberName: currentUser.nama } : {}),
+        sifatEvaluasi,
+        satuan: currentUser.satuan || 'Putra',
+        sangga: currentUser.sangga || 'Perintis',
+        tingkat: currentUser.tingkat || 'Penegak Bantara',
+        statusKehadiran: 'Hadir',
         rating,
         kelebihan: kelebihan.trim(),
         kekurangan: kekurangan.trim(),
@@ -149,47 +142,18 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
               </div>
             )}
 
-            {/* 1. Dropdown Nama Anggota */}
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Pilih Nama Anggota Pramuka: <span className="text-red-600">*</span>
-              </label>
-              <select
-                value={selectedMemberName}
-                onChange={(e) => setSelectedMemberName(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-semibold focus:outline-none focus:border-red-500"
-              >
-                <option value="">-- Pilih Nama dari Daftar Anggota --</option>
-                {allMembers.map((m) => (
-                  <option key={m.uid || m.username || m.nama} value={m.nama}>
-                    {m.nama} ({m.satuan} • Sangga {m.sangga} • {m.tingkat})
-                  </option>
-                ))}
-              </select>
+            {/* Identitas evaluasi */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <p className="text-[11px] font-bold text-slate-700">Pengisi: {currentUser.nama}</p>
+              <label className="block text-[11px] font-bold text-slate-700">Sifat Evaluasi <span className="text-red-600">*</span></label>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setSifatEvaluasi('biasa')} className={`rounded-lg border px-3 py-2 text-xs font-bold ${sifatEvaluasi === 'biasa' ? 'border-[#e51c24] bg-red-50 text-[#e51c24]' : 'border-slate-200 bg-white text-slate-600'}`}>Biasa (nama terlihat)</button>
+                <button type="button" onClick={() => setSifatEvaluasi('rahasia')} className={`rounded-lg border px-3 py-2 text-xs font-bold ${sifatEvaluasi === 'rahasia' ? 'border-[#e51c24] bg-red-50 text-[#e51c24]' : 'border-slate-200 bg-white text-slate-600'}`}>Rahasia (anonim)</button>
+              </div>
+              {sifatEvaluasi === 'rahasia' && <p className="text-[10px] leading-relaxed text-slate-500">Nama dan identitas Anda tidak akan ditampilkan pada rekap evaluasi yang dilihat Dewan.</p>}
             </div>
 
-            {/* Status Kehadiran */}
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Status Kehadiran:
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['Hadir', 'Izin', 'Sakit'] as const).map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusKehadiran(st)}
-                    className={`py-2 rounded-xl font-bold text-xs transition-all border ${
-                      statusKehadiran === st
-                        ? 'bg-[#e51c24] text-white border-red-700 shadow-xs'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {st === 'Hadir' ? '🟢 Hadir' : st === 'Izin' ? '🟡 Izin' : '⚪ Sakit'}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-800">Status Kehadiran: Hadir (terverifikasi melalui QR)</div>
 
             {/* 2. Rating Kegiatan (1-5 Bintang) - WAJIB */}
             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
@@ -224,13 +188,13 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
             {/* 3. Evaluasi Kelebihan Kegiatan - WAJIB */}
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                2. Evaluasi: Kelebihan Kegiatan <span className="text-red-600">*</span>
+                2. Yang Perlu Dipertahankan <span className="text-red-600">*</span>
               </label>
               <textarea
                 rows={2}
                 value={kelebihan}
                 onChange={(e) => setKelebihan(e.target.value)}
-                placeholder="Tuliskan hal-hal positif, kelancaran acara, materi bermanfaat, atau kekompakan sangga..."
+                placeholder="Tuliskan hal baik yang perlu dipertahankan dari kegiatan ini..."
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-500"
               />
             </div>
@@ -238,13 +202,13 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
             {/* 4. Evaluasi Kekurangan Kegiatan - WAJIB */}
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                3. Evaluasi: Kekurangan / Kendala <span className="text-red-600">*</span>
+                3. Yang Perlu Diperbaiki <span className="text-red-600">*</span>
               </label>
               <textarea
                 rows={2}
                 value={kekurangan}
                 onChange={(e) => setKekurangan(e.target.value)}
-                placeholder="Tuliskan kendala waktu, perlengkapan, kedisiplinan, atau hal yang perlu diperbaiki..."
+                placeholder="Tuliskan hal yang perlu diperbaiki pada kegiatan berikutnya..."
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-500"
               />
             </div>
@@ -252,13 +216,13 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
             {/* 5. Catatan Masukan Tambahan (Opsional) */}
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Saran & Masukan Lanjutan (Opsional):
+                Unek-unek / Catatan Bebas (Opsional):
               </label>
               <input
                 type="text"
                 value={masukan}
                 onChange={(e) => setMasukan(e.target.value)}
-                placeholder="Rekomendasi untuk latihan / kegiatan berikutnya..."
+                placeholder="Tuliskan unek-unek atau hal lain yang ingin disampaikan..."
                 className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-500"
               />
             </div>

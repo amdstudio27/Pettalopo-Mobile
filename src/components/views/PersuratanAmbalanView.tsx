@@ -697,6 +697,8 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
     setEditingDraftId(draft.id); setWizardStep(1); setViewMode('form');
   };
   const handleDeleteDraft = (id: string) => {
+    const target = draftSurat.find((draft) => draft.id === id);
+    if (!target || !window.confirm(`Apakah Anda yakin ingin menghapus draf surat ${target.perihal || ''}?`)) return;
     const updated = draftSurat.filter((draft) => draft.id !== id); setDraftSurat(updated);
     try { localStorage.setItem(STORAGE_KEY_DRAFT, JSON.stringify(updated)); } catch {}
     if (editingDraftId === id) setEditingDraftId(null);

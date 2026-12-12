@@ -16,6 +16,23 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, onBack, onLog
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
+
+  const handleForgotPassword = async () => {
+    setError('');
+    setMessage('');
+    if (!email) { setError('Alamat email akun tidak ditemukan.'); return; }
+    setResetLoading(true);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: import.meta.env.VITE_SUPABASE_AUTH_REDIRECT_URL || 'https://amdstudio27.github.io/Pettalopo-Mobile/'
+      });
+      if (resetError) throw resetError;
+      setMessage('Jika alamat email terdaftar, tautan pemulihan kata sandi akan dikirim ke email tersebut.');
+    } catch (reason: any) {
+      setError(reason?.message || 'Tautan pemulihan gagal dikirim.');
+    } finally { setResetLoading(false); }
+  };
 
   const handleChangePassword = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -132,6 +149,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, onBack, onLog
           <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#c8202b] px-4 py-3.5 text-sm font-bold text-white disabled:opacity-60">
             {loading ? <><LoaderCircle size={17} className="animate-spin" />Memverifikasi dan menyimpan...</> : 'Simpan Kata Sandi Baru'}
           </button>
+          <button type="button" onClick={handleForgotPassword} disabled={resetLoading} className="w-full py-2 text-xs font-semibold text-[#c8202b] underline disabled:opacity-50">{resetLoading ? 'Mengirim tautan...' : 'Lupa kata sandi? Kirim tautan pemulihan ke email'}</button>
         </form>
       </section>
 

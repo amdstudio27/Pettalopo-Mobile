@@ -242,8 +242,6 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
   };
 
   const logout = async () => {
-    await supabase.auth.signOut();
-    setPendingStatus(null);
     onLogout?.();
   };
 

@@ -22,13 +22,15 @@ import {
   UserPlus
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount } from '../../types';
+import { PresensiKegiatanModal } from '../dashboard/PresensiKegiatanModal';
+import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount, KegiatanEvaluation } from '../../types';
 import { 
   subscribeToActiveSession, 
   toggleAttendanceSession, 
   subscribeToSessionRecords, 
   recordAttendance,
-  subscribeToAllMembers
+  subscribeToAllMembers,
+  subscribeToKegiatanEvaluations
 } from '../../services/supabaseService';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
 
@@ -36,6 +38,8 @@ interface LatihanRutinViewProps {
   programKerjaList?: ProgramKerjaItem[];
   currentUser: UserAccount;
   isAdmin: boolean;
+  selectedKegiatan?: ProgramKerjaItem | null;
+  canShareReports?: boolean;
   onNavigateToProgramKerja?: () => void;
   onBack?: () => void;
 }
@@ -66,6 +70,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   programKerjaList = [],
   currentUser,
   isAdmin,
+  selectedKegiatan,
+  canShareReports = false,
   onNavigateToProgramKerja,
   onBack
 }) => {
@@ -74,11 +80,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   // Firebase Real-time Session & Records
   const [activeSession, setActiveSession] = useState<AttendanceSession | null>(null);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [evaluations, setEvaluations] = useState<KegiatanEvaluation[]>([]);
   const [allRegisteredMembers, setAllRegisteredMembers] = useState<UserAccount[]>([]);
   const [isTogglingSession, setIsTogglingSession] = useState(false);
 
   // Mode Tab Pengisian Absen: 'manual' | 'lokasi' | 'qr_code'
-  const [attendanceTab, setAttendanceTab] = useState<'lokasi' | 'qr_code' | 'manual'>('lokasi');
+  const [attendanceTab, setAttendanceTab] = useState<'lokasi' | 'qr_code' | 'manual'>('qr_code');
 
   // Form Absensi Mandiri State
   const [selfStatus, setSelfStatus] = useState<'Hadir' | 'Izin' | 'Sakit'>('Hadir');
@@ -101,6 +108,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [showQrModalAdmin, setShowQrModalAdmin] = useState(false);
   const [adminQrDataUrl, setAdminQrDataUrl] = useState<string>('');
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [showEvaluationModal, setShowEvaluationModal] = useState(false);
   const [manualQrInput, setManualQrInput] = useState('');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -196,6 +204,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     };
   }, []);
 
+  // Load evaluations under the same RLS rules as the attendance session.
+  useEffect(() => {
+    const unsubscribe = subscribeToKegiatanEvaluations(setEvaluations);
+    return () => { if (unsubscribe) unsubscribe(); };
+  }, []);
+
   // 5. Clean up camera stream if unmounting or modal closes
   useEffect(() => {
     if (!showScannerModal && streamRef.current) {
@@ -217,16 +231,19 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
     const now = new Date();
     const todayStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-    const sessionId = activeSession?.id || `sesi_${Date.now()}`;
+    const sessionId = selectedKegiatan?.id || activeSession?.id || `sesi_${Date.now()}`;
     const newStatus = !activeSession?.isOpen;
     const qrToken = `PETTALOPO-LAT-${sessionId}`;
+    const sessionTitle = selectedKegiatan?.nama || `Latihan Rutin Pramuka Penegak - ${todayStr}`;
+    const sessionDate = selectedKegiatan?.waktuPelaksanaan || todayStr;
+    const sessionTipe = selectedKegiatan?.tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan';
 
     try {
       await toggleAttendanceSession(sessionId, newStatus, {
         id: sessionId,
-        title: `Latihan Rutin Pramuka Penegak - ${todayStr}`,
-        date: todayStr,
-        tipe: 'Latihan Rutin',
+        title: sessionTitle,
+        date: sessionDate,
+        tipe: sessionTipe,
         qrToken,
         lokasiPangkalan: PANGKALAN_COORDS.nama
       });
@@ -236,12 +253,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       } else {
         setActiveSession({
           id: sessionId,
-          title: `Latihan Rutin Pramuka Penegak - ${todayStr}`,
-          date: todayStr,
+          title: sessionTitle,
+          date: sessionDate,
           isOpen: true,
           openedAt: now.toISOString(),
           openedBy: currentUser.nama,
-          tipe: 'Latihan Rutin',
+          tipe: sessionTipe,
           qrToken,
           lokasiPangkalan: PANGKALAN_COORDS.nama
         });
@@ -250,12 +267,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       console.error('Error toggling session:', e);
       const fallbackSession: AttendanceSession = {
         id: sessionId,
-        title: `Latihan Rutin Pramuka Penegak - ${todayStr}`,
-        date: todayStr,
+        title: sessionTitle,
+        date: sessionDate,
         isOpen: newStatus,
         openedAt: now.toISOString(),
         openedBy: currentUser.nama,
-        tipe: 'Latihan Rutin',
+        tipe: sessionTipe,
         qrToken,
         lokasiPangkalan: PANGKALAN_COORDS.nama
       };
@@ -388,7 +405,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     const testedToken = (tokenInput || manualQrInput).trim();
 
     // Verifikasi apakah token cocok atau mengandung ID sesi
-    if (!testedToken.includes(activeSession.id) && testedToken !== validToken && testedToken.toLowerCase() !== 'hadir') {
+    if (testedToken !== validToken) {
       alert('Kode QR tidak sesuai dengan sesi latihan aktif hari ini!');
       return;
     }
@@ -414,6 +431,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     try {
       await recordAttendance(newRecord);
       setShowScannerModal(false);
+      setShowEvaluationModal(true);
       setSubmitSuccess(true);
       setTimeout(() => setSubmitSuccess(false), 3000);
     } catch (e) {
@@ -429,6 +447,35 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  // Decode QR values from the live camera stream on supported mobile browsers.
+  const qrVerifyRef = useRef<(token: string) => void>(() => {});
+  qrVerifyRef.current = (token) => { void handleVerifyQrCode(token); };
+  useEffect(() => {
+    if (!showScannerModal) return;
+    const Detector = (window as any).BarcodeDetector;
+    if (!Detector) {
+      setCameraError('Pemindaian QR otomatis tidak didukung pada peramban ini. Masukkan token sesi secara manual.');
+      return;
+    }
+    const detector = new Detector({ formats: ['qr_code'] });
+    let active = true;
+    let frame = 0;
+    const scan = async () => {
+      if (!active) return;
+      const video = videoRef.current;
+      if (video && video.readyState >= 2 && video.videoWidth > 0) {
+        try {
+          const codes = await detector.detect(video);
+          const value = codes?.find((code: any) => typeof code.rawValue === 'string')?.rawValue;
+          if (value) { qrVerifyRef.current(value); return; }
+        } catch { /* Camera frames may be temporarily unreadable. */ }
+      }
+      frame = requestAnimationFrame(scan);
+    };
+    frame = requestAnimationFrame(scan);
+    return () => { active = false; cancelAnimationFrame(frame); };
+  }, [showScannerModal, activeSession?.id]);
 
   // Submit Self Attendance (Manual Form)
   const handleSubmitSelfAttendance = async (e: React.FormEvent) => {
@@ -507,6 +554,26 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       setShowAdminManualModal(false);
     }
   };
+
+  const sessionEvaluations = evaluations.filter(item => item.kegiatanId === activeSession?.id);
+  const shareReport = async (title: string, text: string) => {
+    try {
+      if (navigator.share) await navigator.share({ title, text });
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); alert('Laporan disalin. Silakan bagikan melalui aplikasi pilihan Anda.'); }
+      else alert('Fitur berbagi tidak tersedia pada perangkat ini.');
+    } catch (error) {
+      if ((error as Error)?.name !== 'AbortError') alert('Laporan gagal dibagikan.');
+    }
+  };
+  const printReport = (title: string, rows: string[]) => {
+    const popup = window.open('', '_blank', 'width=800,height=700');
+    if (!popup) { alert('Izinkan pop-up untuk mencetak laporan.'); return; }
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
+    popup.document.write(`<!doctype html><html><head><title>${escapeHtml(title)}</title><style>body{font:12px Arial,sans-serif;padding:28px;color:#111}h1{font-size:18px}li{margin:8px 0;line-height:1.5}</style></head><body><h1>${escapeHtml(title)}</h1><ol>${rows.map(row => `<li>${escapeHtml(row)}</li>`).join('')}</ol></body></html>`);
+    popup.document.close(); popup.focus(); popup.print();
+  };
+  const attendanceReportRows = records.map((record, index) => `${index + 1}. ${record.memberName} — ${record.sangga} — ${record.status} — ${record.timestamp || '-'}`);
+  const evaluationReportRows = sessionEvaluations.map((item, index) => `${index + 1}. ${item.sifatEvaluasi === 'rahasia' ? 'Anonim' : (item.memberName || 'Tanpa nama')} | Rating ${item.rating}/5 | Dipertahankan: ${item.kelebihan} | Diperbaiki: ${item.kekurangan} | Catatan: ${item.masukan || '-'}`);
 
   // Stats
   const totalHadir = records.filter(r => r.status === 'Hadir').length;
@@ -720,6 +787,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                 
                 {/* 3 Tab Mode Presensi Digital */}
                 <div className="flex gap-1.5 p-1 bg-slate-100 rounded-2xl text-xs font-bold">
+{isAdmin && (
                   <button
                     type="button"
                     onClick={() => setAttendanceTab('lokasi')}
@@ -732,6 +800,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                     <span>📍</span>
                     <span>Check-in Lokasi</span>
                   </button>
+                  )}
 
                   <button
                     type="button"
@@ -746,6 +815,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                     <span>Scan QR Code</span>
                   </button>
 
+{isAdmin && (
                   <button
                     type="button"
                     onClick={() => setAttendanceTab('manual')}
@@ -758,6 +828,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                     <span>📝</span>
                     <span>Izin / Sakit</span>
                   </button>
+                  )}
                 </div>
 
                 {/* ==============================================
@@ -965,6 +1036,14 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               <span>{showAttendeesList ? 'Sembunyikan' : 'Tampilkan'}</span>
               {showAttendeesList ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
+            {canShareReports && (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => printReport('Daftar Hadir - ' + (activeSession?.title || 'Kegiatan'), attendanceReportRows)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Cetak Daftar Hadir</button>
+                <button type="button" onClick={() => void shareReport('Daftar Hadir', attendanceReportRows.join('\\n'))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Bagikan Daftar Hadir</button>
+                <button type="button" onClick={() => printReport('Evaluasi - ' + (activeSession?.title || 'Kegiatan'), evaluationReportRows)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Cetak Evaluasi</button>
+                <button type="button" onClick={() => void shareReport('Evaluasi Kegiatan', evaluationReportRows.join('\\n'))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Bagikan Evaluasi</button>
+              </div>
+            )}
           </div>
 
           {/* Quick Stats Grid */}
@@ -1214,17 +1293,11 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               Arahkan kamera ke layar QR Code Pembina. Atau klik tombol verifikasi langsung di bawah:
             </p>
 
-            {/* Quick One-tap Verify */}
-            {activeSession && (
-              <button
-                type="button"
-                onClick={() => handleVerifyQrCode(activeSession.qrToken || activeSession.id)}
-                disabled={isSubmitting}
-                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5"
-              >
-                <span>✨ Verifikasi Kehadiran Sesi Ini</span>
-              </button>
-            )}
+            <div className="space-y-2">
+              <label className="block text-[11px] font-bold text-slate-700">Token sesi (jika kamera tidak didukung)</label>
+              <input value={manualQrInput} onChange={(event) => setManualQrInput(event.target.value)} placeholder="Masukkan token dari QR Pembina" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-800" />
+              <button type="button" onClick={() => handleVerifyQrCode()} disabled={isSubmitting || !manualQrInput.trim()} className="w-full rounded-xl bg-[#e51c24] py-2.5 text-xs font-bold text-white disabled:opacity-50">Verifikasi Token</button>
+            </div>
 
             <button
               onClick={() => setShowScannerModal(false)}
@@ -1234,6 +1307,17 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
             </button>
           </div>
         </div>
+      )}
+
+      {showEvaluationModal && activeSession && (
+        <PresensiKegiatanModal
+          isOpen={showEvaluationModal}
+          onClose={() => setShowEvaluationModal(false)}
+          activeKegiatan={{ kegiatanId: activeSession.id, kegiatanNama: activeSession.title, tipe: activeSession.tipe, waktuPelaksanaan: activeSession.date, isRunning: true, isPresensiOpen: true }}
+          allMembers={allRegisteredMembers}
+          currentUser={currentUser}
+          onSuccess={() => setShowEvaluationModal(false)}
+        />
       )}
 
       {/* ========================================================

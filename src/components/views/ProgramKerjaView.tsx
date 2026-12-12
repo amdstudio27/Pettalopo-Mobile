@@ -171,6 +171,8 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
   };
 
   const handleDelete = (id: string) => {
+    const target = programKerjaList.find(item => item.id === id);
+    if (!target || !window.confirm(`Apakah Anda yakin ingin menghapus ${target.nama}?`)) return;
     onUpdateList(programKerjaList.filter(item => item.id !== id));
   };
 

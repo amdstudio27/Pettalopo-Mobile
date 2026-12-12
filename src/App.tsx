@@ -82,8 +82,19 @@ export default function App() {
   const [selectedAttendanceActivity, setSelectedAttendanceActivity] = useState<ProgramKerjaItem | null>(null);
   const [selectedDashboardMonthIndex, setSelectedDashboardMonthIndex] = useState<number | undefined>(undefined);
   const [isAccountEditable, setIsAccountEditable] = useState(false);
-  // Splash React singkat; portal login tetap dibuka setelah splash selesai.
+  // Splash tetap tampil sampai pemeriksaan sesi login selesai.
   const [showPettalopoSplash, setShowPettalopoSplash] = useState(true);
+  const [hasStoredSession, setHasStoredSession] = useState<boolean | null>(null);
+  const [isSessionTimedOut, setIsSessionTimedOut] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession()
+      .then(({ data }) => setHasStoredSession(!!data.session))
+      .catch(() => setHasStoredSession(false));
+    // Batas tunggu agar splash tidak tertahan saat koneksi lambat/putus.
+    const timeout = window.setTimeout(() => setIsSessionTimedOut(true), 10000);
+    return () => window.clearTimeout(timeout);
+  }, []);
 
   // Simpan tampilan aktif terakhir setiap berpindah menu
   useEffect(() => {
@@ -148,9 +159,11 @@ export default function App() {
   const isDewanAccount = isAdmin || user.role === 'dewan' || user.isDewan === true || isUserInDewan(user, dewanPositions);
 
   useEffect(() => {
+    // Jangan reset menu terakhir sebelum profil selesai dimuat.
+    if (!user.uid) return;
     if (activeMenu === 'ruang_kerja_dewan' && !isDewanAccount) setActiveMenu('home');
     if (activeMenu === 'kelola_aplikasi' && !isAdmin) setActiveMenu('home');
-  }, [activeMenu, isDewanAccount, isAdmin]);
+  }, [activeMenu, isDewanAccount, isAdmin, user.uid]);
 
   // Logout dari Supabase Auth dan kembali ke halaman login
   const handleLogout = async () => {
@@ -359,7 +372,10 @@ export default function App() {
   return (
     <div className="h-screen min-h-0 overflow-hidden overscroll-y-none bg-white flex flex-col font-sans antialiased text-slate-800">
       {showPettalopoSplash && (
-        <SplashScreen onFinish={() => setShowPettalopoSplash(false)} />
+        <SplashScreen
+          ready={!!user.uid || hasStoredSession === false || isSessionTimedOut}
+          onFinish={() => setShowPettalopoSplash(false)}
+        />
       )}
       
       {/* Main Native App Container */}
@@ -616,9 +632,9 @@ export default function App() {
           notifications={[]}
         />
 
-        {/* Portal Login Supabase dan Pendaftaran Anggota */}
+        {/* Portal Login Supabase: memeriksa sesi di balik splash screen */}
         <SupabaseAuthPortal
-          open={isAuthPortalOpen && !showPettalopoSplash}
+          open={isAuthPortalOpen}
           onComplete={(loggedInUser) => {
             setUser(loggedInUser);
             setIsAuthPortalOpen(false);

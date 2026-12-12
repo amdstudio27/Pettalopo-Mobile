@@ -220,7 +220,7 @@ export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Prom
   if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
   const isSecret = evalData.sifatEvaluasi === 'rahasia';
   const safePayload: KegiatanEvaluation = isSecret
-    ? { ...evalData, memberUid: undefined, memberName: undefined }
+    ? { ...evalData, memberUid: undefined, memberName: undefined, satuan: undefined as any, sangga: '', tingkat: undefined }
     : { ...evalData, memberUid: undefined };
   const saved = localStorage.getItem('pettalopo_evaluations_list');
   let current: KegiatanEvaluation[] = saved ? JSON.parse(saved) : [];

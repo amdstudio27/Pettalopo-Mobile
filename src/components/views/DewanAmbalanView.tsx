@@ -286,14 +286,11 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
       {activeMenu === 'menu' && (
         <div className="space-y-4">
           {/* Header Menu Utama: Judul di Tengah Tanpa Panah Kembali dan Tanpa Banner */}
-          <div className="py-2.5 text-center bg-white rounded-3xl border border-slate-200 p-5 shadow-xs">
-            <h1 className="text-base font-black text-slate-900 tracking-tight">
-              Ruang Kerja Dewan Ambalan
-            </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Pengelolaan & administrasi masa bakti
-            </p>
-          </div>
+          <MenuHeaderCard
+            title="Ruang Kerja Dewan Ambalan"
+            subtitle="Pengelolaan & administrasi masa bakti"
+            onBack={onBack || (() => {})}
+          />
           
           {/* 5 Menu Dewan Ambalan dengan Ukuran Seragam */}
           <div className="space-y-2.5">

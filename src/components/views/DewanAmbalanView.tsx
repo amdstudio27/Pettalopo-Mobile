@@ -72,7 +72,6 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [activeMenu, setActiveMenu] = useState<DewanMenuId | 'menu'>('menu');
   const [selectedProkerType, setSelectedProkerType] = useState<'Kegiatan' | 'Latihan Rutin' | null>(null);
   const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-  const [selectedProkerMonth, setSelectedProkerMonth] = useState<string | null>(null);
   const [selectedMonthlyProker, setSelectedMonthlyProker] = useState<ProgramKerjaItem | null>(null);
   const [activityActionLoading, setActivityActionLoading] = useState(false);
   const [showMonthlyProkerForm, setShowMonthlyProkerForm] = useState(false);
@@ -332,7 +331,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const openMonthlyProkerForm = (item?: ProgramKerjaItem) => {
     setEditingMonthlyProker(item || null);
     setMonthlyProkerNama(item?.nama || '');
-    setMonthlyProkerBulan(item?.bulan || selectedProkerMonth || MONTH_NAMES[new Date().getMonth()]);
+    setMonthlyProkerBulan(item?.bulan || MONTH_NAMES[new Date().getMonth()]);
     const weekMatch = item?.waktuPelaksanaan.match(/pekan\s+ke-?(\d+)/i);
     setMonthlyProkerPekan(weekMatch?.[1] || '1');
     setMonthlyProkerPJ(item?.penanggungJawab || '');
@@ -377,7 +376,6 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
       setEditingMonthlyProker(null);
       setMonthlyProkerNama('');
       setMonthlyProkerPJ('');
-      setSelectedProkerMonth(item.bulan);
     } catch (error) {
       setMonthlyProkerError(error instanceof Error ? error.message : 'Program kerja gagal disimpan.');
     } finally {
@@ -602,8 +600,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
             title="Kelola Program Kerja"
             subtitle="Rencana program kerja per bulan"
             onBack={() => {
-              if (selectedProkerMonth) setSelectedProkerMonth(null);
-              else setActiveMenu('menu');
+              setActiveMenu('menu');
               setShowMonthlyProkerForm(false);
             }}
           />
@@ -631,7 +628,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
             </form>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-5">
             {MONTH_NAMES.map((month) => {
               const monthItems = prokers
                 .filter((item) => item.bulan === month)
@@ -640,40 +637,23 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
                   const weekB = Number(b.waktuPelaksanaan.match(/pekan\\s+ke-?(\\d+)/i)?.[1] || 99);
                   return weekA - weekB || a.nama.localeCompare(b.nama, 'id');
                 });
-              const isSelected = selectedProkerMonth === month;
               return (
-                <div key={month} className={`w-full rounded-2xl border p-3 transition-all ${isSelected ? 'border-[#e51c24] bg-red-50' : 'border-slate-200 bg-white'}`}>
-                  <button type="button" onClick={() => setSelectedProkerMonth(isSelected ? null : month)} aria-expanded={isSelected} className="w-full text-left">
-                    <span className="block text-sm font-extrabold text-slate-900">{month} {new Date().getFullYear()}</span>
-                  </button>
-                  {monthItems.length > 0 ? (
-                    <div className="mt-2 space-y-2">
-                      {monthItems.map((item, index) => {
-                        const week = item.waktuPelaksanaan.match(/pekan\\s+ke-?(\\d+)/i)?.[1];
-                        return (
-                          <div key={item.id} className="min-w-0">
-                            <p className="text-xs font-semibold text-slate-800">{index + 1}. {item.nama}</p>
-                            {week && <p className="mt-0.5 text-[10px] font-semibold text-emerald-700">{week === '2' ? 'Pekan kedua' : `Pekan ke-{week}`}</p>}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="mt-2 text-[11px] text-slate-400">Belum ada program kerja.</p>
-                  )}
-                </div>
+                <section key={month} className="space-y-2">
+                  <h2 className="text-sm font-extrabold text-slate-900">{month} {new Date().getFullYear()}</h2>
+                  {monthItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedMonthlyProker(item)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-bold text-slate-900 shadow-xs transition-colors hover:border-red-200 active:bg-slate-50"
+                    >
+                      {item.nama}
+                    </button>
+                  ))}
+                </section>
               );
             })}
           </div>
-
-          {selectedProkerMonth && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-extrabold text-slate-900">Program Kerja {selectedProkerMonth}</h2>{canManageProker && <button type="button" onClick={() => openMonthlyProkerForm()} className="text-xs font-bold text-[#e51c24]">+ Tambah</button>}</div>
-              {prokers.filter((item) => item.bulan === selectedProkerMonth).length === 0 ? <p className="py-5 text-center text-xs text-slate-400">Belum ada program kerja pada bulan ini.</p> : (
-                <div className="space-y-2">{prokers.filter((item) => item.bulan === selectedProkerMonth).map((item) => <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 flex items-start gap-2"><button type="button" onClick={() => setSelectedMonthlyProker(item)} className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-slate-900">{item.nama}</p><p className="mt-1 text-[11px] text-slate-500">{item.waktuPelaksanaan} · {item.tipe}</p><p className="mt-1 text-[11px] text-slate-600">Penanggung Jawab: {item.penanggungJawab}</p><p className="mt-1 text-[10px] font-semibold text-[#e51c24]">{item.status || 'Direncanakan'} · Ketuk untuk detail</p></button>{canManageProker && <button type="button" onClick={() => openMonthlyProkerForm(item)} className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0" aria-label={`Ubah ${item.nama}`}><Pencil className="w-4 h-4" /></button>}</div>)}</div>
-              )}
-            </section>
-          )}
         </div>
       )}
       {selectedMonthlyProker && activeMenu === 'proker' && (
@@ -686,6 +666,18 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
               <p className="pt-1 text-[11px] text-slate-500">Pelaksanaan: {selectedMonthlyProker.waktuPelaksanaan}</p>
               <p className="text-[11px] text-slate-500">Penanggung Jawab: {selectedMonthlyProker.penanggungJawab}</p>
             </div>
+            {canManageProker && (
+              <button
+                type="button"
+                onClick={() => {
+                  openMonthlyProkerForm(selectedMonthlyProker);
+                  setSelectedMonthlyProker(null);
+                }}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-700"
+              >
+                Ubah Kegiatan
+              </button>
+            )}
             {canManageProker && (
               <button
                 type="button"

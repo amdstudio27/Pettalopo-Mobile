@@ -49,7 +49,7 @@ export interface KegiatanEvaluation {
 export interface ActiveKegiatanSession {
   kegiatanId: string;
   kegiatanNama: string;
-  tipe: 'Kegiatan' | 'Latihan Rutin';
+  tipe: 'Kegiatan' | 'Latihan Rutin' | 'Kegiatan Partisipasi';
   waktuPelaksanaan: string;
   tempat?: string;
   isRunning: boolean;

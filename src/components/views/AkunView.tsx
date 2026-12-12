@@ -3,6 +3,7 @@ import { UserAccount } from '../../types';
 import { ShiningAmbalanLogo } from '../common/ShiningAmbalanLogo';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
 import { supabase } from '../../lib/supabase';
+import { Pencil } from 'lucide-react';
 
 interface AkunViewProps {
   user: UserAccount;
@@ -11,6 +12,7 @@ interface AkunViewProps {
   onOpenAuthModal?: () => void;
   onLogout?: () => void;
   onBack?: () => void;
+  onEdit?: () => void;
   editable?: boolean;
 }
 
@@ -53,6 +55,7 @@ export const AkunView: React.FC<AkunViewProps> = ({
   onUpdateUser,
   onLogout,
   onBack,
+  onEdit,
   editable = false
 }) => {
   const photoUrl = user.foto ||
@@ -237,6 +240,15 @@ export const AkunView: React.FC<AkunViewProps> = ({
         subtitle={editable ? "Kelola informasi akun Pettalopo" : "Informasi profil pengguna Pettalopo"}
         onBack={onBack || (() => {})}
       />
+
+      {!editable && user.uid && onEdit && (
+        <div className="flex justify-end">
+          <button type="button" onClick={onEdit}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#e51c24] px-4 py-2.5 text-sm font-bold text-white shadow-sm">
+            <Pencil size={16} /> Edit Profil
+          </button>
+        </div>
+      )}
 
       <section className="w-full rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
         <div className="flex flex-col items-center">

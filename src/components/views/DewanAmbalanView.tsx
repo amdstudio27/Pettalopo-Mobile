@@ -633,13 +633,13 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
               const monthItems = prokers
                 .filter((item) => item.bulan === month)
                 .sort((a, b) => {
-                  const weekA = Number(a.waktuPelaksanaan.match(/pekan\\s+ke-?(\\d+)/i)?.[1] || 99);
-                  const weekB = Number(b.waktuPelaksanaan.match(/pekan\\s+ke-?(\\d+)/i)?.[1] || 99);
+                  const weekA = Number(a.waktuPelaksanaan.match(/pekan\s+ke-?(\d+)/i)?.[1] || 99);
+                  const weekB = Number(b.waktuPelaksanaan.match(/pekan\s+ke-?(\d+)/i)?.[1] || 99);
                   return weekA - weekB || a.nama.localeCompare(b.nama, 'id');
                 });
               return (
                 <section key={month} className="space-y-2">
-                  <h2 className="text-sm font-extrabold text-slate-900">{month} {new Date().getFullYear()}</h2>
+                  <h2 className="text-sm font-extrabold text-slate-900">{month}</h2>
                   {monthItems.map((item) => (
                     <button
                       key={item.id}

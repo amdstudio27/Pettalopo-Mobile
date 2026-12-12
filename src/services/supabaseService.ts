@@ -5,6 +5,9 @@ import {
 } from '../types';
 import { DEFAULT_PROGRAM_KERJA_ITEMS } from '../data/defaultProgramKerja';
 
+// Setiap pelanggan memakai channel sendiri agar `.on()` tidak dipanggil pada channel yang sudah subscribe.
+const liveChannel = (name: string) => supabase.channel(`${name}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
 const mapMember = (row: any): UserAccount => ({
   uid: row.uid,
   username: row.email?.split('@')[0] || row.uid,
@@ -50,7 +53,7 @@ export function subscribeToActiveSession(callback: (session: AttendanceSession |
     callback(data ? { ...(data.payload as AttendanceSession), id: data.id, isOpen: data.is_open } : null);
   };
   void load();
-  const channel = supabase.channel('attendance-sessions').on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_sessions' }, load).subscribe();
+  const channel = liveChannel('attendance-sessions').on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_sessions' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
 
@@ -71,7 +74,7 @@ export function subscribeToSessionRecords(sessionId: string, callback: (records:
     callback((data || []).map(row => ({ ...(row.payload as AttendanceRecord), id: row.id })));
   };
   void load();
-  const channel = supabase.channel('attendance-records-'+sessionId).on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'session_id=eq.'+sessionId }, load).subscribe();
+  const channel = liveChannel('attendance-records-'+sessionId).on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'session_id=eq.'+sessionId }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
 
@@ -99,7 +102,7 @@ export function subscribeToProgramKerja(callback: (list: ProgramKerjaItem[]) => 
     callback(items.length < 24 ? [...items, ...DEFAULT_PROGRAM_KERJA_ITEMS.filter(item => !existing.has(item.id))] : items);
   };
   void load();
-  const channel = supabase.channel('program-kerja').on('postgres_changes', { event: '*', schema: 'public', table: 'program_kerja' }, load).subscribe();
+  const channel = liveChannel('program-kerja').on('postgres_changes', { event: '*', schema: 'public', table: 'program_kerja' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
 
@@ -162,7 +165,7 @@ export function subscribeToAllMembers(callback: (members: UserAccount[]) => void
     callback(visible.map(mapMember));
   };
   void load();
-  const channel = supabase.channel('public-members').on('postgres_changes', { event: '*', schema: 'public', table: 'public_members' }, load).subscribe();
+  const channel = liveChannel('public-members').on('postgres_changes', { event: '*', schema: 'public', table: 'public_members' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
 
@@ -173,7 +176,7 @@ export function subscribeToAmbalanChats(callback: (messages: ChatMessage[]) => v
     callback((data || []).map(row => ({ ...(row.payload as ChatMessage), id: row.id })));
   };
   void load();
-  const channel = supabase.channel('ambalan-chats').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_chats' }, load).subscribe();
+  const channel = liveChannel('ambalan-chats').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_chats' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
 
@@ -201,7 +204,7 @@ export function subscribeToActiveKegiatanSession(callback: (session: ActiveKegia
     callback(data?.payload as ActiveKegiatanSession || null);
   };
   void load();
-  const channel = supabase.channel('active-kegiatan').on('postgres_changes', { event: '*', schema: 'public', table: 'active_kegiatan', filter: 'id=eq.current_session' }, load).subscribe();
+  const channel = liveChannel('active-kegiatan').on('postgres_changes', { event: '*', schema: 'public', table: 'active_kegiatan', filter: 'id=eq.current_session' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
 export async function saveActiveKegiatanSession(session: ActiveKegiatanSession): Promise<void> {
@@ -239,7 +242,7 @@ export function subscribeToKegiatanEvaluations(callback: (evals: KegiatanEvaluat
     localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(rows));
   };
   void load();
-  const channel = supabase.channel('kegiatan-evaluations').on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations' }, load).subscribe();
+  const channel = liveChannel('kegiatan-evaluations').on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
 
@@ -257,6 +260,6 @@ export function subscribeToAmbalanNotifications(callback: (items: AmbalanNotific
     callback((data || []).map(row => row.payload as AmbalanNotificationItem));
   };
   void load();
-  const channel = supabase.channel('ambalan-notifications').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_notifications' }, load).subscribe();
+  const channel = liveChannel('ambalan-notifications').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_notifications' }, load).subscribe();
   return () => { void supabase.removeChannel(channel); };
 }

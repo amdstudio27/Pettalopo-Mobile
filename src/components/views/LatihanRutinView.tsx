@@ -785,7 +785,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                 
                 {/* 3 Tab Mode Presensi Digital */}
                 <div className="flex gap-1.5 p-1 bg-slate-100 rounded-2xl text-xs font-bold">
-{isAdmin && (\n                  <button
+{isAdmin && (
+                  <button
                     type="button"
                     onClick={() => setAttendanceTab('lokasi')}
                     className={`flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
@@ -796,7 +797,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                   >
                     <span>📍</span>
                     <span>Check-in Lokasi</span>
-                  </button>\n                  )}
+                  </button>
+                  )}
 
                   <button
                     type="button"
@@ -811,7 +813,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                     <span>Scan QR Code</span>
                   </button>
 
-{isAdmin && (\n                  <button
+{isAdmin && (
+                  <button
                     type="button"
                     onClick={() => setAttendanceTab('manual')}
                     className={`flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
@@ -822,7 +825,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                   >
                     <span>📝</span>
                     <span>Izin / Sakit</span>
-                  </button>\n                  )}
+                  </button>
+                  )}
                 </div>
 
                 {/* ==============================================

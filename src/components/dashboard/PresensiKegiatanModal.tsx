@@ -6,9 +6,8 @@ interface PresensiKegiatanModalProps {
   isOpen: boolean;
   onClose: () => void;
   activeKegiatan: ActiveKegiatanSession;
-  allMembers: UserAccount[];
   currentUser: UserAccount;
-  onSuccess?: () => void;
+  onSuccess?: (evaluation: KegiatanEvaluation) => void;
 }
 
 export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
@@ -77,7 +76,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
       setSuccessMessage(true);
       setTimeout(() => {
         setSuccessMessage(false);
-        onSuccess?.();
+        onSuccess?.(evaluationRecord);
         onClose();
       }, 900);
     } catch (err) {

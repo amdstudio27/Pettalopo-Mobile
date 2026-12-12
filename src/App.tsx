@@ -402,6 +402,7 @@ export default function App() {
 
           {(activeMenu === 'dashboard' || activeMenu === 'kegiatan_latihan') && (
             <DashboardView
+              onBack={() => setActiveMenu('home')}
               programKerjaList={programKerjaList}
               onNavigateToProgramKerja={() => setActiveMenu('program_kerja')}
               initialSelectedAgendaId={selectedAgendaId}
@@ -425,11 +426,12 @@ export default function App() {
             <SanggaView
               currentUser={user}
               allMembers={allMembers}
+              onBack={() => setActiveMenu('home')}
             />
           )}
 
           {(activeMenu === 'sku' || activeMenu === 'skk' || activeMenu === 'sku_skk') && (
-            <SkuSkkView initialTab={activeMenu === 'skk' ? 'skk' : 'sku'} />
+            <SkuSkkView initialTab={activeMenu === 'skk' ? 'skk' : 'sku'} onBack={() => setActiveMenu('home')} />
           )}
 
           {activeMenu === 'ruang_belajar' && (
@@ -470,6 +472,7 @@ export default function App() {
           {activeMenu === 'pengaturan' && (
             <PengaturanView
               currentUser={user}
+              onBack={() => setActiveMenu('home')}
               onNavigateToAkun={() => { setIsAccountEditable(false); setActiveMenu('akun'); }}
             />
           )}
@@ -479,6 +482,7 @@ export default function App() {
               programKerjaList={programKerjaList}
               onUpdateList={setProgramKerjaList}
               isAdmin={isAdmin}
+              onBack={() => setActiveMenu('home')}
             />
           )}
 
@@ -487,6 +491,7 @@ export default function App() {
               programKerjaList={programKerjaList}
               currentUser={user}
               isAdmin={isAdmin}
+              onBack={() => setActiveMenu('home')}
               onNavigateToProgramKerja={() => setActiveMenu('program_kerja')}
             />
           )}
@@ -515,6 +520,7 @@ export default function App() {
             <DatabaseAnggotaView
               allMembers={allMembers}
               currentUser={user}
+              onBack={() => setActiveMenu('home')}
               onSelectUserForTesting={(selectedUser) => {
                 setUser(selectedUser);
               }}

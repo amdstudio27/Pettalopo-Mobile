@@ -499,7 +499,7 @@ export const ChatAmbalanView: React.FC<ChatAmbalanViewProps> = ({
         <div className="flex flex-col h-full min-h-0 bg-slate-50">
           
           {/* Header Merah Ruang Ambalan */}
-          <header className="bg-[#c81e28] text-white px-4 py-3.5 shadow-md shrink-0 flex items-center justify-between">
+          <header className="pettalopo-chat-topbar bg-[#c81e28] text-white px-4 shadow-md shrink-0 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <button 
                 type="button" 
@@ -555,7 +555,7 @@ export const ChatAmbalanView: React.FC<ChatAmbalanViewProps> = ({
         <div className="flex flex-col h-full min-h-0 bg-[#f8f9fa]">
           
           {/* Header Merah Ruang Grup */}
-          <header className="bg-[#c81e28] text-white px-3.5 py-3 shadow-md shrink-0 flex items-center justify-between">
+          <header className="pettalopo-chat-topbar bg-[#c81e28] text-white px-3.5 shadow-md shrink-0 flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"

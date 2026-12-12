@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Award, Sparkles, BookOpen, Clock, ChevronDown, ChevronUp, Search, Info } from 'lucide-react';
 import { INITIAL_SKU_ITEMS } from '../../data/scoutData';
+import { MenuHeaderCard } from '../common/MenuHeaderCard';
 
 interface SkuSkkViewProps {
   initialTab?: 'sku' | 'skk';
+  onBack?: () => void;
 }
 
-export const SkuSkkView: React.FC<SkuSkkViewProps> = ({ initialTab = 'sku' }) => {
+export const SkuSkkView: React.FC<SkuSkkViewProps> = ({ initialTab = 'sku', onBack }) => {
   const [activeTab, setActiveTab] = useState<'bantara' | 'laksana' | 'skk'>(initialTab === 'skk' ? 'skk' : 'bantara');
   const [expandedId, setExpandedId] = useState<number | null>(1);
   const [search, setSearch] = useState('');
@@ -24,6 +26,7 @@ export const SkuSkkView: React.FC<SkuSkkViewProps> = ({ initialTab = 'sku' }) =>
 
   return (
     <div className="space-y-4 pb-24">
+      <MenuHeaderCard title="SKU & SKK Penegak" subtitle="Materi kecakapan kepramukaan" onBack={onBack || (() => {})} />
       
       {/* Header */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">

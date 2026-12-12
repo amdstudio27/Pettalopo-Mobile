@@ -8,7 +8,7 @@ interface PresensiKegiatanModalProps {
   activeKegiatan: ActiveKegiatanSession;
   allMembers: UserAccount[];
   currentUser: UserAccount;
-  statusKehadiran?: 'Hadir' | 'Izin' | 'Sakit';
+  statusKehadiran?: 'Hadir' | 'Izin' | 'Sakit' | 'Alpa';
   onSuccess?: () => void;
 }
 

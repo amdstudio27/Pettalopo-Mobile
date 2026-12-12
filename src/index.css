@@ -872,17 +872,26 @@ html, body, #root {
 }
 
 
-/* Improve quick-menu contrast against the red home header without adding a panel. */
-.pettalopo-topbar-home .pettalopo-overflow-menu button {
-  color: #fff !important;
+/* Quick menu: solid white list with black text and icons over the red header. */
+.pettalopo-topbar-home .pettalopo-overflow-menu {
+  background: #fff !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 0 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .16) !important;
+}
+.pettalopo-topbar-home .pettalopo-overflow-menu button,
+.pettalopo-topbar-home .pettalopo-overflow-menu button:active {
+  background: #fff !important;
+  color: #202124 !important;
+  border-radius: 0 !important;
 }
 .pettalopo-topbar-home .pettalopo-overflow-menu button svg,
 .pettalopo-topbar-home .pettalopo-overflow-menu button span,
 .pettalopo-topbar-home .pettalopo-overflow-menu button small {
-  color: #fff !important;
+  color: #202124 !important;
 }
 .pettalopo-topbar-home .pettalopo-overflow-menu button:active {
-  background: rgba(255, 255, 255, .16) !important;
+  background: #f3f4f6 !important;
 }
 
 /* Security and account page uses the same red 70px header as other app pages. */

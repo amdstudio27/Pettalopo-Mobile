@@ -98,7 +98,7 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
 
   const handleStartEdit = (item: ProgramKerjaItem) => {
     setEditingItem(item);
-    setTipe(fixedTipe || item.tipe || 'Kegiatan');
+    setTipe(fixedTipe || (item.tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan'));
     setNama(item.nama);
     setSelectedBulan(item.bulan || 'Juli');
     setWaktu(item.waktuPelaksanaan);

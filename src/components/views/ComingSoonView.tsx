@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShiningAmbalanLogo } from '../common/ShiningAmbalanLogo';
+import { MenuHeaderCard } from '../common/MenuHeaderCard';
 
 interface ComingSoonViewProps {
   title: string;
@@ -16,6 +17,7 @@ export const ComingSoonView: React.FC<ComingSoonViewProps> = ({
 }) => {
   return (
     <div className="space-y-4 pb-24 font-sans">
+      <MenuHeaderCard title={title} subtitle={subtitle} onBack={onBackToDashboard || (() => {})} />
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 text-center space-y-4 shadow-xs">
         
         {/* Transparent Ambalan Logo with 1s shine and 15s interval */}

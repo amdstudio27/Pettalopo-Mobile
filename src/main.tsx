@@ -9,9 +9,14 @@ import './index.css';
 if (!Capacitor.isNativePlatform() && import.meta.env.BASE_URL.startsWith('/Pettalopo-Mobile/') && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, {
-      scope: import.meta.env.BASE_URL
+      scope: import.meta.env.BASE_URL,
+      updateViaCache: 'none'
+    }).then((registration) => {
+      // Check the deployed worker on each app launch instead of waiting for
+      // the browser's periodic background update interval.
+      return registration.update();
     }).catch((error) => {
-      console.warn('Pettalopo PWA service worker registration failed:', error);
+      console.warn('Pettalopo PWA service worker update check failed:', error);
     });
   });
 }

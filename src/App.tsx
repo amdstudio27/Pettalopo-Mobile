@@ -426,6 +426,7 @@ export default function App() {
             <SanggaView
               currentUser={user}
               allMembers={allMembers}
+              onBack={() => setActiveMenu('home')}
             />
           )}
 
@@ -471,6 +472,7 @@ export default function App() {
           {activeMenu === 'pengaturan' && (
             <PengaturanView
               currentUser={user}
+              onBack={() => setActiveMenu('home')}
               onNavigateToAkun={() => { setIsAccountEditable(false); setActiveMenu('akun'); }}
             />
           )}
@@ -480,6 +482,7 @@ export default function App() {
               programKerjaList={programKerjaList}
               onUpdateList={setProgramKerjaList}
               isAdmin={isAdmin}
+              onBack={() => setActiveMenu('home')}
             />
           )}
 
@@ -488,6 +491,7 @@ export default function App() {
               programKerjaList={programKerjaList}
               currentUser={user}
               isAdmin={isAdmin}
+              onBack={() => setActiveMenu('home')}
               onNavigateToProgramKerja={() => setActiveMenu('program_kerja')}
             />
           )}
@@ -516,6 +520,7 @@ export default function App() {
             <DatabaseAnggotaView
               allMembers={allMembers}
               currentUser={user}
+              onBack={() => setActiveMenu('home')}
               onSelectUserForTesting={(selectedUser) => {
                 setUser(selectedUser);
               }}

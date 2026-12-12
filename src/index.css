@@ -757,3 +757,17 @@ html, body, #root {
   background: transparent !important;
   border-color: rgba(255,255,255,.35) !important;
 }
+
+
+/* Final top-bar corrections: home red, page headers extend to the viewport edges. */
+.pettalopo-topbar.pettalopo-topbar-home {
+  background: #c8202b !important;
+}
+
+.pettalopo-page-topbar {
+  box-sizing: border-box !important;
+  width: calc(100% + 32px) !important;
+  margin-left: -16px !important;
+  margin-right: -16px !important;
+  background: #c8202b !important;
+}

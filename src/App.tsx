@@ -519,6 +519,7 @@ export default function App() {
               editable={isAccountEditable}
               onEdit={() => setIsAccountEditable(true)}
               onUpdateUser={(updated) => setUser(updated)}
+              onSaved={() => setIsAccountEditable(false)}
               onLogout={handleLogout}
               onBack={() => { setIsAccountEditable(false); setActiveMenu('home'); }}
             />

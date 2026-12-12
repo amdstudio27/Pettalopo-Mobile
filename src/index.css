@@ -798,3 +798,40 @@ html, body, #root {
   height: 27px !important;
   flex: 0 0 auto;
 }
+
+
+/* Theme switch: dark palette is scoped to the app shell and persisted locally. */
+.pettalopo-app-shell.theme-dark {
+  color-scheme: dark;
+  background: #111827 !important;
+  color: #e5e7eb !important;
+}
+.pettalopo-app-shell.theme-dark > main { background: #111827 !important; color: #e5e7eb !important; }
+.pettalopo-app-shell.theme-dark main [class*="bg-white"],
+.pettalopo-app-shell.theme-dark main [class*="bg-slate-50"],
+.pettalopo-app-shell.theme-dark main [class*="bg-slate-100"] { background-color: #1f2937 !important; }
+.pettalopo-app-shell.theme-dark main [class*="text-slate-900"],
+.pettalopo-app-shell.theme-dark main [class*="text-slate-800"],
+.pettalopo-app-shell.theme-dark main [class*="text-slate-700"],
+.pettalopo-app-shell.theme-dark main [class*="text-gray-900"] { color: #f3f4f6 !important; }
+.pettalopo-app-shell.theme-dark main [class*="text-slate-600"],
+.pettalopo-app-shell.theme-dark main [class*="text-slate-500"],
+.pettalopo-app-shell.theme-dark main [class*="text-slate-400"],
+.pettalopo-app-shell.theme-dark main [class*="text-gray-500"] { color: #cbd5e1 !important; }
+.pettalopo-app-shell.theme-dark main [class*="border-slate-200"],
+.pettalopo-app-shell.theme-dark main [class*="border-slate-100"],
+.pettalopo-app-shell.theme-dark main [class*="border-gray-200"] { border-color: #374151 !important; }
+.pettalopo-app-shell.theme-dark .pettalopo-topbar.pettalopo-topbar-home { background: #1f2937 !important; }
+.pettalopo-app-shell.theme-dark .pettalopo-topbar.pettalopo-topbar-home .pettalopo-member-shortcut strong,
+.pettalopo-app-shell.theme-dark .pettalopo-topbar.pettalopo-topbar-home .pettalopo-menu-button,
+.pettalopo-app-shell.theme-dark .pettalopo-topbar.pettalopo-topbar-home .pettalopo-menu-button svg { color: #f9fafb !important; }
+.pettalopo-app-shell.theme-dark .pettalopo-bottom-nav { background: #1f2937 !important; border-color: #374151 !important; }
+.pettalopo-app-shell.theme-dark .pettalopo-bottom-nav button { color: #cbd5e1 !important; }
+.pettalopo-app-shell.theme-dark .pettalopo-bottom-nav button[aria-current="page"] { color: #fb7185 !important; }
+.pettalopo-app-shell.theme-dark .pettalopo-overflow-menu { background: #1f2937 !important; border-color: #374151 !important; }
+.pettalopo-app-shell.theme-dark .pettalopo-overflow-menu button { background: transparent !important; color: #f3f4f6 !important; }
+.pettalopo-app-shell.theme-dark .pettalopo-overflow-menu button:active { background: #374151 !important; }
+.pettalopo-theme-value { color: #fb7185; font-size: 10px; font-weight: 800; }
+.pettalopo-bottom-nav button { flex-direction: column; gap: 2px !important; }
+.pettalopo-bottom-nav button span { font-size: 9px !important; line-height: 1.1; }
+@media(max-width:380px){.pettalopo-bottom-nav button span{font-size:8px!important}}

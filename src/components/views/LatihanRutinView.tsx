@@ -106,6 +106,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [selfNotes, setSelfNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [showEvaluationModal, setShowEvaluationModal] = useState(false);
+  const [showSelfAttendanceModal, setShowSelfAttendanceModal] = useState(false);
+  const [hasSubmittedEvaluation, setHasSubmittedEvaluation] = useState(false);
 
   // Admin Manual Attendance Form State
   const [showAdminManualModal, setShowAdminManualModal] = useState(false);

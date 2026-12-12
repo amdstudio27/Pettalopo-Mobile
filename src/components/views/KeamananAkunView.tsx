@@ -80,7 +80,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, onBack, onLog
 
   return (
     <div className="mx-auto w-full max-w-[480px] space-y-5 pb-8">
-      <header className="sticky top-0 z-20 -mx-4 flex items-center gap-3 border-b border-slate-100 bg-white px-4 py-3">
+      <header className="pettalopo-page-topbar pettalopo-security-topbar -mx-4 flex items-center gap-3 px-4">
         <button type="button" onClick={onBack} aria-label="Kembali" className="grid h-10 w-10 place-items-center text-slate-700">
           <ArrowLeft size={21} />
         </button>
@@ -102,7 +102,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, onBack, onLog
           <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600"><KeyRound size={18} /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[11px] text-slate-500">Kata sandi</p>
-            <p className="text-sm font-semibold tracking-[0.2em] text-slate-900" aria-label="Kata sandi tersamarkan">••••••••••</p>
+            <p className="text-sm font-semibold tracking-[0.2em] text-slate-900" aria-label="Kata sandi tersamarkan">••••</p>
           </div>
         </div>
       </section>

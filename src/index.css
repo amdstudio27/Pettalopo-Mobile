@@ -870,3 +870,31 @@ html, body, #root {
   border-radius: 0 !important;
   background: transparent !important;
 }
+
+
+/* Improve quick-menu contrast against the red home header without adding a panel. */
+.pettalopo-topbar-home .pettalopo-overflow-menu button {
+  color: #fff !important;
+}
+.pettalopo-topbar-home .pettalopo-overflow-menu button svg,
+.pettalopo-topbar-home .pettalopo-overflow-menu button span,
+.pettalopo-topbar-home .pettalopo-overflow-menu button small {
+  color: #fff !important;
+}
+.pettalopo-topbar-home .pettalopo-overflow-menu button:active {
+  background: rgba(255, 255, 255, .16) !important;
+}
+
+/* Security and account page uses the same red 70px header as other app pages. */
+.pettalopo-security-topbar {
+  background: #E51C24 !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.pettalopo-security-topbar h1,
+.pettalopo-security-topbar p,
+.pettalopo-security-topbar button,
+.pettalopo-security-topbar button svg {
+  color: #fff !important;
+}

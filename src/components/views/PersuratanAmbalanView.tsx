@@ -8,6 +8,7 @@ import { askKakCikalAI } from '../../services/aiChatService';
 import { getMabigusOfficials, MabigusOfficials } from '../../data/mabigusData';
 import { get8DewanPositions, Dewan8Position } from '../../data/dewanStructure';
 import { TUNAS_KELAPA_BASE64, WOSM_BASE64 } from '../../data/letterAssets';
+import { MenuHeaderCard } from '../common/MenuHeaderCard';
 
 interface PersuratanAmbalanViewProps {
   currentUser?: UserAccount;

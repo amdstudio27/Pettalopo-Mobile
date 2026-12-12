@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight, BookOpen, Users, ChevronRight,
+  ArrowRight, Users, ChevronRight,
   Crown, UserRound, Shield, Target, Gamepad2
 } from 'lucide-react';
 import { UserAccount, ActiveMenu, ProgramKerjaItem } from '../../types';
@@ -131,14 +131,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda
           </div>
         </div>
       </section>
-
-      <button type="button" className="ruang-belajar-wide" onClick={() => onNavigateMenu?.('ruang_belajar')}>
-        <span className="ruang-belajar-wide-icon"><BookOpen size={22} /></span>
-        <span className="ruang-belajar-wide-copy"><strong>Ruang Belajar</strong><small>Materi, panduan, dan pengetahuan kepramukaan</small></span>
-        <ChevronRight size={19} />
-      </button>
-
-
 
       {SHOW_EXPLORE_AMBALAN && <section className="landing-section explore-ambalan-section">
         <div className="section-heading">

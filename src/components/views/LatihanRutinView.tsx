@@ -26,6 +26,9 @@ import { PresensiKegiatanModal } from '../dashboard/PresensiKegiatanModal';
 import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount, KegiatanEvaluation } from '../../types';
 import { 
   subscribeToActiveSession, 
+  subscribeToAttendanceSessions,
+  subscribeToMyAttendanceRecords,
+  subscribeToMyKegiatanEvaluations,
   toggleAttendanceSession, 
   subscribeToSessionRecords, 
   recordAttendance,
@@ -52,6 +55,29 @@ const PANGKALAN_COORDS = {
   lng: 119.5746,
   nama: 'Sanggar Ambalan La Surullah Petta Lopo (Gudep 10-035 & 10-036)'
 };
+
+
+const INDONESIAN_MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+function getProgramKerjaStartDate(item: ProgramKerjaItem): Date | null {
+  const raw = item.waktuPelaksanaan || '';
+  const monthPattern = INDONESIAN_MONTH_NAMES.join('|');
+  const explicitDate = raw.match(new RegExp('(\\d{1,2})(?:\\s*[-–]\\s*\\d{1,2})?\\s+(' + monthPattern + ')\\s+(20\\d{2})', 'i'));
+  if (explicitDate) {
+    const monthIndex = INDONESIAN_MONTH_NAMES.findIndex((month) => month.toLowerCase() === explicitDate[2].toLowerCase());
+    return new Date(Number(explicitDate[3]), monthIndex, Number(explicitDate[1]));
+  }
+
+  const monthName = raw.match(new RegExp(monthPattern, 'i'))?.[0] || item.bulan;
+  const monthIndex = INDONESIAN_MONTH_NAMES.findIndex((month) => month.toLowerCase() === String(monthName || '').toLowerCase());
+  if (monthIndex < 0) return null;
+
+  const now = new Date();
+  const explicitYear = raw.match(/\\b(20\\d{2})\\b/)?.[1];
+  const year = explicitYear ? Number(explicitYear) : now.getFullYear() + (monthIndex < now.getMonth() ? 1 : 0);
+  const week = Number(raw.match(/pekan\\s*(?:ke[- ]?)?(\\d+)/i)?.[1] || 1);
+  return new Date(year, monthIndex, 1 + Math.max(0, week - 1) * 7);
+}
 
 // Hitung jarak Haversine dalam meter
 function calculateDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -82,6 +108,10 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
   // Firebase Real-time Session & Records
   const [activeSession, setActiveSession] = useState<AttendanceSession | null>(null);
+  const [attendanceSessions, setAttendanceSessions] = useState<AttendanceSession[]>([]);
+  const [myAttendanceRecords, setMyAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [myEvaluations, setMyEvaluations] = useState<KegiatanEvaluation[]>([]);
+  const [selectedPresensiTab, setSelectedPresensiTab] = useState<'active' | 'upcoming' | 'completed'>('active');
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [evaluations, setEvaluations] = useState<KegiatanEvaluation[]>([]);
   const [allRegisteredMembers, setAllRegisteredMembers] = useState<UserAccount[]>([]);
@@ -132,30 +162,29 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [filterStatus, setFilterStatus] = useState<string>('Semua');
   const [showAttendeesList, setShowAttendeesList] = useState(true);
 
-  // 1. Subscribe to Active Session
+  // Sesi kegiatan dibaca dari server; setiap kegiatan aktif tetap tersedia sampai anggota menyelesaikan kewajibannya.
   useEffect(() => {
-    const localSessionKey = 'ambalan_local_active_session';
-    const savedLocal = localStorage.getItem(localSessionKey);
-    if (savedLocal) {
-      try {
-        setActiveSession(JSON.parse(savedLocal));
-      } catch {}
-    }
-
-    const unsubscribe = subscribeToActiveSession((session) => {
-      if (session) {
-        setActiveSession(session);
-        localStorage.setItem(localSessionKey, JSON.stringify(session));
-      } else {
-        setActiveSession(null);
-        localStorage.removeItem(localSessionKey);
-      }
+    const unsubscribe = subscribeToAttendanceSessions((sessions) => {
+      setAttendanceSessions(sessions);
+      setActiveSession((current) => {
+        if (current && sessions.some((session) => session.id === current.id && session.isOpen)) {
+          return sessions.find((session) => session.id === current.id) || current;
+        }
+        return sessions.find((session) => session.isOpen) || null;
+      });
     });
-
-    return () => {
-      if (unsubscribe) unsubscribe();
-    };
+    return () => { if (unsubscribe) unsubscribe(); };
   }, [refreshSequence]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToMyAttendanceRecords(currentUser.uid || '', setMyAttendanceRecords);
+    return () => { if (unsubscribe) unsubscribe(); };
+  }, [currentUser.uid, refreshSequence]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToMyKegiatanEvaluations(currentUser.uid || '', setMyEvaluations);
+    return () => { if (unsubscribe) unsubscribe(); };
+  }, [currentUser.uid, refreshSequence]);
 
   // 2. Subscribe to Records when active session exists
   useEffect(() => {
@@ -262,6 +291,37 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     (currentUser.uid && r.userId === currentUser.uid) || 
     r.memberName.toLowerCase() === currentUser.nama.toLowerCase()
   );
+
+  const completedSessionIds = new Set(
+    myAttendanceRecords
+      .filter((record) => record.sessionId && myEvaluations.some((evaluation) => evaluation.kegiatanId === record.sessionId))
+      .map((record) => record.sessionId as string)
+  );
+  const activeActivities = attendanceSessions.filter((session) => session.isOpen && !completedSessionIds.has(session.id));
+  const completedActivities = myAttendanceRecords
+    .filter((record) => record.sessionId && completedSessionIds.has(record.sessionId))
+    .map((record) => {
+      const session = attendanceSessions.find((item) => item.id === record.sessionId);
+      const evaluation = myEvaluations.find((item) => item.kegiatanId === record.sessionId);
+      return {
+        id: record.sessionId as string,
+        title: session?.title || programKerjaList.find((item) => item.id === record.sessionId)?.nama || 'Kegiatan',
+        date: session?.date || record.date,
+        status: record.status,
+        rating: evaluation?.rating || 0,
+        timestamp: evaluation?.timestamp || 0
+      };
+    })
+    .sort((a, b) => b.timestamp - a.timestamp);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const upcomingActivities = programKerjaList
+    .filter((item) => {
+      if (item.id === activeSession?.id || completedSessionIds.has(item.id)) return false;
+      const date = getProgramKerjaStartDate(item);
+      return !!date && date >= today;
+    })
+    .sort((a, b) => (getProgramKerjaStartDate(a)?.getTime() || 0) - (getProgramKerjaStartDate(b)?.getTime() || 0));
 
   // Toggle Session (Admin Only)
   const handleToggleSession = async () => {

@@ -21,8 +21,6 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   statusKehadiran = 'Hadir',
   onSuccess
 }) => {
-  if (!isOpen) return null;
-
   // Selected member
   const [sifatEvaluasi, setSifatEvaluasi] = useState<'biasa' | 'rahasia'>('biasa');
   const [rating, setRating] = useState<number>(5);
@@ -32,6 +30,8 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  if (!isOpen) return null;
 
 
   const handleSubmit = async (e: React.FormEvent) => {

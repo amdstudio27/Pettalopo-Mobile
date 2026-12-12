@@ -5,6 +5,8 @@ import { ProgramKerjaView } from './ProgramKerjaView';
 import { CalendarDays, Dumbbell, ChevronRight, Crown, Users, Settings, RotateCcw, Check, Plus, Pencil, Save, X } from 'lucide-react';
 import { PersuratanAmbalanView } from './PersuratanAmbalanView';
 import { ComingSoonView } from './ComingSoonView';
+import { deleteProgramKerjaItem } from '../../services/supabaseService';
+import { supabase } from '../../lib/supabase';
 
 interface DewanAmbalanViewProps {
   currentUser?: UserAccount;
@@ -18,6 +20,7 @@ interface DewanAmbalanViewProps {
   onSharePresensi?: (item: ProgramKerjaItem) => void;
   onUpdateProgramKerjaList?: (items: ProgramKerjaItem[]) => void;
   onSaveProgramKerjaItem?: (item: ProgramKerjaItem) => Promise<void>;
+  onSelectActivity?: (item: ProgramKerjaItem) => void;
   onListScreenChange?: (isListScreen: boolean) => void;
 }
 
@@ -58,6 +61,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   onSharePresensi,
   onUpdateProgramKerjaList,
   onSaveProgramKerjaItem,
+  onSelectActivity,
   onListScreenChange
 }) => {
   // Navigation State: 'menu' (tampilan utama 5 menu dewan) atau salah satu menu terpilih
@@ -65,6 +69,8 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [selectedProkerType, setSelectedProkerType] = useState<'Kegiatan' | 'Latihan Rutin' | null>(null);
   const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const [selectedProkerMonth, setSelectedProkerMonth] = useState<string | null>(null);
+  const [selectedMonthlyProker, setSelectedMonthlyProker] = useState<ProgramKerjaItem | null>(null);
+  const [activityActionLoading, setActivityActionLoading] = useState(false);
   const [showMonthlyProkerForm, setShowMonthlyProkerForm] = useState(false);
   const [editingMonthlyProker, setEditingMonthlyProker] = useState<ProgramKerjaItem | null>(null);
   const [monthlyProkerNama, setMonthlyProkerNama] = useState('');
@@ -74,7 +80,93 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [monthlyProkerTipe, setMonthlyProkerTipe] = useState<ProgramKerjaItem['tipe']>('Kegiatan');
   const [savingMonthlyProker, setSavingMonthlyProker] = useState(false);
   const [monthlyProkerError, setMonthlyProkerError] = useState('');
-  const canManageProker = currentUser?.role === 'admin' || currentUser?.role === 'dewan';
+  const canManageProker = currentUser?.role === 'admin' || currentUser?.role === 'dewan';\n\n  const updateSelectedActivityStatus = async (status: 'Terlaksana' | 'Tidak Terlaksana') => {
+    if (!selectedMonthlyProker) return;
+    const updated = { ...selectedMonthlyProker, status, updatedAt: Date.now() };
+    setActivityActionLoading(true);
+    try {
+      await onSaveProgramKerjaItem?.(updated);
+      const next = prokers.map(item => item.id === updated.id ? updated : item);
+      setProkers(next);
+      onUpdateProgramKerjaList?.(next);
+      setSelectedMonthlyProker(updated);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Status kegiatan gagal disimpan.');
+    } finally { setActivityActionLoading(false); }
+  };
+  const deleteSelectedActivity = async () => {
+    if (!selectedMonthlyProker || !window.confirm(`Apakah Anda yakin ingin menghapus ${selectedMonthlyProker.nama}?`)) return;
+    setActivityActionLoading(true);
+    try {
+      await deleteProgramKerjaItem(selectedMonthlyProker.id);
+      const next = prokers.filter(item => item.id !== selectedMonthlyProker.id);
+      setProkers(next);
+      onUpdateProgramKerjaList?.(next);
+      setSelectedMonthlyProker(null);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Kegiatan gagal dihapus.');
+    } finally { setActivityActionLoading(false); }
+  };
+  const printActivityReport = async (kind: 'attendance' | 'evaluation') => {
+    if (!selectedMonthlyProker) return;
+    setActivityActionLoading(true);
+    try {
+      const title = selectedMonthlyProker.nama;
+      let rows: string[] = [];
+      if (kind === 'attendance') {
+        const { data, error } = await supabase.from('attendance_records').select('payload').eq('session_id', selectedMonthlyProker.id);
+        if (error) throw error;
+        rows = (data || []).map((row: any) => {
+          const record = row.payload || {};
+          return `${record.memberName || 'Anggota'} — ${record.sangga || '-'} — ${record.status || '-'} — ${record.timestamp || '-'}`;
+        });
+      } else {
+        const { data, error } = await supabase.from('kegiatan_evaluations').select('payload').filter('payload->>kegiatanId', 'eq', selectedMonthlyProker.id);
+        if (error) throw error;
+        rows = (data || []).map((row: any, index: number) => {
+          const item = row.payload || {};
+          return `${index + 1}. ${item.sifatEvaluasi === 'rahasia' ? 'Anonim' : (item.memberName || 'Tanpa nama')} | Rating ${item.rating || '-'} | Dipertahankan: ${item.kelebihan || '-'} | Diperbaiki: ${item.kekurangan || '-'} | Catatan: ${item.masukan || '-'}`;
+        });
+      }
+      if (!rows.length) { alert(kind === 'attendance' ? 'Belum ada anggota yang mengisi presensi.' : 'Belum ada evaluasi untuk kegiatan ini.'); return; }
+      const popup = window.open('', '_blank', 'width=800,height=700');
+      if (!popup) { alert('Izinkan pop-up untuk mencetak laporan.'); return; }
+      const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
+      const heading = kind === 'attendance' ? 'Daftar Hadir' : 'Evaluasi Kegiatan';
+      popup.document.write(`<!doctype html><html><head><title>${escapeHtml(heading)} - ${escapeHtml(title)}</title><style>body{font:12px Arial,sans-serif;padding:28px;color:#111}h1{font-size:18px}li{margin:8px 0;line-height:1.5}</style></head><body><h1>${escapeHtml(heading)}: ${escapeHtml(title)}</h1><ol>${rows.map(row => `<li>${escapeHtml(row)}</li>`).join('')}</ol></body></html>`);
+      popup.document.close(); popup.focus(); popup.print();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Laporan gagal dimuat.');
+    } finally { setActivityActionLoading(false); }
+  };
+  const shareActivityReport = async (kind: 'attendance' | 'evaluation') => {
+    if (!selectedMonthlyProker) return;
+    setActivityActionLoading(true);
+    try {
+      let rows: string[] = [];
+      if (kind === 'attendance') {
+        const { data, error } = await supabase.from('attendance_records').select('payload').eq('session_id', selectedMonthlyProker.id);
+        if (error) throw error;
+        rows = (data || []).map((row: any) => `${row.payload?.memberName || 'Anggota'} — ${row.payload?.sangga || '-'} — ${row.payload?.status || '-'}`);
+      } else {
+        const { data, error } = await supabase.from('kegiatan_evaluations').select('payload').filter('payload->>kegiatanId', 'eq', selectedMonthlyProker.id);
+        if (error) throw error;
+        rows = (data || []).map((row: any, index: number) => {
+          const item = row.payload || {};
+          return `${index + 1}. ${item.sifatEvaluasi === 'rahasia' ? 'Anonim' : (item.memberName || 'Tanpa nama')} | Pertahankan: ${item.kelebihan || '-'} | Perbaiki: ${item.kekurangan || '-'} | Catatan: ${item.masukan || '-'}`;
+        });
+      }
+      if (!rows.length) { alert('Belum ada data untuk dibagikan.'); return; }
+      const title = (kind === 'attendance' ? 'Daftar Hadir - ' : 'Evaluasi - ') + selectedMonthlyProker.nama;
+      const text = title + '\\n' + rows.join('\\n');
+      if (navigator.share) await navigator.share({ title, text });
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); alert('Laporan disalin untuk dibagikan.'); }
+      else alert('Fitur berbagi tidak tersedia pada perangkat ini.');
+    } catch (error) {
+      if ((error as Error)?.name !== 'AbortError') alert(error instanceof Error ? error.message : 'Laporan gagal dibagikan.');
+    } finally { setActivityActionLoading(false); }
+  };
+
 
   useEffect(() => {
     onListScreenChange?.(activeMenu === 'menu' && selectedProkerType === null);
@@ -475,12 +567,24 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
             <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
               <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-extrabold text-slate-900">Program Kerja {selectedProkerMonth}</h2>{canManageProker && <button type="button" onClick={() => openMonthlyProkerForm()} className="text-xs font-bold text-[#e51c24]">+ Tambah</button>}</div>
               {prokers.filter((item) => item.bulan === selectedProkerMonth).length === 0 ? <p className="py-5 text-center text-xs text-slate-400">Belum ada program kerja pada bulan ini.</p> : (
-                <div className="space-y-2">{prokers.filter((item) => item.bulan === selectedProkerMonth).map((item) => <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 flex items-start gap-2"><div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-900">{item.nama}</p><p className="mt-1 text-[11px] text-slate-500">{item.waktuPelaksanaan} · {item.tipe}</p><p className="mt-1 text-[11px] text-slate-600">Penanggung Jawab: {item.penanggungJawab}</p></div>{canManageProker && <button type="button" onClick={() => openMonthlyProkerForm(item)} className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0" aria-label={`Ubah ${item.nama}`}><Pencil className="w-4 h-4" /></button>}</div>)}</div>
+                <div className="space-y-2">{prokers.filter((item) => item.bulan === selectedProkerMonth).map((item) => <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 flex items-start gap-2"><button type="button" onClick={() => setSelectedMonthlyProker(item)} className="min-w-0 flex-1 text-left"><p className="text-sm font-bold text-slate-900">{item.nama}</p><p className="mt-1 text-[11px] text-slate-500">{item.waktuPelaksanaan} · {item.tipe}</p><p className="mt-1 text-[11px] text-slate-600">Penanggung Jawab: {item.penanggungJawab}</p><p className="mt-1 text-[10px] font-semibold text-[#e51c24]">{item.status || 'Direncanakan'} · Ketuk untuk detail</p></button>{canManageProker && <button type="button" onClick={() => openMonthlyProkerForm(item)} className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0" aria-label={`Ubah ${item.nama}`}><Pencil className="w-4 h-4" /></button>}</div>)}</div>
               )}
             </section>
           )}
         </div>
       )}
+      {selectedMonthlyProker && activeMenu === 'proker' && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4">
+          <section className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold text-slate-900">{selectedMonthlyProker.nama}</h2><p className="mt-1 text-[11px] text-slate-500">{selectedMonthlyProker.waktuPelaksanaan} · {selectedMonthlyProker.penanggungJawab}</p></div><button type="button" onClick={() => setSelectedMonthlyProker(null)} className="rounded-lg bg-slate-100 p-2" aria-label="Tutup"><X className="h-4 w-4" /></button></div>
+            <div className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-slate-500">Status Kegiatan</p><p className="mt-1 text-sm font-extrabold text-slate-900">{selectedMonthlyProker.status || 'Direncanakan'}</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" disabled={activityActionLoading} onClick={() => void updateSelectedActivityStatus('Terlaksana')} className="rounded-lg bg-emerald-600 px-2 py-2 text-xs font-bold text-white disabled:opacity-50">Terlaksana</button><button type="button" disabled={activityActionLoading} onClick={() => void updateSelectedActivityStatus('Tidak Terlaksana')} className="rounded-lg bg-slate-200 px-2 py-2 text-xs font-bold text-slate-800 disabled:opacity-50">Tidak Terlaksana</button></div></div>
+            <button type="button" onClick={() => { onSelectActivity?.(selectedMonthlyProker); onNavigateMenu?.('presensi'); }} className="w-full rounded-xl bg-[#e51c24] px-3 py-3 text-xs font-extrabold text-white">Lakukan Presensi dan Evaluasi</button>
+            <div className="grid grid-cols-2 gap-2"><button type="button" disabled={activityActionLoading} onClick={() => void printActivityReport('attendance')} className="rounded-lg border border-slate-200 px-2 py-2 text-[10px] font-bold text-slate-700 disabled:opacity-50">Cetak Daftar Hadir</button><button type="button" disabled={activityActionLoading} onClick={() => void printActivityReport('evaluation')} className="rounded-lg border border-slate-200 px-2 py-2 text-[10px] font-bold text-slate-700 disabled:opacity-50">Cetak Evaluasi</button><button type="button" disabled={activityActionLoading} onClick={() => void shareActivityReport('attendance')} className="rounded-lg border border-slate-200 px-2 py-2 text-[10px] font-bold text-slate-700 disabled:opacity-50">Bagikan Daftar Hadir</button><button type="button" disabled={activityActionLoading} onClick={() => void shareActivityReport('evaluation')} className="rounded-lg border border-slate-200 px-2 py-2 text-[10px] font-bold text-slate-700 disabled:opacity-50">Bagikan Evaluasi</button></div>
+            <button type="button" disabled={activityActionLoading} onClick={() => void deleteSelectedActivity()} className="w-full rounded-xl border border-red-200 px-3 py-2.5 text-xs font-bold text-[#c8202b] disabled:opacity-50">Hapus Kegiatan</button>
+          </section>
+        </div>
+      )}
+
       {activeMenu === 'proker' && selectedProkerType && (
         <ProgramKerjaView
           programKerjaList={prokers.filter((item) =>

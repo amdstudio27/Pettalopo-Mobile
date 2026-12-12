@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { Home, Settings, MoreVertical, CalendarCheck, ClipboardCheck, UserRound, RefreshCw } from 'lucide-react';
+import { Home, Settings, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
 
@@ -542,7 +542,7 @@ export default function App() {
         <nav className="pettalopo-bottom-nav pettalopo-bottom-nav-four" aria-label="Navigasi utama">
           <button type="button" onClick={() => setActiveMenu('home')} aria-current={activeMenu === 'home' ? 'page' : undefined}><Home size={19}/><span>Home</span></button>
           <button type="button" onClick={() => setActiveMenu('presensi')} aria-current={activeMenu === 'presensi' ? 'page' : undefined}><CalendarCheck size={19}/><span>Absensi</span></button>
-          <button type="button" onClick={() => setActiveMenu('sku_skk')} aria-current={activeMenu === 'sku_skk' ? 'page' : undefined}><ClipboardCheck size={19}/><span>SKU &amp; SKK</span></button>
+          <button type="button" onClick={() => setActiveMenu('ruang_belajar')} aria-current={activeMenu === 'ruang_belajar' ? 'page' : undefined}><BookOpen size={19}/><span>Belajar</span></button>
           <button type="button" onClick={() => { setIsAccountEditable(false); setActiveMenu('akun'); }} aria-current={activeMenu === 'akun' ? 'page' : undefined}><UserRound size={19}/><span>Akun</span></button>
         </nav>
 

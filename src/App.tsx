@@ -153,6 +153,7 @@ export default function App() {
 
   // Logout dari Supabase Auth dan kembali ke halaman login
   const handleLogout = async () => {
+    if (!window.confirm('Apakah Anda yakin ingin keluar dari akun Anda?')) return;
     try {
       await supabase.auth.signOut();
     } catch (e) {
@@ -473,8 +474,11 @@ export default function App() {
             />
           )}
 
-          {(activeMenu === 'sku' || activeMenu === 'skk' || activeMenu === 'sku_skk') && (
-            <SkuSkkView initialTab={activeMenu === 'skk' ? 'skk' : 'sku'} onBack={() => setActiveMenu('home')} />
+          {activeMenu === 'sku' && (
+            <ComingSoonView title="SKU" subtitle="Fitur Syarat Kecakapan Umum sedang disiapkan." icon="📘" onBackToDashboard={() => setActiveMenu('home')} />
+          )}
+          {(activeMenu === 'skk' || activeMenu === 'sku_skk') && (
+            <SkuSkkView initialTab="skk" onBack={() => setActiveMenu('home')} />
           )}
 
           {activeMenu === 'ruang_belajar' && (
@@ -497,7 +501,7 @@ export default function App() {
           )}
 
           {activeMenu === 'presensi' && (
-            <ComingSoonView title="Presensi" subtitle="Fitur presensi Ambalan sedang disiapkan." icon="📋" onBackToDashboard={() => setActiveMenu('home')} />
+            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} onBack={() => setActiveMenu('home')} onNavigateToProgramKerja={() => setActiveMenu('program_kerja')} />
           )}
 
           {activeMenu === 'misi_pramuka' && (

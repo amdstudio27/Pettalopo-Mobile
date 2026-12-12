@@ -433,10 +433,42 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
             </form>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2">
             {MONTH_NAMES.map((month) => {
-              const count = prokers.filter((item) => item.bulan === month).length;
-              return <button key={month} type="button" onClick={() => setSelectedProkerMonth(selectedProkerMonth === month ? null : month)} className={`min-h-[82px] rounded-2xl border p-3 text-left transition-all ${selectedProkerMonth === month ? 'border-[#e51c24] bg-red-50' : 'border-slate-200 bg-white hover:border-red-200'}`}><span className="block text-sm font-extrabold text-slate-900">{month}</span><span className="block mt-1 text-[11px] text-slate-500">{count} program kerja</span></button>;
+              const monthItems = prokers
+                .filter((item) => item.bulan === month)
+                .sort((a, b) => {
+                  const weekA = Number(a.waktuPelaksanaan.match(/pekan\\s+ke-?(\\d+)/i)?.[1] || 99);
+                  const weekB = Number(b.waktuPelaksanaan.match(/pekan\\s+ke-?(\\d+)/i)?.[1] || 99);
+                  return weekA - weekB || a.nama.localeCompare(b.nama, 'id');
+                });
+              const isSelected = selectedProkerMonth === month;
+              return (
+                <div key={month} className={`w-full rounded-2xl border p-3 transition-all ${isSelected ? 'border-[#e51c24] bg-red-50' : 'border-slate-200 bg-white'}`}>
+                  <button type="button" onClick={() => setSelectedProkerMonth(isSelected ? null : month)} aria-expanded={isSelected} className="w-full text-left">
+                    <span className="block text-sm font-extrabold text-slate-900">{month} {new Date().getFullYear()}</span>
+                  </button>
+                  {monthItems.length > 0 ? (
+                    <div className="mt-2 space-y-2">
+                      {monthItems.slice(0, 2).map((item, index) => {
+                        const week = item.waktuPelaksanaan.match(/pekan\\s+ke-?(\\d+)/i)?.[1];
+                        return (
+                          <div key={item.id} className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-800">{index + 1}. {item.nama}</p>
+                            {week && <p className="mt-0.5 text-[10px] font-semibold text-emerald-700">Pekan kedua</p>}
+                            {week && week !== '2' && <p className="sr-only">Pekan ke-{week}</p>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-slate-400">Belum ada program kerja.</p>
+                  )}
+                  <button type="button" onClick={() => setSelectedProkerMonth(isSelected ? null : month)} className="mt-2 text-[11px] font-bold text-[#e51c24]">
+                    {isSelected ? 'Tutup daftar kegiatan' : 'Lihat kegiatan lainnya'}
+                  </button>
+                </div>
+              );
             })}
           </div>
 

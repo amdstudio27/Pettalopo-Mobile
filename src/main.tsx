@@ -1,6 +1,6 @@
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 import {createRoot} from 'react-dom/client';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, SystemBars, SystemBarType, SystemBarsStyle } from '@capacitor/core';
 import { StatusBar } from '@capacitor/status-bar';
 import App from './App.tsx';
 import './index.css';
@@ -17,8 +17,16 @@ if (!Capacitor.isNativePlatform() && import.meta.env.BASE_URL.startsWith('/Petta
 }
 
 
-// Gunakan tinggi native hanya jika WebView tidak menyediakan safe-area atas.
+// Pakai ikon/teks putih pada status bar dan navigation bar Android.
 if (Capacitor.isNativePlatform()) {
+  void SystemBars.setStyle({ style: SystemBarsStyle.Dark, bar: SystemBarType.StatusBar }).catch((error) => {
+    console.warn('Tidak dapat mengatur ikon status bar Android:', error);
+  });
+  void SystemBars.setStyle({ style: SystemBarsStyle.Dark, bar: SystemBarType.NavigationBar }).catch((error) => {
+    console.warn('Tidak dapat mengatur ikon navigation bar Android:', error);
+  });
+
+  // Gunakan tinggi native hanya jika WebView tidak menyediakan safe-area atas.
   const readInset = (name: string) =>
     Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
 

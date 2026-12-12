@@ -39,6 +39,7 @@ interface LatihanRutinViewProps {
   currentUser: UserAccount;
   isAdmin: boolean;
   selectedKegiatan?: ProgramKerjaItem | null;
+  canShareReports?: boolean;
   onNavigateToProgramKerja?: () => void;
   onBack?: () => void;
 }
@@ -70,6 +71,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   currentUser,
   isAdmin,
   selectedKegiatan,
+  canShareReports = false,
   onNavigateToProgramKerja,
   onBack
 }) => {
@@ -1034,7 +1036,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               <span>{showAttendeesList ? 'Sembunyikan' : 'Tampilkan'}</span>
               {showAttendeesList ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
-            {isAdmin && (
+            {canShareReports && (
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => printReport('Daftar Hadir - ' + (activeSession?.title || 'Kegiatan'), attendanceReportRows)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Cetak Daftar Hadir</button>
                 <button type="button" onClick={() => void shareReport('Daftar Hadir', attendanceReportRows.join('\\n'))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-700">Bagikan Daftar Hadir</button>

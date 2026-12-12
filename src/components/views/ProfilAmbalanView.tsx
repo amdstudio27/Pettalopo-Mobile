@@ -3,9 +3,13 @@ import { BookOpen, Landmark, Shield } from 'lucide-react';
 import { SEJARAH_TOKOH } from '../../data/scoutData';
 import { ShiningAmbalanLogo } from '../common/ShiningAmbalanLogo';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
+import { UserProfile, UserAccount } from '../../types';
 
 interface ProfilAmbalanViewProps {
+  profile?: UserProfile;
+  allMembers?: UserAccount[];
   onBack?: () => void;
+  isAdmin?: boolean;
 }
 
 const adatAmbalanRules = [

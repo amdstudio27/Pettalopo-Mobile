@@ -6,6 +6,8 @@ import { CalendarDays, Dumbbell, ChevronRight, Crown, Users, Settings, RotateCcw
 import { PersuratanAmbalanView } from './PersuratanAmbalanView';
 import { ComingSoonView } from './ComingSoonView';
 import { activateAttendanceSessionForProgramKerja, deleteProgramKerjaItem, subscribeToAttendanceSessions } from '../../services/supabaseService';
+import { createActivityReportPdf } from '../../services/activityReportPdfGenerator';
+import { deliverPdfFile } from '../../services/pdfFileDelivery';
 import { supabase } from '../../lib/supabase';
 
 interface DewanAmbalanViewProps {
@@ -138,32 +140,110 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
     setActivityActionLoading(true);
     try {
       const title = selectedMonthlyProker.nama;
-      let rows: string[] = [];
+      const membersByUid = new Map(
+        allMembers.filter((member) => member.uid).map((member) => [member.uid as string, member])
+      );
+      const findMember = (userId: string | null | undefined, name?: string) =>
+        (userId ? membersByUid.get(userId) : undefined) ||
+        allMembers.find((member) => name && member.nama.toLocaleLowerCase() === name.toLocaleLowerCase());
+
+      let attendanceRows: Array<{
+        memberName: string;
+        jabatan: string;
+        sangga: string;
+        attendanceDateTime: string;
+        satuan: 'Putra' | 'Putri';
+      }> = [];
+      let evaluationRows: Array<{
+        memberName: string;
+        evaluation: string;
+        satuan: 'Putra' | 'Putri';
+      }> = [];
+      let unclassifiedCount = 0;
+      let sourceCount = 0;
+
       if (kind === 'attendance') {
-        const { data, error } = await supabase.from('attendance_records').select('payload').eq('session_id', selectedMonthlyProker.id);
+        const { data, error } = await supabase
+          .from('attendance_records')
+          .select('user_id,payload,created_at')
+          .eq('session_id', selectedMonthlyProker.id);
         if (error) throw error;
-        rows = (data || []).map((row: any) => {
+        sourceCount = data?.length || 0;
+        attendanceRows = (data || []).flatMap((row: any) => {
           const record = row.payload || {};
-          return `${record.memberName || 'Anggota'} — ${record.sangga || '-'} — ${record.status || '-'} — ${record.timestamp || '-'}`;
+          const member = findMember(row.user_id, record.memberName);
+          const satuan = record.satuan === 'Putra' || record.satuan === 'Putri' ? record.satuan : member?.satuan;
+          if (satuan !== 'Putra' && satuan !== 'Putri') {
+            unclassifiedCount += 1;
+            return [];
+          }
+          const createdAt = row.created_at ? new Date(row.created_at) : null;
+          const attendanceDateTime = createdAt && !Number.isNaN(createdAt.getTime())
+            ? createdAt.toLocaleString('id-ID', {
+                timeZone: 'Asia/Makassar',
+                day: '2-digit',
+                month: 'long',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+              }) + ' WITA'
+            : `${selectedMonthlyProker.waktuPelaksanaan} ${record.timestamp || '-'}`;
+          return [{
+            memberName: record.memberName || member?.nama || 'Anggota',
+            jabatan: record.jabatan || member?.dewanJabatan || member?.jabatan || '-',
+            sangga: record.sangga || member?.sangga || '-',
+            attendanceDateTime,
+            satuan
+          }];
         });
+        attendanceRows.sort((a, b) => a.memberName.localeCompare(b.memberName, 'id'));
       } else {
-        const { data, error } = await supabase.from('kegiatan_evaluations').select('payload').filter('payload->>kegiatanId', 'eq', selectedMonthlyProker.id);
+        const { data, error } = await supabase
+          .from('kegiatan_evaluations')
+          .select('user_id,payload')
+          .filter('payload->>kegiatanId', 'eq', selectedMonthlyProker.id);
         if (error) throw error;
-        rows = (data || []).map((row: any, index: number) => {
+        sourceCount = data?.length || 0;
+        evaluationRows = (data || []).flatMap((row: any) => {
           const item = row.payload || {};
-          return `${index + 1}. ${item.sifatEvaluasi === 'rahasia' ? 'Anonim' : (item.memberName || 'Tanpa nama')} | Rating ${item.rating || '-'} | Dipertahankan: ${item.kelebihan || '-'} | Diperbaiki: ${item.kekurangan || '-'} | Catatan: ${item.masukan || '-'}`;
+          const member = findMember(row.user_id, item.memberName);
+          const satuan = item.satuan === 'Putra' || item.satuan === 'Putri' ? item.satuan : member?.satuan;
+          if (satuan !== 'Putra' && satuan !== 'Putri') {
+            unclassifiedCount += 1;
+            return [];
+          }
+          const isLegacyAnonymous = item.sifatEvaluasi === 'rahasia';
+          return [{
+            memberName: isLegacyAnonymous ? 'Anonim' : item.memberName || member?.nama || 'Tanpa nama',
+            evaluation: [item.kelebihan, item.kekurangan, item.masukan].filter(Boolean).join('\n\n') || '-',
+            satuan
+          }];
         });
+        evaluationRows.sort((a, b) => a.memberName.localeCompare(b.memberName, 'id'));
       }
-      if (!rows.length) { alert(kind === 'attendance' ? 'Belum ada anggota yang mengisi presensi.' : 'Belum ada evaluasi untuk kegiatan ini.'); return; }
-      const popup = window.open('', '_blank', 'width=800,height=700');
-      if (!popup) { alert('Izinkan pop-up untuk mencetak laporan.'); return; }
-      const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
-      const heading = kind === 'attendance' ? 'Daftar Hadir' : 'Evaluasi Kegiatan';
-      popup.document.write(`<!doctype html><html><head><title>${escapeHtml(heading)} - ${escapeHtml(title)}</title><style>body{font:12px Arial,sans-serif;padding:28px;color:#111}h1{font-size:18px}li{margin:8px 0;line-height:1.5}</style></head><body><h1>${escapeHtml(heading)}: ${escapeHtml(title)}</h1><ol>${rows.map(row => `<li>${escapeHtml(row)}</li>`).join('')}</ol></body></html>`);
-      popup.document.close(); popup.focus(); popup.print();
+
+      if (!sourceCount) {
+        alert(kind === 'attendance' ? 'Belum ada anggota yang mengisi presensi.' : 'Belum ada evaluasi untuk kegiatan ini.');
+        return;
+      }
+
+      const pdfBytes = await createActivityReportPdf({
+        kind,
+        activityTitle: title,
+        activityDate: selectedMonthlyProker.waktuPelaksanaan,
+        attendanceRows,
+        evaluationRows,
+        unclassifiedCount
+      });
+      const safeTitle = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60);
+      const fileName = `${kind === 'attendance' ? 'Daftar_Hadir' : 'Evaluasi_Kegiatan'}_${safeTitle || 'Kegiatan'}.pdf`;
+      const delivery = await deliverPdfFile(pdfBytes, fileName);
+      alert(delivery.message);
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Laporan gagal dimuat.');
-    } finally { setActivityActionLoading(false); }
+      alert(error instanceof Error ? error.message : 'Laporan gagal dibuat.');
+    } finally {
+      setActivityActionLoading(false);
+    }
   };
   const shareActivityReport = async (kind: 'attendance' | 'evaluation') => {
     if (!selectedMonthlyProker) return;

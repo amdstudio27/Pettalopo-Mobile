@@ -291,6 +291,21 @@ export default function App() {
     setRefreshError('');
     void (async () => {
       try {
+        // On the PWA, pull-to-refresh must reload the deployed web bundle,
+        // not only re-fetch Supabase data. The native APK keeps its current flow.
+        if (!Capacitor.isNativePlatform()) {
+          try {
+            const registration = 'serviceWorker' in navigator
+              ? await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL)
+              : undefined;
+            if (registration) await registration.update();
+          } catch (updateError) {
+            console.warn('PWA update check failed; reloading the current cached app:', updateError);
+          }
+          window.location.reload();
+          return;
+        }
+
         const { data: { session }, error } = await supabase.auth.getSession();
         if (error) throw error;
         if (session) {

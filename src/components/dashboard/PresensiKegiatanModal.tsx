@@ -59,7 +59,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
         satuan: currentUser.satuan || 'Putra',
         sangga: currentUser.sangga || 'Perintis',
         tingkat: currentUser.tingkat || 'Penegak Bantara',
-        statusKehadiran: 'Hadir',
+        statusKehadiran,
         rating,
         kelebihan: kelebihan.trim(),
         kekurangan: kekurangan.trim(),

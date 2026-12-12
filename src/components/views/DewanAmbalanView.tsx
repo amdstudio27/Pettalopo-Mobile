@@ -80,7 +80,9 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [monthlyProkerTipe, setMonthlyProkerTipe] = useState<ProgramKerjaItem['tipe']>('Kegiatan');
   const [savingMonthlyProker, setSavingMonthlyProker] = useState(false);
   const [monthlyProkerError, setMonthlyProkerError] = useState('');
-  const canManageProker = currentUser?.role === 'admin' || currentUser?.role === 'dewan';\n\n  const updateSelectedActivityStatus = async (status: 'Terlaksana' | 'Tidak Terlaksana') => {
+  const canManageProker = currentUser?.role === 'admin' || currentUser?.role === 'dewan';
+
+  const updateSelectedActivityStatus = async (status: 'Terlaksana' | 'Tidak Terlaksana') => {
     if (!selectedMonthlyProker) return;
     const updated = { ...selectedMonthlyProker, status, updatedAt: Date.now() };
     setActivityActionLoading(true);
@@ -158,7 +160,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
       }
       if (!rows.length) { alert('Belum ada data untuk dibagikan.'); return; }
       const title = (kind === 'attendance' ? 'Daftar Hadir - ' : 'Evaluasi - ') + selectedMonthlyProker.nama;
-      const text = title + '\\n' + rows.join('\\n');
+      const text = title + '\n' + rows.join('\n');
       if (navigator.share) await navigator.share({ title, text });
       else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); alert('Laporan disalin untuk dibagikan.'); }
       else alert('Fitur berbagi tidak tersedia pada perangkat ini.');

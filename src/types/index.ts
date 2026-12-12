@@ -39,7 +39,7 @@ export interface KegiatanEvaluation {
   satuan: 'Putra' | 'Putri';
   sangga: string;
   tingkat?: string;
-  statusKehadiran: 'Hadir' | 'Izin' | 'Sakit';
+  statusKehadiran: 'Hadir' | 'Izin' | 'Sakit' | 'Alpa';
   rating: number; // 1 to 5
   kelebihan: string; // Evaluasi kelebihan
   kekurangan: string; // Evaluasi kekurangan

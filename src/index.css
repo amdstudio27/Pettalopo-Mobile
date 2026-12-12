@@ -835,3 +835,38 @@ html, body, #root {
 .pettalopo-bottom-nav button { flex-direction: column; gap: 2px !important; }
 .pettalopo-bottom-nav button span { font-size: 9px !important; line-height: 1.1; }
 @media(max-width:380px){.pettalopo-bottom-nav button span{font-size:8px!important}}
+
+
+/* Quick menu: plain list, no rounded white trigger or floating card. */
+.pettalopo-menu-button,
+.pettalopo-menu-button:active {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.pettalopo-overflow-menu {
+  min-width: 204px !important;
+  padding: 2px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.pettalopo-overflow-menu button {
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+.pettalopo-overflow-menu button:active {
+  background: rgba(200, 32, 43, .08) !important;
+}
+.pettalopo-app-shell.theme-dark .pettalopo-overflow-menu {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.pettalopo-app-shell.theme-dark .pettalopo-overflow-menu button {
+  border-radius: 0 !important;
+  background: transparent !important;
+}

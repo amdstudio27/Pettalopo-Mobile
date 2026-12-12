@@ -1,0 +1,146 @@
+import React, { useState } from 'react';
+import { ArrowLeft, ShieldCheck, Mail, KeyRound, LogOut, LoaderCircle, CheckCircle2, AlertCircle } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+
+type Props = {
+  email: string;
+  userId: string;
+  onBack: () => void;
+  onLogout: () => void | Promise<void>;
+};
+
+export const KeamananAkunView: React.FC<Props> = ({ email, userId, onBack, onLogout }) => {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const handleChangePassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setMessage('');
+    setError('');
+
+    if (newPassword.length < 8) {
+      setError('Kata sandi baru minimal 8 karakter.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Konfirmasi kata sandi baru tidak sama.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setError('Kata sandi baru harus berbeda dari kata sandi lama.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data: current, error: currentError } = await supabase.auth.getUser();
+      if (currentError) throw currentError;
+      if (!current.user || current.user.id !== userId) {
+        throw new Error('Sesi akun tidak valid. Silakan masuk kembali.');
+      }
+      if (!email || !current.user.email) {
+        throw new Error('Alamat email akun tidak ditemukan.');
+      }
+
+      // Re-authenticate with the existing password before changing it.
+      const { data: verified, error: verifyError } = await supabase.auth.signInWithPassword({
+        email: current.user.email,
+        password: currentPassword
+      });
+      if (verifyError) throw verifyError;
+      if (!verified.user || verified.user.id !== userId) {
+        throw new Error('Verifikasi akun gagal. Periksa kembali kata sandi lama.');
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateError) throw updateError;
+
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setMessage('Kata sandi berhasil diubah. Gunakan kata sandi baru saat masuk berikutnya.');
+    } catch (reason: any) {
+      const raw = String(reason?.message || '');
+      const code = String(reason?.code || '').toLowerCase();
+      if (code === 'invalid_credentials' || /invalid login credentials/i.test(raw)) {
+        setError('Kata sandi lama tidak sesuai. Kata sandi belum diubah.');
+      } else if (/weak password|password.*(weak|short)/i.test(raw)) {
+        setError('Kata sandi baru belum memenuhi ketentuan keamanan. Gunakan minimal 8 karakter.');
+      } else {
+        setError(raw || 'Kata sandi gagal diubah. Silakan coba kembali.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-[480px] space-y-5 pb-8">
+      <header className="sticky top-0 z-20 -mx-4 flex items-center gap-3 border-b border-slate-100 bg-white px-4 py-3">
+        <button type="button" onClick={onBack} aria-label="Kembali" className="grid h-10 w-10 place-items-center text-slate-700">
+          <ArrowLeft size={21} />
+        </button>
+        <div className="min-w-0">
+          <h1 className="text-sm font-extrabold text-slate-900">Keamanan dan Akun</h1>
+          <p className="text-[11px] text-slate-500">Email dan kata sandi akun</p>
+        </div>
+      </header>
+
+      <section className="space-y-3">
+        <div className="flex items-center gap-3 border-b border-slate-100 py-3">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600"><Mail size={18} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] text-slate-500">Alamat email</p>
+            <p className="break-all text-sm font-semibold text-slate-900">{email || 'Email tidak tersedia'}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 border-b border-slate-100 py-3">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600"><KeyRound size={18} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] text-slate-500">Kata sandi</p>
+            <p className="text-sm font-semibold tracking-[0.2em] text-slate-900" aria-label="Kata sandi tersamarkan">••••••••••</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-extrabold text-slate-900">Ubah Kata Sandi</h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">Masukkan kata sandi lama untuk memverifikasi akun, lalu buat kata sandi baru.</p>
+        </div>
+        <form onSubmit={handleChangePassword} className="space-y-3">
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-slate-700">Kata sandi lama</span>
+            <input type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} autoComplete="current-password" required className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-[#c8202b]" placeholder="Masukkan kata sandi lama" />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-slate-700">Kata sandi baru</span>
+            <input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={8} required className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-[#c8202b]" placeholder="Minimal 8 karakter" />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-slate-700">Konfirmasi kata sandi baru</span>
+            <input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" minLength={8} required className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-[#c8202b]" placeholder="Ulangi kata sandi baru" />
+          </label>
+
+          {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-xs leading-relaxed text-red-700"><AlertCircle size={15} className="mt-0.5 shrink-0" />{error}</p>}
+          {message && <p role="status" className="flex items-start gap-2 rounded-lg bg-green-50 p-3 text-xs leading-relaxed text-green-700"><CheckCircle2 size={15} className="mt-0.5 shrink-0" />{message}</p>}
+
+          <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#c8202b] px-4 py-3.5 text-sm font-bold text-white disabled:opacity-60">
+            {loading ? <><LoaderCircle size={17} className="animate-spin" />Memverifikasi dan menyimpan...</> : 'Simpan Kata Sandi Baru'}
+          </button>
+        </form>
+      </section>
+
+      <div className="border-t border-slate-100 pt-4">
+        <button type="button" onClick={() => void onLogout()} className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-bold text-[#c8202b]">
+          <LogOut size={17} />Keluar dari Akun
+        </button>
+      </div>
+      <p className="flex items-center gap-2 text-[10px] leading-relaxed text-slate-400"><ShieldCheck size={14} />Kata sandi tidak ditampilkan dan tidak disimpan di perangkat.</p>
+    </div>
+  );
+};

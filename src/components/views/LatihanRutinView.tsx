@@ -207,9 +207,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     return () => window.removeEventListener('pettalopo:back', handleNestedBack);
   }, [showEvaluationModal, showAdminManualModal]);
 
+  // Catatan presensi yang sudah tersimpan adalah sumber kebenaran status selesai.
+  // Evaluasi tetap ditampilkan bila tersedia, tetapi kegagalan memuat evaluasi tidak
+  // boleh menghilangkan riwayat atau membuka presensi ulang.
   const completedSessionIds = new Set(
     myAttendanceRecords
-      .filter((record) => record.sessionId && myEvaluations.some((evaluation) => evaluation.kegiatanId === record.sessionId))
+      .filter((record) => record.sessionId)
       .map((record) => record.sessionId as string)
   );
   if (activeSession && hasSubmittedEvaluation && myAttendanceRecords.some((record) => record.sessionId === activeSession.id)) {

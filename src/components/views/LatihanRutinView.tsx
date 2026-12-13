@@ -263,7 +263,10 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     }
 
     const activityId = selectedItem?.id || `non-proker-${now.getTime()}`;
-    if (attendanceSessions.some((session) => session.id === activityId && session.isOpen)) {
+    const duplicateActiveSession = attendanceSessions.some((session) => session.isOpen && (
+      session.id === activityId || (isOtherActivity && session.title.trim().toLocaleLowerCase() === otherName.toLocaleLowerCase())
+    ));
+    if (duplicateActiveSession) {
       alert('Presensi untuk kegiatan ini sudah aktif. Tidak dibuat duplikat.');
       return;
     }

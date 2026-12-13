@@ -97,7 +97,7 @@ export async function recordAttendanceAsPresent(record: Omit<AttendanceRecord, '
     ...record,
     id,
     userId,
-    status: 'Hadir',
+    status: record.status,
     metode: 'manual',
     notes: undefined,
     timestamp: record.timestamp || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
@@ -263,8 +263,15 @@ export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Prom
   const safePayload: KegiatanEvaluation = {
     ...evalData,
     id: evaluationId,
-    memberUid: undefined,
-    sifatEvaluasi: 'biasa'
+    memberUid: evalData.sifatEvaluasi === 'rahasia' ? undefined : undefined,
+    ...(evalData.sifatEvaluasi === 'rahasia' ? {
+      memberName: undefined,
+      satuan: undefined,
+      sangga: undefined,
+      tingkat: undefined,
+      submittedAt: undefined,
+      timestamp: undefined
+    } : {})
   };
   const { error } = await supabase.from('kegiatan_evaluations').insert({
     id: evaluationId, user_id: userId, payload: safePayload,

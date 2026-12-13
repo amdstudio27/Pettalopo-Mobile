@@ -351,21 +351,49 @@ export function subscribeToMyAttendanceRecords(userId: string, callback: (record
 }
 
 export function subscribeToMyKegiatanEvaluations(userId: string, callback: (evaluations: KegiatanEvaluation[]) => void) {
-  if (!userId) { callback([]); return () => {}; }
+  let isActive = true;
   const load = async () => {
+    // Use the authenticated Supabase identity as the source of truth. The profile
+    // object can briefly be incomplete while the view mounts or the account refreshes.
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    const effectiveUserId = authData.user?.id || userId;
+    if (authError && !effectiveUserId) {
+      console.error('Gagal memuat identitas untuk evaluasi kegiatan:', authError);
+      return;
+    }
+    if (!effectiveUserId) {
+      if (isActive) callback([]);
+      return;
+    }
+
     const { data, error } = await supabase
       .from('kegiatan_evaluations')
       .select('id,payload')
-      .eq('user_id', userId)
+      .eq('user_id', effectiveUserId)
       .order('evaluation_timestamp', { ascending: false });
-    if (error) { callback([]); return; }
-    callback((data || []).map((row) => ({ ...(row.payload as KegiatanEvaluation), id: row.id })));
+    if (error) {
+      // Keep the last successfully loaded values instead of replacing them with
+      // an empty list, which made saved ratings/evaluations disappear temporarily.
+      console.error('Gagal memuat evaluasi kegiatan anggota:', error);
+      return;
+    }
+    if (!isActive) return;
+    callback((data || []).map((row) => {
+      const payload = (row.payload || {}) as KegiatanEvaluation;
+      return { ...payload, id: row.id, kegiatanId: String(payload.kegiatanId || '').trim() };
+    }));
   };
+
   void load();
+  // Do not bind the realtime channel to a possibly stale profile UID. RLS and
+  // the explicit user_id query above continue to limit the returned rows.
   const channel = liveChannel('my-kegiatan-evaluations')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations', filter: 'user_id=eq.' + userId }, load)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations' }, load)
     .subscribe();
-  return () => { void supabase.removeChannel(channel); };
+  return () => {
+    isActive = false;
+    void supabase.removeChannel(channel);
+  };
 }
 
 export async function activateAttendanceSessionForProgramKerja(item: ProgramKerjaItem): Promise<AttendanceSession> {

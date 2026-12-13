@@ -186,13 +186,34 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
       if (signUpError) throw signUpError;
       setRegistrationUncertain(false);
       if (!data.session) {
-        setMessage('Pendaftaran diterima. Periksa email untuk verifikasi sebelum masuk. Setelah verifikasi, akun anggota menunggu persetujuan Admin Utama.');
+        setMessage('Pendaftaran tercatat. Jika akun belum menampilkan status, gunakan tombol periksa status dan masuk dengan email serta kata sandi yang sama.');
+        setRegistrationUncertain(true);
       } else {
         await loadProfile();
       }
     } catch (reason: any) {
-      if (isNetworkFailure(reason)) setRegistrationUncertain(true);
-      setError(getAuthErrorMessage(reason, 'register'));
+      const code = String(reason?.code || '').toLowerCase();
+      const raw = String(reason?.message || '');
+      if (code === 'user_already_exists' || /user already registered|already registered|email.*already exists/i.test(raw)) {
+        try {
+          const { error: signInError } = await supabase.auth.signInWithPassword({
+            email: email.trim().toLowerCase(),
+            password
+          });
+          if (!signInError) {
+            setRegistrationUncertain(false);
+            await loadProfile();
+            return;
+          }
+        } catch (statusError: any) {
+          setError(getAuthErrorMessage(statusError, 'login'));
+          return;
+        }
+        setError('Email ini sudah terdaftar. Masuk dengan kata sandi akun tersebut untuk melihat status pendaftaran, atau gunakan pemulihan kata sandi.');
+      } else {
+        if (isNetworkFailure(reason)) setRegistrationUncertain(true);
+        setError(getAuthErrorMessage(reason, 'register'));
+      }
     } finally { setLoading(false); }
   };
 
@@ -210,7 +231,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
       const code = String(reason?.code || '').toLowerCase();
       const raw = String(reason?.message || '');
       if (code === 'email_not_confirmed' || /email not confirmed/i.test(raw)) {
-        setError('Akun sudah tercatat di server, tetapi email belum diverifikasi. Periksa kotak masuk atau folder spam. Jangan kirim pendaftaran lagi.');
+        setError('Akun belum dapat masuk. Hubungi Admin Utama untuk memeriksa konfigurasi akun. Jangan kirim pendaftaran ulang.');
       } else {
         setError(getAuthErrorMessage(reason, 'login'));
       }
@@ -295,8 +316,9 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
 
         {pendingStatus ? (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
-            <h2 className="font-bold text-slate-900 mb-2">Status Keanggotaan</h2>
+            <h2 className="font-bold text-slate-900 mb-2">{pendingStatus === 'pending' ? 'Menunggu Persetujuan Admin' : 'Status Keanggotaan'}</h2>
             <p className="text-sm text-slate-700">{statusMessage}</p>
+            {pendingStatus === 'pending' && <p className="mt-2 text-xs text-slate-500">Pendaftaran Anda sudah tercatat. Anda dapat masuk kembali untuk memeriksa status; fitur aplikasi akan terbuka setelah Admin menyetujui.</p>}
             <button onClick={logout} className="mt-5 w-full rounded-xl bg-slate-900 py-3 text-sm font-bold text-white">Keluar</button>
           </div>
         ) : recoveryMode ? (
@@ -343,7 +365,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
             {mode === 'reset' && <button type="button" onClick={() => setMode('login')} className="mt-3 w-full text-center text-xs font-semibold text-slate-500 underline">Kembali ke login</button>}
           </>
         )}
-        <p className="mt-5 text-center text-[11px] leading-relaxed text-slate-400">Pendaftaran anggota memerlukan verifikasi email dan persetujuan Admin Utama. NIA diberikan setelah disetujui. Akses aplikasi diberikan setelah akun disetujui.</p>
+        <p className="mt-5 text-center text-[11px] leading-relaxed text-slate-400">Pendaftaran tidak memerlukan verifikasi email. Akun baru menunggu persetujuan Admin Utama. Akses aplikasi dan pemberian NIA dilakukan setelah disetujui.</p>
       </div>
     </div>,
     document.body

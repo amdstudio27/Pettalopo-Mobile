@@ -126,6 +126,7 @@ export interface ProgramKerjaItem {
   seragam?: string;
   createdAt?: number;
   updatedAt?: number;
+  isNonProker?: boolean;
 }
 
 export interface MateriBelajar {

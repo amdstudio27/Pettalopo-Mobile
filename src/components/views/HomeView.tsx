@@ -124,7 +124,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateMenu, onOpenAgenda
                           onClick={() => onOpenAgenda?.(item.id)}
                           className="block w-full rounded-lg px-1 py-1 text-left text-[13px] leading-relaxed text-slate-700 whitespace-pre-wrap break-words active:bg-slate-50"
                         >
-                          {item.nama}
+                          <span>{item.nama}</span>{item.isNonProker && <span className="ml-2 inline-flex rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">Non-proker</span>}
                         </button>
                       ))}
                     </div>

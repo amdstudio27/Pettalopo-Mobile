@@ -102,11 +102,23 @@ export async function recordAttendanceAsPresent(record: Omit<AttendanceRecord, '
     notes: undefined,
     timestamp: record.timestamp || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
   };
-  const { error } = await supabase.from('attendance_records').upsert(
-    { id, session_id: record.sessionId, user_id: userId, payload },
-    { onConflict: 'id' }
+  const { error } = await supabase.from('attendance_records').insert(
+    { id, session_id: record.sessionId, user_id: userId, payload }
   );
-  if (error) throw error;
+  if (error) {
+    // Pengiriman ulang tidak boleh menimpa status/waktu presensi yang sudah tercatat.
+    // Jika request sebelumnya sukses tetapi responsnya terputus, perlakukan sebagai sukses.
+    if (error.code === '23505') {
+      const { data: existing, error: lookupError } = await supabase
+        .from('attendance_records')
+        .select('id')
+        .eq('id', id)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (!lookupError && existing) return id;
+    }
+    throw error;
+  }
   return id;
 }
 
@@ -335,14 +347,30 @@ export function subscribeToAttendanceSessions(callback: (sessions: AttendanceSes
 }
 
 export function subscribeToMyAttendanceRecords(userId: string, callback: (records: AttendanceRecord[]) => void) {
-  if (!userId) { callback([]); return () => {}; }
+  let isActive = true;
   const load = async () => {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    const effectiveUserId = authData.user?.id || userId;
+    if (authError && !effectiveUserId) {
+      console.error('Gagal memuat identitas untuk riwayat presensi:', authError);
+      return;
+    }
+    if (!effectiveUserId) {
+      if (isActive) callback([]);
+      return;
+    }
+
     const { data, error } = await supabase
       .from('attendance_records')
       .select('id,session_id,user_id,payload')
-      .eq('user_id', userId)
+      .eq('user_id', effectiveUserId)
       .order('created_at', { ascending: false });
-    if (error) { callback([]); return; }
+    if (error) {
+      // Jangan kosongkan riwayat terakhir yang berhasil dimuat saat koneksi/RLS sementara gagal.
+      console.error('Gagal memuat riwayat presensi anggota:', error);
+      return;
+    }
+    if (!isActive) return;
     callback((data || []).map((row) => ({
       ...(row.payload as AttendanceRecord),
       id: row.id,
@@ -352,9 +380,12 @@ export function subscribeToMyAttendanceRecords(userId: string, callback: (record
   };
   void load();
   const channel = liveChannel('my-attendance-records')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'user_id=eq.' + userId }, load)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records' }, load)
     .subscribe();
-  return () => { void supabase.removeChannel(channel); };
+  return () => {
+    isActive = false;
+    void supabase.removeChannel(channel);
+  };
 }
 
 export function subscribeToMyKegiatanEvaluations(userId: string, callback: (evaluations: KegiatanEvaluation[]) => void) {

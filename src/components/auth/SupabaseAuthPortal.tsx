@@ -266,6 +266,24 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
     onLogout?.();
   };
 
+  const handleStartNewRegistration = async () => {
+    setLoading(true);
+    setError('');
+    setMessage('');
+    try {
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) throw signOutError;
+      setPendingStatus(null);
+      setMode('register');
+      setRegistrationUncertain(false);
+      setPassword('');
+    } catch (reason: any) {
+      setError(reason?.message || 'Tidak dapat membuka formulir pendaftaran baru. Coba kembali.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handlePortalTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     if (event.currentTarget.scrollTop > 0) return;
     const target = event.target as HTMLElement;
@@ -318,7 +336,21 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
             <h2 className="font-bold text-slate-900 mb-2">{pendingStatus === 'pending' ? 'Menunggu Persetujuan Admin' : 'Status Keanggotaan'}</h2>
             <p className="text-sm text-slate-700">{statusMessage}</p>
-            {pendingStatus === 'pending' && <p className="mt-2 text-xs text-slate-500">Pendaftaran Anda sudah tercatat. Anda dapat masuk kembali untuk memeriksa status; fitur aplikasi akan terbuka setelah Admin menyetujui.</p>}
+            {pendingStatus === 'pending' && (
+              <>
+                <p className="mt-2 text-xs text-slate-500">Pendaftaran Anda sudah tercatat. Anda dapat masuk kembali untuk memeriksa status; fitur aplikasi akan terbuka setelah Admin menyetujui.</p>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void handleStartNewRegistration()}
+                  className="mt-4 w-full rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm disabled:opacity-60"
+                >
+                  <span className="block text-sm font-bold text-slate-900">{loading ? 'Menyiapkan formulir...' : 'Daftar Email Baru'}</span>
+                  <span className="mt-1 block text-xs text-slate-500">Buka kembali halaman pendaftaran untuk menggunakan alamat email lain atau memeriksa akun yang sudah terdaftar.</span>
+                </button>
+              </>
+            )}
+            {error && <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-700">{error}</p>}
             <button onClick={logout} className="mt-5 w-full rounded-xl bg-slate-900 py-3 text-sm font-bold text-white">Keluar</button>
           </div>
         ) : recoveryMode ? (

@@ -27,7 +27,7 @@ interface DewanAmbalanViewProps {
   onListScreenChange?: (isListScreen: boolean) => void;
 }
 
-type DewanMenuId = 'proker' | 'anggota_sangga' | 'persuratan' | 'keuangan' | 'laporan';
+type DewanMenuId = 'proker' | 'anggota_sangga' | 'persuratan' | 'keuangan' | 'laporan' | 'setujui_user_baru';
 
 interface SuratKeluarItem {
   id: string;
@@ -90,6 +90,11 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [savingMonthlyProker, setSavingMonthlyProker] = useState(false);
   const [monthlyProkerError, setMonthlyProkerError] = useState('');
   const canManageProker = currentUser?.role === 'admin' || currentUser?.role === 'dewan';
+  const isAdminUser = currentUser?.role === 'admin';
+  const [pendingMembers, setPendingMembers] = useState<any[]>([]);
+  const [pendingMembersLoading, setPendingMembersLoading] = useState(false);
+  const [pendingMembersError, setPendingMembersError] = useState('');
+  const [approvingMemberId, setApprovingMemberId] = useState<string | null>(null);
   const [activeAttendanceSessions, setActiveAttendanceSessions] = useState<AttendanceSession[]>([]);
   const defaultMasaBaktiName = `Masa Bakti ${new Date().getFullYear()}/${new Date().getFullYear() + 1}`;
   const [currentMasaBaktiName, setCurrentMasaBaktiName] = useState(() => localStorage.getItem('pettalopo_current_masa_bakti') || defaultMasaBaktiName);
@@ -106,6 +111,52 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   }, [currentMasaBaktiName]);
 
   useEffect(() => subscribeToAttendanceSessions(setActiveAttendanceSessions), []);
+
+  useEffect(() => {
+    if (activeMenu !== 'setujui_user_baru' || !isAdminUser) return;
+    let cancelled = false;
+    const loadPendingMembers = async () => {
+      setPendingMembersLoading(true);
+      setPendingMembersError('');
+      const { data, error } = await supabase
+        .from('member_profiles')
+        .select('id,email,full_name,member_type,created_at,profile_data')
+        .eq('member_status', 'pending')
+        .order('created_at', { ascending: true });
+      if (cancelled) return;
+      if (error) setPendingMembersError(error.message || 'Daftar pendaftar gagal dimuat.');
+      else setPendingMembers(data || []);
+      setPendingMembersLoading(false);
+    };
+    void loadPendingMembers();
+    return () => { cancelled = true; };
+  }, [activeMenu, isAdminUser]);
+
+  const approvePendingMember = async (memberId: string) => {
+    if (!isAdminUser || !currentUser?.uid) return;
+    setApprovingMemberId(memberId);
+    setPendingMembersError('');
+    try {
+      const { data, error } = await supabase
+        .from('member_profiles')
+        .update({
+          member_status: 'active',
+          approved_at: new Date().toISOString(),
+          approved_by: currentUser.uid
+        })
+        .eq('id', memberId)
+        .eq('member_status', 'pending')
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Status pendaftar berubah atau persetujuan tidak diizinkan. Muat ulang daftar.');
+      setPendingMembers((current) => current.filter((member) => member.id !== memberId));
+    } catch (error) {
+      setPendingMembersError(error instanceof Error ? error.message : 'Persetujuan gagal disimpan.');
+    } finally {
+      setApprovingMemberId(null);
+    }
+  };
 
   const activateSelectedActivity = async () => {
     if (!selectedMonthlyProker || !canManageProker) return;
@@ -677,7 +728,8 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
               { id: 'persuratan', num: 3, title: 'Kelola Persuratan', desc: 'Surat resmi dan arsip ambalan' },
               { id: 'keuangan', num: 4, title: 'Kelola Keuangan', desc: 'Kas dan iuran anggota' },
               { id: 'laporan', num: 5, title: 'Kelola Laporan', desc: 'Rekap kegiatan dan laporan masa bakti' },
-              { id: 'akhiri_masa_bakti', num: 6, title: 'Akhiri Masa Bakti', desc: 'Arsipkan seluruh data kegiatan periode ini' }
+              { id: 'akhiri_masa_bakti', num: 6, title: 'Akhiri Masa Bakti', desc: 'Arsipkan seluruh data kegiatan periode ini' },
+              ...(isAdminUser ? [{ id: 'setujui_user_baru', num: 7, title: 'Setujui User Baru', desc: 'Periksa dan setujui pendaftaran anggota baru' }] : [])
             ].map((item) => (
               <button
                 key={item.id}
@@ -1096,6 +1148,53 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
       {/* ========================================================
           5. HALAMAN KELOLA LAPORAN (REKAP 4 MENU)
           ======================================================== */}
+      {activeMenu === 'setujui_user_baru' && isAdminUser && (
+        <div className="space-y-3">
+          <MenuHeaderCard
+            title="Setujui User Baru"
+            subtitle="Pendaftaran yang menunggu persetujuan Admin"
+            onBack={() => setActiveMenu('menu')}
+          />
+          {pendingMembersError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{pendingMembersError}</p>}
+          {pendingMembersLoading ? (
+            <p className="py-8 text-center text-sm text-slate-500">Memuat pendaftar...</p>
+          ) : pendingMembers.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center">
+              <p className="text-sm font-semibold text-slate-800">Tidak ada pendaftaran yang menunggu persetujuan.</p>
+            </div>
+          ) : pendingMembers.map((member) => {
+            const details = member.profile_data || {};
+            return (
+              <article key={member.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">{member.full_name || 'Nama belum diisi'}</h3>
+                  <p className="text-xs text-slate-500 break-all">{member.email}</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Mendaftar: {member.created_at ? new Date(member.created_at).toLocaleString('id-ID') : '-'}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                  <p>WhatsApp: {details.nomorWhatsApp || '-'}</p>
+                  <p>Tempat lahir: {details.tempatLahir || '-'}</p>
+                  <p>Tanggal lahir: {details.tanggalLahir || '-'}</p>
+                  <p>Jenis: {member.member_type === 'purna_ambalan' ? 'Purna Ambalan' : 'Anggota Ambalan'}</p>
+                  <p>Gudep: {details.gudep || '-'}</p>
+                  <p>Satuan: {details.satuan || '-'}</p>
+                  <p>Sangga: {details.sangga || '-'}</p>
+                  <p className="col-span-2">Alamat: {details.alamat || '-'}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={approvingMemberId !== null}
+                  onClick={() => void approvePendingMember(member.id)}
+                  className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+                >
+                  {approvingMemberId === member.id ? 'Menyetujui...' : 'Setujui Pendaftaran'}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
       {activeMenu === 'laporan' && (
         <ComingSoonView title="Kelola Laporan" subtitle="Rekap kegiatan dan laporan masa bakti sedang disiapkan." icon="📊" onBackToDashboard={() => setActiveMenu('menu')} />
       )}

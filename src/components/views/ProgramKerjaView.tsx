@@ -21,6 +21,7 @@ import { BULAN_LIST } from '../PetaPerjalananProker';
 import { SusunKegiatanModal } from '../dashboard/SusunKegiatanModal';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
 import { parseAgendaDate } from '../../utils/agendaDate';
+import { deleteProgramKerjaItem } from '../../services/supabaseService';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
 const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -170,10 +171,17 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
     }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     const target = programKerjaList.find(item => item.id === id);
     if (!target || !window.confirm(`Apakah Anda yakin ingin menghapus ${target.nama}?`)) return;
-    onUpdateList(programKerjaList.filter(item => item.id !== id));
+    try {
+      // Update local UI only after Supabase confirms the deletion.
+      await deleteProgramKerjaItem(id);
+      onUpdateList(programKerjaList.filter(item => item.id !== id));
+    } catch (error) {
+      console.error('Gagal menghapus program kerja dari Supabase:', error);
+      window.alert('Proker gagal dihapus dari server. Data tidak diubah; periksa koneksi atau hak akses lalu coba lagi.');
+    }
   };
 
   // Set status directly to Terlaksana / Tidak Terlaksana / Direncanakan

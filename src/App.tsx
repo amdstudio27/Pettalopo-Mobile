@@ -37,7 +37,6 @@ import {
   subscribeToAllMembers,
   DEFAULT_ADMIN_ACCOUNT
 } from './services/supabaseService';
-import { DEFAULT_PROGRAM_KERJA_ITEMS } from './data/defaultProgramKerja';
 
 export default function App() {
   // Pertahankan tampilan akhir aplikasi saat dibuka kembali
@@ -153,16 +152,7 @@ export default function App() {
   const [isPullReady, setIsPullReady] = useState(false);
 
   // Program Kerja List State
-  const [programKerjaList, setProgramKerjaList] = useState<ProgramKerjaItem[]>(() => {
-    const saved = localStorage.getItem('ambalan_program_kerja');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {}
-    }
-    return DEFAULT_PROGRAM_KERJA_ITEMS;
-  });
+  const [programKerjaList, setProgramKerjaList] = useState<ProgramKerjaItem[]>([]);
 
   const isAdmin = user.role === 'admin' && user.email?.toLowerCase() === 'amirmadda10@gmail.com';
   const profilePhoto = user.foto || (user as any).fotoUrl || (user as any).photoURL || (user as any).photo || (user as any).avatarUrl || '';
@@ -346,7 +336,7 @@ export default function App() {
 
     const unsubscribe = subscribeToProgramKerja(
       (items) => {
-        if (items && items.length > 0) setProgramKerjaList(items);
+        setProgramKerjaList(items);
       },
       (err) => {
         console.error('Authenticated program kerja read failed:', err);

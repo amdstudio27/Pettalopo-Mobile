@@ -42,6 +42,12 @@ interface SuratKeluarItem {
   keperluan?: string;
 }
 
+interface MasaBaktiArchive {
+  archive_id: string;
+  period_name: string;
+  archived_at: string;
+}
+
 interface IuranRecord {
   memberUid: string;
   nama: string;
@@ -85,6 +91,19 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [monthlyProkerError, setMonthlyProkerError] = useState('');
   const canManageProker = currentUser?.role === 'admin' || currentUser?.role === 'dewan';
   const [activeAttendanceSessions, setActiveAttendanceSessions] = useState<AttendanceSession[]>([]);
+  const defaultMasaBaktiName = `Masa Bakti ${new Date().getFullYear()}/${new Date().getFullYear() + 1}`;
+  const [currentMasaBaktiName, setCurrentMasaBaktiName] = useState(() => localStorage.getItem('pettalopo_current_masa_bakti') || defaultMasaBaktiName);
+  const [endingMasaBaktiName, setEndingMasaBaktiName] = useState(currentMasaBaktiName);
+  const [showEndMasaBakti, setShowEndMasaBakti] = useState(false);
+  const [showMasaBaktiHistory, setShowMasaBaktiHistory] = useState(false);
+  const [selectedMasaBaktiArchive, setSelectedMasaBaktiArchive] = useState<MasaBaktiArchive | null>(null);
+  const [masaBaktiArchives, setMasaBaktiArchives] = useState<MasaBaktiArchive[]>([]);
+  const [masaBaktiBusy, setMasaBaktiBusy] = useState(false);
+  const [masaBaktiError, setMasaBaktiError] = useState('');
+
+  useEffect(() => {
+    localStorage.setItem('pettalopo_current_masa_bakti', currentMasaBaktiName);
+  }, [currentMasaBaktiName]);
 
   useEffect(() => subscribeToAttendanceSessions(setActiveAttendanceSessions), []);
 
@@ -525,6 +544,98 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [selectedTriwulan, setSelectedTriwulan] = useState<number>(2);
   const [selectedProkerForLaporan, setSelectedProkerForLaporan] = useState<string>(prokers[0]?.id || '');
 
+  const readLocalArchiveData = () => ({
+    suratList: (() => { try { return JSON.parse(localStorage.getItem('pettalopo_surat_keluar_v2') || '[]'); } catch { return []; } })(),
+    iuranData: (() => { try { return JSON.parse(localStorage.getItem('pettalopo_iuran_anggota_v2') || '[]'); } catch { return []; } })(),
+    currentMasaBaktiName
+  });
+
+  const openMasaBaktiHistory = async () => {
+    setShowMasaBaktiHistory(true);
+    setMasaBaktiError('');
+    setMasaBaktiBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('list_masa_bakti_archives');
+      if (error) throw error;
+      setMasaBaktiArchives((data || []) as MasaBaktiArchive[]);
+    } catch (error) {
+      setMasaBaktiError(error instanceof Error ? error.message : 'Riwayat masa bakti gagal dimuat.');
+    } finally {
+      setMasaBaktiBusy(false);
+    }
+  };
+
+  const handleEndMasaBakti = async () => {
+    if (!endingMasaBaktiName.trim()) {
+      setMasaBaktiError('Nama masa bakti wajib diisi.');
+      return;
+    }
+    setMasaBaktiBusy(true);
+    setMasaBaktiError('');
+    try {
+      const { error } = await supabase.rpc('archive_current_masa_bakti', {
+        p_period_name: endingMasaBaktiName.trim(),
+        p_local_data: readLocalArchiveData()
+      });
+      if (error) throw error;
+      setProkers([]);
+      onUpdateProgramKerjaList?.([]);
+      setSuratList([]);
+      setIuranData([]);
+      localStorage.setItem('pettalopo_surat_keluar_v2', '[]');
+      localStorage.setItem('pettalopo_iuran_anggota_v2', '[]');
+      localStorage.setItem('pettalopo_evaluations_list', '[]');
+      localStorage.setItem('pettalopo_notifications_list', '[]');
+      localStorage.removeItem('pettalopo_active_kegiatan');
+      const nextStartYear = new Date().getFullYear() + 1;
+      const nextName = `Masa Bakti ${nextStartYear}/${nextStartYear + 1}`;
+      setCurrentMasaBaktiName(nextName);
+      setEndingMasaBaktiName(nextName);
+      setShowEndMasaBakti(false);
+      alert('Masa bakti berhasil diakhiri dan seluruh data kegiatan telah diarsipkan. Ruang kerja siap untuk masa bakti baru.');
+    } catch (error) {
+      setMasaBaktiError(error instanceof Error ? error.message : 'Masa bakti gagal diakhiri. Data aktif tidak diubah.');
+    } finally {
+      setMasaBaktiBusy(false);
+    }
+  };
+
+  const handleRestoreMasaBakti = async () => {
+    if (!selectedMasaBaktiArchive) return;
+    setMasaBaktiBusy(true);
+    setMasaBaktiError('');
+    try {
+      const { data, error } = await supabase.rpc('restore_masa_bakti', {
+        p_archive_id: selectedMasaBaktiArchive.archive_id,
+        p_local_data: readLocalArchiveData()
+      });
+      if (error) throw error;
+      const restored = data as { period_name: string; local_data?: { suratList?: SuratKeluarItem[]; iuranData?: IuranRecord[] }; program_kerja?: Array<{ id: string; payload: ProgramKerjaItem }> };
+      const localData = restored.local_data || {};
+      const restoredSurat = Array.isArray(localData.suratList) ? localData.suratList : [];
+      const restoredIuran = Array.isArray(localData.iuranData) ? localData.iuranData : [];
+      setSuratList(restoredSurat);
+      setIuranData(restoredIuran);
+      localStorage.setItem('pettalopo_surat_keluar_v2', JSON.stringify(restoredSurat));
+      localStorage.setItem('pettalopo_iuran_anggota_v2', JSON.stringify(restoredIuran));
+      localStorage.setItem('pettalopo_evaluations_list', '[]');
+      localStorage.setItem('pettalopo_notifications_list', '[]');
+      localStorage.removeItem('pettalopo_active_kegiatan');
+      const restoredProkers = (restored.program_kerja || []).map((item) => ({ ...item.payload, id: item.id }));
+      setProkers(restoredProkers);
+      onUpdateProgramKerjaList?.(restoredProkers);
+      setCurrentMasaBaktiName(restored.period_name);
+      setSelectedMasaBaktiArchive(null);
+      setShowMasaBaktiHistory(false);
+      setActiveMenu('menu');
+      alert(`Arsip ${restored.period_name} berhasil dimuat. Data masa bakti aktif sebelumnya sudah disimpan sebagai cadangan otomatis.`);
+    } catch (error) {
+      setMasaBaktiError(error instanceof Error ? error.message : 'Arsip gagal dimuat. Data aktif tidak diubah.');
+    } finally {
+      setMasaBaktiBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4 pb-24 font-sans">
 
@@ -565,12 +676,19 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
               { id: 'anggota_sangga', num: 2, title: 'Kelola Anggota dan Sangga', desc: 'Data anggota, tingkatan, SKU, dan sangga' },
               { id: 'persuratan', num: 3, title: 'Kelola Persuratan', desc: 'Surat resmi dan arsip ambalan' },
               { id: 'keuangan', num: 4, title: 'Kelola Keuangan', desc: 'Kas dan iuran anggota' },
-              { id: 'laporan', num: 5, title: 'Kelola Laporan', desc: 'Rekap kegiatan dan laporan masa bakti' }
+              { id: 'laporan', num: 5, title: 'Kelola Laporan', desc: 'Rekap kegiatan dan laporan masa bakti' },
+              { id: 'akhiri_masa_bakti', num: 6, title: 'Akhiri Masa Bakti', desc: 'Arsipkan seluruh data kegiatan periode ini' }
             ].map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => {
+                  if (item.id === 'akhiri_masa_bakti') {
+                    setEndingMasaBaktiName(currentMasaBaktiName);
+                    setMasaBaktiError('');
+                    setShowEndMasaBakti(true);
+                    return;
+                  }
                   if (item.id === 'proker') setSelectedProkerType(null);
                   setActiveMenu(item.id as any);
                 }}
@@ -587,6 +705,9 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
               </button>
             ))}
           </div>
+          <button type="button" onClick={() => void openMasaBaktiHistory()} className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-left text-xs font-bold text-slate-800 hover:bg-slate-100">
+            Riwayat Masa Bakti <span className="float-right text-slate-500">Lihat arsip →</span>
+          </button>
 
         </div>
       )}
@@ -1102,6 +1223,63 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
         </div>
       )}
 
+
+      {showEndMasaBakti && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-2xl">
+            <div>
+              <h3 className="text-base font-black text-slate-900">Akhiri Masa Bakti?</h3>
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">Data program kerja, kegiatan, presensi, evaluasi, notifikasi, persuratan, dan keuangan periode ini akan disimpan ke arsip. Data operasional akan dikosongkan untuk memulai masa bakti baru. Arsip lama tidak dihapus.</p>
+            </div>
+            <label className="block space-y-1 text-xs font-bold text-slate-700">Nama masa bakti yang akan diakhiri
+              <input value={endingMasaBaktiName} onChange={(event) => setEndingMasaBaktiName(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium outline-none focus:border-red-400" placeholder="Masa Bakti 2026/2027" />
+            </label>
+            {masaBaktiError && <p className="rounded-lg bg-red-50 p-2 text-xs text-red-700">{masaBaktiError}</p>}
+            <div className="flex gap-2">
+              <button type="button" disabled={masaBaktiBusy} onClick={() => setShowEndMasaBakti(false)} className="flex-1 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-bold text-slate-700 disabled:opacity-50">Batal</button>
+              <button type="button" disabled={masaBaktiBusy} onClick={() => void handleEndMasaBakti()} className="flex-1 rounded-xl bg-red-700 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50">{masaBaktiBusy ? 'Menyimpan...' : 'Arsipkan & Akhiri'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showMasaBaktiHistory && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900">Riwayat Masa Bakti</h3>
+              <button type="button" onClick={() => setShowMasaBaktiHistory(false)} className="rounded-lg px-2 py-1 text-lg font-bold text-slate-500" aria-label="Tutup">×</button>
+            </div>
+            <p className="text-xs text-slate-600">Pilih arsip untuk memuat kembali data periode tersebut. Masa bakti yang sedang aktif akan dibuatkan cadangan otomatis sebelum diganti.</p>
+            {masaBaktiError && <p className="rounded-lg bg-red-50 p-2 text-xs text-red-700">{masaBaktiError}</p>}
+            {masaBaktiBusy && <p className="py-4 text-center text-xs text-slate-500">Memuat riwayat...</p>}
+            {!masaBaktiBusy && masaBaktiArchives.length === 0 && <p className="py-6 text-center text-xs text-slate-500">Belum ada arsip masa bakti.</p>}
+            {masaBaktiArchives.map((archive) => (
+              <div key={archive.archive_id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-slate-900">{archive.period_name}</p>
+                  <p className="mt-1 text-[10px] text-slate-500">Diakhiri: {new Date(archive.archived_at).toLocaleString('id-ID')}</p>
+                </div>
+                <button type="button" disabled={masaBaktiBusy} onClick={() => { setSelectedMasaBaktiArchive(archive); setMasaBaktiError(''); }} className="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50">Muat</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {selectedMasaBaktiArchive && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4">
+          <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
+            <h3 className="text-base font-black text-slate-900">Muat Masa Bakti?</h3>
+            <p className="text-xs leading-relaxed text-slate-600">Muat kembali arsip <strong>{selectedMasaBaktiArchive.period_name}</strong>? Data periode aktif saat ini akan disimpan sebagai arsip cadangan otomatis, lalu data arsip pilihan dipulihkan.</p>
+            {masaBaktiError && <p className="rounded-lg bg-red-50 p-2 text-xs text-red-700">{masaBaktiError}</p>}
+            <div className="flex gap-2">
+              <button type="button" disabled={masaBaktiBusy} onClick={() => setSelectedMasaBaktiArchive(null)} className="flex-1 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-bold text-slate-700">Batal</button>
+              <button type="button" disabled={masaBaktiBusy} onClick={() => void handleRestoreMasaBakti()} className="flex-1 rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50">{masaBaktiBusy ? 'Memuat...' : 'Muat Masa Bakti'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

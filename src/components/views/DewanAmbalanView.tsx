@@ -545,8 +545,8 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   const [selectedProkerForLaporan, setSelectedProkerForLaporan] = useState<string>(prokers[0]?.id || '');
 
   const readLocalArchiveData = () => ({
-    suratList: (() => { try { return JSON.parse(localStorage.getItem('pettalopo_surat_keluar_v2') || '[]'); } catch { return []; } })(),
-    iuranData: (() => { try { return JSON.parse(localStorage.getItem('pettalopo_iuran_anggota_v2') || '[]'); } catch { return []; } })(),
+    suratList,
+    iuranData,
     currentMasaBaktiName
   });
 

@@ -3,7 +3,6 @@ import {
   ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount,
   ChatMessage, ActiveKegiatanSession, KegiatanEvaluation, AmbalanNotificationItem
 } from '../types';
-import { DEFAULT_PROGRAM_KERJA_ITEMS } from '../data/defaultProgramKerja';
 
 // Setiap pelanggan memakai channel sendiri agar `.on()` tidak dipanggil pada channel yang sudah subscribe.
 const liveChannel = (name: string) => supabase.channel(`${name}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -132,8 +131,8 @@ export function subscribeToProgramKerja(callback: (list: ProgramKerjaItem[]) => 
     const { data, error } = await supabase.from('program_kerja').select('id,payload');
     if (error) { onError?.(error); return; }
     const items = (data || []).map(row => ({ ...(row.payload as ProgramKerjaItem), id: row.id }));
-    const existing = new Set(items.map(item => item.id));
-    callback(items.length < 24 ? [...items, ...DEFAULT_PROGRAM_KERJA_ITEMS.filter(item => !existing.has(item.id))] : items);
+    // Database is the source of truth; an empty result must remain empty.
+    callback(items);
   };
   void load();
   const channel = liveChannel('program-kerja').on('postgres_changes', { event: '*', schema: 'public', table: 'program_kerja' }, load).subscribe();

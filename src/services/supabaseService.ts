@@ -263,7 +263,7 @@ export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Prom
   const safePayload: KegiatanEvaluation = {
     ...evalData,
     id: evaluationId,
-    memberUid: evalData.sifatEvaluasi === 'rahasia' ? undefined : undefined,
+    memberUid: undefined,
     ...(evalData.sifatEvaluasi === 'rahasia' ? {
       memberName: undefined,
       satuan: undefined,

@@ -402,6 +402,21 @@ export async function activateAttendanceSessionForProgramKerja(item: ProgramKerj
   const userId = authData.user?.id;
   if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
 
+  const { data: existing, error: existingError } = await supabase
+    .from('attendance_sessions')
+    .select('id,payload,is_open,opened_by')
+    .eq('id', item.id)
+    .maybeSingle();
+  if (existingError) throw existingError;
+  if (existing?.is_open) {
+    return {
+      ...(existing.payload as AttendanceSession),
+      id: existing.id,
+      isOpen: true,
+      openedBy: existing.opened_by || ''
+    };
+  }
+
   const now = new Date().toISOString();
 
   const session: AttendanceSession = {

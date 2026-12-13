@@ -90,7 +90,7 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
     { start: 10, end: 12, year: 2027, startMonth: 4, endMonth: 6 }
   ][selectedTriwulan - 1];
   const quarterProgramKerja = useMemo(
-    () => programKerjaList.filter((item) => item.bulanUrutan >= quarterRange.start && item.bulanUrutan <= quarterRange.end),
+    () => programKerjaList.filter((item) => !item.isNonProker && item.bulanUrutan >= quarterRange.start && item.bulanUrutan <= quarterRange.end),
     [programKerjaList, quarterRange.start, quarterRange.end]
   );
   const quarterLetterArchive = useMemo(() => {
@@ -773,7 +773,7 @@ export const LaporanView: React.FC<LaporanViewProps> = ({
                   <div className="grid grid-cols-2 gap-2 text-[10px]">
                     <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 space-y-0.5">
                       <strong className="text-blue-900 block font-bold">1. Pilar Kegiatan (Pradana):</strong>
-                      <p className="text-slate-700">Terlaksana {programKerjaList.filter(p => p.status === 'Terlaksana').length} dari {programKerjaList.length} agenda kegiatan & latihan rutin.</p>
+                      <p className="text-slate-700">Terlaksana {programKerjaList.filter(p => !p.isNonProker && p.status === 'Terlaksana').length} dari {programKerjaList.filter(p => !p.isNonProker).length} agenda kegiatan & latihan rutin.</p>
                     </div>
                     <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 space-y-0.5">
                       <strong className="text-amber-900 block font-bold">2. Pilar Keanggotaan (Pemangku Adat):</strong>

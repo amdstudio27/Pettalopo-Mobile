@@ -556,7 +556,7 @@ export default function App() {
           )}
 
           {activeMenu === 'presensi' && (
-            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} refreshSequence={refreshSequence} selectedKegiatan={selectedAttendanceActivity} canShareReports={user.role === 'dewan' || user.isDewan === true} onBack={navigateBack} onNavigateToProgramKerja={() => navigateToMenu('program_kerja')} />
+            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} refreshSequence={refreshSequence} selectedKegiatan={selectedAttendanceActivity} canShareReports={user.role === 'dewan' || user.isDewan === true} onProgramKerjaCreated={(item) => setProgramKerjaList((current) => current.some((existing) => existing.id === item.id) ? current : [item, ...current])} onBack={navigateBack} onNavigateToProgramKerja={() => navigateToMenu('program_kerja')} />
           )}
 
           {activeMenu === 'misi_pramuka' && (

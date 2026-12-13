@@ -1059,7 +1059,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <h4 className="text-xs font-bold text-slate-900">1. Rekapitulasi Program Kerja</h4>
               <p className="text-xs text-slate-700 leading-relaxed">
-                Tercatat sebanyak <strong>{prokers.length} program kerja</strong> telah direncanakan dan dijadwalkan secara tertib. Keterlaksanaan kegiatan berjalan sesuai target ambalan dengan dukungan penuh seluruh sangga penegak.
+                Tercatat sebanyak <strong>{prokers.filter((item) => !item.isNonProker).length} program kerja</strong> telah direncanakan dan dijadwalkan secara tertib. Keterlaksanaan kegiatan berjalan sesuai target ambalan dengan dukungan penuh seluruh sangga penegak.
               </p>
             </div>
 

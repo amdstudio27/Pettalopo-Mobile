@@ -371,6 +371,7 @@ export const ProgramKerjaView: React.FC<ProgramKerjaViewProps> = ({
                     <div>
                       {/* BULAN NAIK KE ATAS & BOLD */}
                       <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                        {item.isNonProker && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-black text-slate-600">Non-proker</span>}
                         <span className="text-[11px] font-black uppercase text-slate-900 bg-amber-100 px-2.5 py-0.5 rounded-lg border border-amber-300 font-mono tracking-wider shadow-xs">
                           BULAN {item.bulan || 'JULI'}
                         </span>

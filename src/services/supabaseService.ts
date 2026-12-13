@@ -289,7 +289,28 @@ export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Prom
     id: evaluationId, user_id: userId, payload: safePayload,
     evaluation_timestamp: evalData.timestamp || Date.now()
   });
-  if (error) throw error;
+  if (error) {
+    // Izinkan pemulihan ketika penyimpanan sebelumnya berhasil tetapi respons terputus,
+    // tanpa mengubah evaluasi yang sudah dikirim.
+    if (error.code === '23505') {
+      const { data: existing, error: lookupError } = await supabase
+        .from('kegiatan_evaluations')
+        .select('id,payload')
+        .eq('id', evaluationId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (!lookupError && existing) {
+        const saved = localStorage.getItem('pettalopo_evaluations_list');
+        const current: KegiatanEvaluation[] = saved ? JSON.parse(saved) : [];
+        localStorage.setItem('pettalopo_evaluations_list', JSON.stringify([
+          existing.payload as KegiatanEvaluation,
+          ...current.filter((item) => item.id !== evaluationId)
+        ]));
+        return;
+      }
+    }
+    throw error;
+  }
   const saved = localStorage.getItem('pettalopo_evaluations_list');
   const current: KegiatanEvaluation[] = saved ? JSON.parse(saved) : [];
   localStorage.setItem('pettalopo_evaluations_list', JSON.stringify([safePayload, ...current.filter((item) => item.id !== evaluationId)]));

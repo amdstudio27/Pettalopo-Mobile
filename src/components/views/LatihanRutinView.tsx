@@ -32,7 +32,9 @@ import {
   subscribeToSessionRecords, 
   recordAttendance,
   subscribeToKegiatanEvaluations,
-  hasSubmittedKegiatanEvaluation
+  hasSubmittedKegiatanEvaluation,
+  saveProgramKerjaItem,
+  activateAttendanceSessionForProgramKerja
 } from '../../services/supabaseService';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
 
@@ -45,6 +47,7 @@ interface LatihanRutinViewProps {
   onNavigateToProgramKerja?: () => void;
   onBack?: () => void;
   refreshSequence?: number;
+  onProgramKerjaCreated?: (item: ProgramKerjaItem) => void;
 }
 
 // Koordinat Pangkalan Sanggar Gudep 10-035 & 10-036 (Maros, Sulawesi Selatan)
@@ -85,7 +88,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   canShareReports = false,
   onNavigateToProgramKerja,
   onBack,
-  refreshSequence = 0
+  refreshSequence = 0,
+  onProgramKerjaCreated
 }) => {
   const latihanFromProker = programKerjaList.filter(p => p.tipe === 'Latihan Rutin');
 
@@ -98,6 +102,10 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [evaluations, setEvaluations] = useState<KegiatanEvaluation[]>([]);
   const [isTogglingSession, setIsTogglingSession] = useState(false);
+  const [showCreateAttendanceForm, setShowCreateAttendanceForm] = useState(false);
+  const [selectedCreateActivityId, setSelectedCreateActivityId] = useState('');
+  const [newAttendanceActivityName, setNewAttendanceActivityName] = useState('');
+  const [isCreatingAttendance, setIsCreatingAttendance] = useState(false);
 
   const [showEvaluationModal, setShowEvaluationModal] = useState(false);
   const [hasSubmittedEvaluation, setHasSubmittedEvaluation] = useState(false);
@@ -230,6 +238,75 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     })
     .sort((a, b) => (getProgramKerjaStartDate(a)?.getTime() || 0) - (getProgramKerjaStartDate(b)?.getTime() || 0));
 
+  const currentMonthIndex = new Date().getMonth();
+  const attendanceActivityOptions = [...programKerjaList].sort((a, b) => {
+    const aIsCurrentMonth = getProgramKerjaStartDate(a)?.getMonth() === currentMonthIndex;
+    const bIsCurrentMonth = getProgramKerjaStartDate(b)?.getMonth() === currentMonthIndex;
+    return Number(bIsCurrentMonth) - Number(aIsCurrentMonth);
+  });
+
+  const handleCreateAttendance = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (currentUser.role !== 'admin' && currentUser.role !== 'dewan') return;
+    const isOtherActivity = selectedCreateActivityId === 'lainnya';
+    const otherName = newAttendanceActivityName.trim();
+    if (!selectedCreateActivityId || (isOtherActivity && !otherName)) return;
+
+    const now = new Date();
+    const todayStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const selectedItem = isOtherActivity
+      ? null
+      : programKerjaList.find((item) => item.id === selectedCreateActivityId) || null;
+    if (!isOtherActivity && !selectedItem) {
+      alert('Kegiatan yang dipilih tidak ditemukan. Muat ulang halaman lalu coba kembali.');
+      return;
+    }
+
+    const activityId = selectedItem?.id || `non-proker-${now.getTime()}`;
+    if (attendanceSessions.some((session) => session.id === activityId && session.isOpen)) {
+      alert('Presensi untuk kegiatan ini sudah aktif. Tidak dibuat duplikat.');
+      return;
+    }
+
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const monthIndex = now.getMonth();
+    const bulanUrutan = (monthIndex + 6) % 12 + 1;
+    const activity: ProgramKerjaItem = selectedItem || {
+      id: activityId,
+      tipe: 'Kegiatan',
+      nama: otherName,
+      waktuPelaksanaan: todayStr,
+      bulan: monthNames[monthIndex],
+      bulanUrutan,
+      sasaran: 'Seluruh Penegak Ambalan',
+      penanggungJawab: currentUser.nama,
+      status: 'Berjalan',
+      deskripsi: 'Kegiatan Non-proker yang dibuat melalui halaman Presensi.',
+      isNonProker: true,
+      createdAt: now.getTime(),
+      updatedAt: now.getTime()
+    };
+
+    setIsCreatingAttendance(true);
+    try {
+      if (isOtherActivity) {
+        await saveProgramKerjaItem(activity);
+        onProgramKerjaCreated?.(activity);
+      }
+      await activateAttendanceSessionForProgramKerja(activity);
+      setShowCreateAttendanceForm(false);
+      setSelectedCreateActivityId('');
+      setNewAttendanceActivityName('');
+      setSelectedPresensiTab('active');
+      alert('Presensi berhasil dibuat dan diaktifkan.');
+    } catch (error) {
+      console.error('Gagal membuat presensi baru:', error);
+      alert(error instanceof Error ? error.message : 'Presensi gagal dibuat. Periksa koneksi dan hak akses.');
+    } finally {
+      setIsCreatingAttendance(false);
+    }
+  };
+
   // Toggle Session (Admin Only)
   const handleToggleSession = async () => {
     if (!isAdmin) return;
@@ -353,6 +430,64 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   return (
     <div className="space-y-4 pb-24 font-sans">
       <MenuHeaderCard title="Presensi" subtitle="Absensi, evaluasi, dan riwayat kegiatan" onBack={onBack || (() => {})} />
+
+      {(currentUser.role === 'admin' || currentUser.role === 'dewan') && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+          {!showCreateAttendanceForm ? (
+            <button
+              type="button"
+              onClick={() => setShowCreateAttendanceForm(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#c81e28] px-4 py-3 text-xs font-black text-white"
+            >
+              <Plus className="h-4 w-4" /> Buat Presensi Baru
+            </button>
+          ) : (
+            <form onSubmit={handleCreateAttendance} className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black text-slate-900">Buat Presensi Baru</h3>
+                <button type="button" onClick={() => { setShowCreateAttendanceForm(false); setSelectedCreateActivityId(''); setNewAttendanceActivityName(''); }} className="text-xs font-bold text-slate-500">Batal</button>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-slate-700">Pilih kegiatan</label>
+                <select
+                  required
+                  value={selectedCreateActivityId}
+                  onChange={(event) => setSelectedCreateActivityId(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold text-slate-800"
+                >
+                  <option value="">Pilih kegiatan...</option>
+                  {attendanceActivityOptions.map((item) => (
+                    <option key={item.id} value={item.id}>{item.nama}{item.isNonProker ? ' (Non-proker)' : ''}</option>
+                  ))}
+                  <option value="lainnya">Lainnya</option>
+                </select>
+              </div>
+              {selectedCreateActivityId === 'lainnya' && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-700">Nama kegiatan *</label>
+                  <input
+                    required
+                    value={newAttendanceActivityName}
+                    onChange={(event) => setNewAttendanceActivityName(event.target.value)}
+                    placeholder="Contoh: Rapat di sekolah"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800"
+                  />
+                </div>
+              )}
+              {selectedCreateActivityId && selectedCreateActivityId !== 'lainnya' && attendanceSessions.some((session) => session.id === selectedCreateActivityId && session.isOpen) && (
+                <p className="text-[11px] font-semibold text-amber-700">Presensi kegiatan ini sudah aktif.</p>
+              )}
+              <button
+                type="submit"
+                disabled={isCreatingAttendance || !selectedCreateActivityId || (selectedCreateActivityId === 'lainnya' && !newAttendanceActivityName.trim()) || attendanceSessions.some((session) => session.id === selectedCreateActivityId && session.isOpen)}
+                className="w-full rounded-xl bg-[#c81e28] px-4 py-3 text-xs font-black text-white disabled:opacity-50"
+              >
+                {isCreatingAttendance ? 'Membuat...' : 'Buat'}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
 
       <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1">
         <button type="button" onClick={() => setSelectedPresensiTab('active')} className={`min-w-0 rounded-xl px-1 py-3 text-[10px] font-extrabold transition-colors sm:text-xs ${selectedPresensiTab === 'active' ? 'bg-white text-[#c81e28] shadow-xs' : 'text-slate-500'}`}>Kegiatan Aktif</button>

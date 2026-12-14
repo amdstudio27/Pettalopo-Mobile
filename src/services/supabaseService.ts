@@ -242,9 +242,9 @@ export function subscribeToAllMembers(callback: (members: UserAccount[]) => void
     })
     .subscribe();
   const load = async () => {
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError) { onError?.(authError); loaded = true; pending.splice(0).forEach((change) => void applyChange(change)); return; }
-    isPrimaryAdmin = authData.user?.email?.toLowerCase() === 'amirmadda10@gmail.com';
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) { onError?.(sessionError); loaded = true; pending.splice(0).forEach((change) => void applyChange(change)); return; }
+    isPrimaryAdmin = sessionData.session?.user.email?.toLowerCase() === 'amirmadda10@gmail.com';
     const { data, error } = await supabase.from('public_members')
       .select('uid,nama,nama_lengkap,gudep,satuan,tingkat,sangga,jabatan,foto,foto_url,role,is_dewan,dewan_jabatan,nia,updated_at')
       .order('nama');
@@ -466,6 +466,7 @@ export function subscribeToAttendanceSessions(callback: (sessions: AttendanceSes
 export function subscribeToMyAttendanceRecords(userId: string, callback: (records: AttendanceRecord[]) => void) {
   let active = true;
   let loaded = false;
+  let channel: ReturnType<typeof liveChannel> | null = null;
   const pending: any[] = [];
   const records = new Map<string, AttendanceRecord>();
   const emit = () => { if (active) callback([...records.values()]); };
@@ -476,16 +477,19 @@ export function subscribeToMyAttendanceRecords(userId: string, callback: (record
     else records.set(row.id, { ...(row.payload as AttendanceRecord), id: row.id, sessionId: row.session_id, userId: row.user_id });
     emit();
   };
-  if (!userId) { callback([]); return () => {}; }
-  const channel = liveChannel('my-attendance-records')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'user_id=eq.' + userId }, (change) => {
-      if (!loaded) pending.push(change);
-      else applyChange(change);
-    })
-    .subscribe();
-  const load = async () => {
+  const initialize = async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const effectiveUserId = sessionData.session?.user.id || userId;
+    if (!effectiveUserId) { if (active) callback([]); return; }
+    channel = liveChannel('my-attendance-records')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'user_id=eq.' + effectiveUserId }, (change) => {
+        if (!loaded) pending.push(change);
+        else applyChange(change);
+      })
+      .subscribe();
     const { data, error } = await supabase.from('attendance_records')
-      .select('id,session_id,user_id,payload').eq('user_id', userId).order('created_at', { ascending: false });
+      .select('id,session_id,user_id,payload').eq('user_id', effectiveUserId).order('created_at', { ascending: false });
+    if (!active) return;
     if (error) { console.error('Gagal memuat riwayat presensi anggota:', error); loaded = true; pending.splice(0).forEach(applyChange); return; }
     (data || []).forEach((row) => records.set(row.id, {
       ...(row.payload as AttendanceRecord), id: row.id, sessionId: row.session_id, userId: row.user_id
@@ -494,13 +498,14 @@ export function subscribeToMyAttendanceRecords(userId: string, callback: (record
     emit();
     pending.splice(0).forEach(applyChange);
   };
-  void load();
-  return () => { active = false; void supabase.removeChannel(channel); };
+  void initialize();
+  return () => { active = false; if (channel) void supabase.removeChannel(channel); };
 }
 
 export function subscribeToMyKegiatanEvaluations(userId: string, callback: (evaluations: KegiatanEvaluation[]) => void) {
   let active = true;
   let loaded = false;
+  let channel: ReturnType<typeof liveChannel> | null = null;
   const pending: any[] = [];
   const evaluations = new Map<string, KegiatanEvaluation>();
   const emit = () => { if (active) callback([...evaluations.values()]); };
@@ -511,16 +516,19 @@ export function subscribeToMyKegiatanEvaluations(userId: string, callback: (eval
     else evaluations.set(row.id, { ...(row.payload as KegiatanEvaluation), id: row.id });
     emit();
   };
-  if (!userId) { callback([]); return () => {}; }
-  const channel = liveChannel('my-kegiatan-evaluations')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations', filter: 'user_id=eq.' + userId }, (change) => {
-      if (!loaded) pending.push(change);
-      else applyChange(change);
-    })
-    .subscribe();
-  const load = async () => {
+  const initialize = async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const effectiveUserId = sessionData.session?.user.id || userId;
+    if (!effectiveUserId) { if (active) callback([]); return; }
+    channel = liveChannel('my-kegiatan-evaluations')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations', filter: 'user_id=eq.' + effectiveUserId }, (change) => {
+        if (!loaded) pending.push(change);
+        else applyChange(change);
+      })
+      .subscribe();
     const { data, error } = await supabase.from('kegiatan_evaluations')
-      .select('id,payload').eq('user_id', userId).order('evaluation_timestamp', { ascending: false });
+      .select('id,payload').eq('user_id', effectiveUserId).order('evaluation_timestamp', { ascending: false });
+    if (!active) return;
     if (error) { console.error('Gagal memuat evaluasi kegiatan anggota:', error); loaded = true; pending.splice(0).forEach(applyChange); return; }
     (data || []).forEach((row) => {
       const payload = (row.payload || {}) as KegiatanEvaluation;
@@ -530,8 +538,8 @@ export function subscribeToMyKegiatanEvaluations(userId: string, callback: (eval
     emit();
     pending.splice(0).forEach(applyChange);
   };
-  void load();
-  return () => { active = false; void supabase.removeChannel(channel); };
+  void initialize();
+  return () => { active = false; if (channel) void supabase.removeChannel(channel); };
 }
 
 export async function activateAdhocAttendanceSession(input: { id: string; title: string; date: string; collectRating?: boolean; collectEvaluation?: boolean }): Promise<AttendanceSession> {

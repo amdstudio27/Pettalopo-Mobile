@@ -265,17 +265,17 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
                               <span className="col-span-2">Alamat: {member.profile_data?.alamat || '-'}</span>
                             </div>
                           )}
+                          {member.member_status === 'pending' && (
+                            <button
+                              type="button"
+                              disabled={approvingMemberId !== null}
+                              onClick={() => void handleApproveManagedUser(member)}
+                              className="mt-2 w-full rounded-xl bg-emerald-600 px-3 py-2.5 text-[11px] font-bold text-white disabled:opacity-50"
+                            >
+                              {approvingMemberId === member.id ? 'Menyetujui...' : 'Setujui Pendaftaran'}
+                            </button>
+                          )}
                         </div>
-                        {member.member_status === 'pending' && (
-                          <button
-                            type="button"
-                            disabled={approvingMemberId !== null}
-                            onClick={() => void handleApproveManagedUser(member)}
-                            className="mt-2 w-full rounded-xl bg-emerald-600 px-3 py-2.5 text-[11px] font-bold text-white disabled:opacity-50"
-                          >
-                            {approvingMemberId === member.id ? 'Menyetujui...' : 'Setujui Pendaftaran'}
-                          </button>
-                        )}
                         {member.role !== 'admin' && member.id !== userId && (
                           <button
                             type="button"

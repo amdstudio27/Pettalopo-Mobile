@@ -161,7 +161,7 @@ export default function App() {
     setProfilePhotoFailed(false);
   }, [profilePhoto]);
 
-  const isDewanAccount = isAdmin || user.role === 'dewan' || user.isDewan === true || isUserInDewan(user, dewanPositions);
+  const isDewanAccount = isAdmin || user.role === 'dewan' || user.role === 'pembina' || user.isDewan === true || isUserInDewan(user, dewanPositions);
 
   useEffect(() => {
     if (activeMenu === 'ruang_kerja_dewan' && !isDewanAccount) resetNavigation('home');

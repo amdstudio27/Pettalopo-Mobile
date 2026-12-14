@@ -89,7 +89,7 @@ function toDateInputValue(value: string): string {
 function getProgramKerjaStartDate(item: ProgramKerjaItem): Date | null {
   const raw = item.waktuPelaksanaan || '';
   const monthPattern = INDONESIAN_MONTH_NAMES.join('|');
-  const explicitDate = raw.match(new RegExp('(\d{1,2})(?:\s*[-–]\s*\d{1,2})?\s+(' + monthPattern + ')\s+(20\d{2})', 'i'));
+  const explicitDate = raw.match(new RegExp('(\\d{1,2})(?:\\s*[-–]\\s*\\d{1,2})?\\s+(' + monthPattern + ')\\s+(20\\d{2})', 'i'));
   if (explicitDate) {
     const monthIndex = INDONESIAN_MONTH_NAMES.findIndex((month) => month.toLowerCase() === explicitDate[2].toLowerCase());
     return new Date(Number(explicitDate[3]), monthIndex, Number(explicitDate[1]));

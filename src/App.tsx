@@ -612,7 +612,7 @@ export default function App() {
               user={user}
               editable={isAccountEditable}
               onEdit={() => setIsAccountEditable(true)}
-              onUpdateUser={(updated) => { setUser(updated); void syncUserProfile(updated).catch((error) => console.error('Profile save sync failed:', error)); }}
+              onUpdateUser={(updated) => setUser(updated)}
               onSaved={() => setIsAccountEditable(false)}
               onLogout={handleLogout}
               onBack={() => { setIsAccountEditable(false); navigateBack(); }}

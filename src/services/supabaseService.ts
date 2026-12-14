@@ -68,14 +68,34 @@ export async function toggleAttendanceSession(sessionId: string, isOpen: boolean
 }
 
 export function subscribeToSessionRecords(sessionId: string, callback: (records: AttendanceRecord[]) => void, onError?: (err: unknown) => void) {
+  let active = true;
+  let loaded = false;
+  const pending: any[] = [];
+  const records = new Map<string, AttendanceRecord>();
+  const emit = () => { if (active) callback([...records.values()]); };
+  const applyChange = (change: any) => {
+    const row = change.eventType === 'DELETE' ? change.old : change.new;
+    if (!row?.id) return;
+    if (change.eventType === 'DELETE') records.delete(row.id);
+    else records.set(row.id, { ...(row.payload as AttendanceRecord), id: row.id });
+    emit();
+  };
+  const channel = liveChannel('attendance-records-' + sessionId)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'session_id=eq.' + sessionId }, (change) => {
+      if (!loaded) pending.push(change);
+      else applyChange(change);
+    })
+    .subscribe();
   const load = async () => {
     const { data, error } = await supabase.from('attendance_records').select('id,payload').eq('session_id', sessionId);
-    if (error) { onError?.(error); return; }
-    callback((data || []).map(row => ({ ...(row.payload as AttendanceRecord), id: row.id })));
+    if (error) { onError?.(error); loaded = true; pending.splice(0).forEach(applyChange); return; }
+    (data || []).forEach((row) => records.set(row.id, { ...(row.payload as AttendanceRecord), id: row.id }));
+    loaded = true;
+    emit();
+    pending.splice(0).forEach(applyChange);
   };
   void load();
-  const channel = liveChannel('attendance-records-'+sessionId).on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'session_id=eq.'+sessionId }, load).subscribe();
-  return () => { void supabase.removeChannel(channel); };
+  return () => { active = false; void supabase.removeChannel(channel); };
 }
 
 export async function recordAttendance(record: Omit<AttendanceRecord, 'id'>, customId?: string): Promise<string> {
@@ -185,22 +205,65 @@ export async function fetchUserProfile(uid: string): Promise<UserAccount | null>
 }
 
 export function subscribeToAllMembers(callback: (members: UserAccount[]) => void, onError?: (err: unknown) => void) {
-  const load = async () => {
-    const { data: authData } = await supabase.auth.getUser();
-    const { data, error } = await supabase.from('public_members').select('*').order('nama');
-    if (error) { onError?.(error); return; }
-    let visible = data || [];
-    if (authData.user?.email?.toLowerCase() === 'amirmadda10@gmail.com') {
-      const { data: activeProfiles, error: profileError } = await supabase.from('member_profiles').select('id').eq('member_status', 'active');
-      if (profileError) { onError?.(profileError); return; }
-      const activeIds = new Set((activeProfiles || []).map(row => row.id));
-      visible = visible.filter(row => activeIds.has(row.uid));
+  let active = true;
+  let loaded = false;
+  let isPrimaryAdmin = false;
+  const pending: any[] = [];
+  const members = new Map<string, any>();
+  const emit = () => {
+    if (!active) return;
+    callback([...members.values()].sort((a, b) => String(a.nama || a.nama_lengkap || '').localeCompare(String(b.nama || b.nama_lengkap || ''), 'id')).map(mapMember));
+  };
+  const applyChange = async (change: any) => {
+    const row = change.eventType === 'DELETE' ? change.old : change.new;
+    const uid = row?.uid;
+    if (!uid) return;
+    if (change.eventType === 'DELETE') {
+      members.delete(uid);
+      emit();
+      return;
     }
-    callback(visible.map(mapMember));
+    if (isPrimaryAdmin) {
+      const { data: profile, error } = await supabase.from('member_profiles').select('member_status').eq('id', uid).maybeSingle();
+      if (error) { onError?.(error); return; }
+      if (profile?.member_status !== 'active') {
+        members.delete(uid);
+        emit();
+        return;
+      }
+    }
+    members.set(uid, row);
+    emit();
+  };
+  const channel = liveChannel('public-members')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'public_members' }, (change) => {
+      if (!loaded) pending.push(change);
+      else void applyChange(change);
+    })
+    .subscribe();
+  const load = async () => {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError) { onError?.(authError); loaded = true; pending.splice(0).forEach((change) => void applyChange(change)); return; }
+    isPrimaryAdmin = authData.user?.email?.toLowerCase() === 'amirmadda10@gmail.com';
+    const { data, error } = await supabase.from('public_members')
+      .select('uid,nama,nama_lengkap,gudep,satuan,tingkat,sangga,jabatan,foto,foto_url,role,is_dewan,dewan_jabatan,nia,updated_at')
+      .order('nama');
+    if (error) { onError?.(error); loaded = true; pending.splice(0).forEach((change) => void applyChange(change)); return; }
+    let visible = data || [];
+    if (isPrimaryAdmin) {
+      const { data: activeProfiles, error: profileError } = await supabase.from('member_profiles').select('id').eq('member_status', 'active');
+      if (profileError) { onError?.(profileError); loaded = true; pending.splice(0).forEach((change) => void applyChange(change)); return; }
+      const activeIds = new Set((activeProfiles || []).map((row) => row.id));
+      visible = visible.filter((row) => activeIds.has(row.uid));
+    }
+    members.clear();
+    visible.forEach((row) => members.set(row.uid, row));
+    loaded = true;
+    emit();
+    pending.splice(0).forEach((change) => void applyChange(change));
   };
   void load();
-  const channel = liveChannel('public-members').on('postgres_changes', { event: '*', schema: 'public', table: 'public_members' }, load).subscribe();
-  return () => { void supabase.removeChannel(channel); };
+  return () => { active = false; void supabase.removeChannel(channel); };
 }
 
 export function subscribeToAmbalanChats(callback: (messages: ChatMessage[]) => void, onError?: (err: unknown) => void) {
@@ -316,25 +379,37 @@ export async function saveKegiatanEvaluation(evalData: KegiatanEvaluation): Prom
   localStorage.setItem('pettalopo_evaluations_list', JSON.stringify([safePayload, ...current.filter((item) => item.id !== evaluationId)]));
 }
 export function subscribeToKegiatanEvaluations(callback: (evals: KegiatanEvaluation[]) => void) {
+  let active = true;
+  let loaded = false;
+  const pending: any[] = [];
+  const evaluations = new Map<string, KegiatanEvaluation>();
+  const emit = () => { if (active) callback([...evaluations.values()]); };
+  const applyChange = (change: any) => {
+    const row = change.eventType === 'DELETE' ? change.old : change.new;
+    if (!row?.id) return;
+    if (change.eventType === 'DELETE') evaluations.delete(row.id);
+    else evaluations.set(row.id, { ...(row.payload as KegiatanEvaluation), id: row.id });
+    emit();
+  };
+  const channel = liveChannel('kegiatan-evaluations')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations' }, (change) => {
+      if (!loaded) pending.push(change);
+      else applyChange(change);
+    })
+    .subscribe();
   const load = async () => {
-    const { data, error } = await supabase.from('kegiatan_evaluations').select('payload').order('evaluation_timestamp', { ascending: false });
-    if (error) { callback([]); return; }
-    const rows = (data || []).map(row => row.payload as KegiatanEvaluation);
-    callback(rows);
-    localStorage.setItem('pettalopo_evaluations_list', JSON.stringify(rows));
+    const { data, error } = await supabase.from('kegiatan_evaluations').select('id,payload').order('evaluation_timestamp', { ascending: false });
+    if (error) { loaded = true; pending.splice(0).forEach(applyChange); return; }
+    (data || []).forEach((row) => evaluations.set(row.id, { ...(row.payload as KegiatanEvaluation), id: row.id }));
+    loaded = true;
+    emit();
+    localStorage.setItem('pettalopo_evaluations_list', JSON.stringify([...evaluations.values()]));
+    pending.splice(0).forEach(applyChange);
   };
   void load();
-  const channel = liveChannel('kegiatan-evaluations').on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations' }, load).subscribe();
-  return () => { void supabase.removeChannel(channel); };
+  return () => { active = false; void supabase.removeChannel(channel); };
 }
 
-export async function addAmbalanNotification(notif: AmbalanNotificationItem): Promise<void> {
-  const saved = localStorage.getItem('pettalopo_notifications_list');
-  const current: AmbalanNotificationItem[] = saved ? JSON.parse(saved) : [];
-  localStorage.setItem('pettalopo_notifications_list', JSON.stringify([notif, ...current.filter(item => item.id !== notif.id)]));
-  const { error } = await supabase.from('ambalan_notifications').upsert({ id: notif.id, payload: notif, created_at_number: notif.createdAtNumber || Date.now() });
-  if (error) throw error;
-}
 export function subscribeToAmbalanNotifications(callback: (items: AmbalanNotificationItem[]) => void) {
   const load = async () => {
     const { data, error } = await supabase.from('ambalan_notifications').select('payload').order('created_at_number', { ascending: false });
@@ -347,115 +422,119 @@ export function subscribeToAmbalanNotifications(callback: (items: AmbalanNotific
 }
 
 export function subscribeToAttendanceSessions(callback: (sessions: AttendanceSession[]) => void) {
-  const load = async () => {
-    const { data, error } = await supabase
-      .from('attendance_sessions')
-      .select('id,payload,is_open,opened_by')
-      .order('updated_at', { ascending: false });
-    if (error) { callback([]); return; }
-    callback((data || []).map((row) => ({
+  let active = true;
+  let loaded = false;
+  const pending: any[] = [];
+  const sessions = new Map<string, AttendanceSession>();
+  const emit = () => { if (active) callback([...sessions.values()]); };
+  const applyChange = (change: any) => {
+    const row = change.eventType === 'DELETE' ? change.old : change.new;
+    if (!row?.id) return;
+    if (change.eventType === 'DELETE') sessions.delete(row.id);
+    else sessions.set(row.id, {
       ...(row.payload as AttendanceSession),
       id: row.id,
       isOpen: row.is_open,
       openedBy: row.opened_by || ''
-    })));
+    });
+    emit();
+  };
+  const channel = liveChannel('attendance-sessions-history')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_sessions' }, (change) => {
+      if (!loaded) pending.push(change);
+      else applyChange(change);
+    })
+    .subscribe();
+  const load = async () => {
+    const { data, error } = await supabase.from('attendance_sessions')
+      .select('id,payload,is_open,opened_by').order('updated_at', { ascending: false });
+    if (error) { loaded = true; pending.splice(0).forEach(applyChange); return; }
+    (data || []).forEach((row) => sessions.set(row.id, {
+      ...(row.payload as AttendanceSession),
+      id: row.id,
+      isOpen: row.is_open,
+      openedBy: row.opened_by || ''
+    }));
+    loaded = true;
+    emit();
+    pending.splice(0).forEach(applyChange);
   };
   void load();
-  const channel = liveChannel('attendance-sessions-history')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_sessions' }, load)
-    .subscribe();
-  return () => { void supabase.removeChannel(channel); };
+  return () => { active = false; void supabase.removeChannel(channel); };
 }
 
 export function subscribeToMyAttendanceRecords(userId: string, callback: (records: AttendanceRecord[]) => void) {
-  let isActive = true;
+  let active = true;
+  let loaded = false;
+  const pending: any[] = [];
+  const records = new Map<string, AttendanceRecord>();
+  const emit = () => { if (active) callback([...records.values()]); };
+  const applyChange = (change: any) => {
+    const row = change.eventType === 'DELETE' ? change.old : change.new;
+    if (!row?.id) return;
+    if (change.eventType === 'DELETE') records.delete(row.id);
+    else records.set(row.id, { ...(row.payload as AttendanceRecord), id: row.id, sessionId: row.session_id, userId: row.user_id });
+    emit();
+  };
+  if (!userId) { callback([]); return () => {}; }
+  const channel = liveChannel('my-attendance-records')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records', filter: 'user_id=eq.' + userId }, (change) => {
+      if (!loaded) pending.push(change);
+      else applyChange(change);
+    })
+    .subscribe();
   const load = async () => {
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    const effectiveUserId = authData.user?.id || userId;
-    if (authError && !effectiveUserId) {
-      console.error('Gagal memuat identitas untuk riwayat presensi:', authError);
-      return;
-    }
-    if (!effectiveUserId) {
-      if (isActive) callback([]);
-      return;
-    }
-
-    const { data, error } = await supabase
-      .from('attendance_records')
-      .select('id,session_id,user_id,payload')
-      .eq('user_id', effectiveUserId)
-      .order('created_at', { ascending: false });
-    if (error) {
-      // Jangan kosongkan riwayat terakhir yang berhasil dimuat saat koneksi/RLS sementara gagal.
-      console.error('Gagal memuat riwayat presensi anggota:', error);
-      return;
-    }
-    if (!isActive) return;
-    callback((data || []).map((row) => ({
-      ...(row.payload as AttendanceRecord),
-      id: row.id,
-      sessionId: row.session_id,
-      userId: row.user_id
-    })));
+    const { data, error } = await supabase.from('attendance_records')
+      .select('id,session_id,user_id,payload').eq('user_id', userId).order('created_at', { ascending: false });
+    if (error) { console.error('Gagal memuat riwayat presensi anggota:', error); loaded = true; pending.splice(0).forEach(applyChange); return; }
+    (data || []).forEach((row) => records.set(row.id, {
+      ...(row.payload as AttendanceRecord), id: row.id, sessionId: row.session_id, userId: row.user_id
+    }));
+    loaded = true;
+    emit();
+    pending.splice(0).forEach(applyChange);
   };
   void load();
-  const channel = liveChannel('my-attendance-records')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records' }, load)
-    .subscribe();
-  return () => {
-    isActive = false;
-    void supabase.removeChannel(channel);
-  };
+  return () => { active = false; void supabase.removeChannel(channel); };
 }
 
 export function subscribeToMyKegiatanEvaluations(userId: string, callback: (evaluations: KegiatanEvaluation[]) => void) {
-  let isActive = true;
-  const load = async () => {
-    // Use the authenticated Supabase identity as the source of truth. The profile
-    // object can briefly be incomplete while the view mounts or the account refreshes.
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    const effectiveUserId = authData.user?.id || userId;
-    if (authError && !effectiveUserId) {
-      console.error('Gagal memuat identitas untuk evaluasi kegiatan:', authError);
-      return;
-    }
-    if (!effectiveUserId) {
-      if (isActive) callback([]);
-      return;
-    }
-
-    const { data, error } = await supabase
-      .from('kegiatan_evaluations')
-      .select('id,payload')
-      .eq('user_id', effectiveUserId)
-      .order('evaluation_timestamp', { ascending: false });
-    if (error) {
-      // Keep the last successfully loaded values instead of replacing them with
-      // an empty list, which made saved ratings/evaluations disappear temporarily.
-      console.error('Gagal memuat evaluasi kegiatan anggota:', error);
-      return;
-    }
-    if (!isActive) return;
-    callback((data || []).map((row) => {
-      const payload = (row.payload || {}) as KegiatanEvaluation;
-      return { ...payload, id: row.id, kegiatanId: String(payload.kegiatanId || '').trim() };
-    }));
+  let active = true;
+  let loaded = false;
+  const pending: any[] = [];
+  const evaluations = new Map<string, KegiatanEvaluation>();
+  const emit = () => { if (active) callback([...evaluations.values()]); };
+  const applyChange = (change: any) => {
+    const row = change.eventType === 'DELETE' ? change.old : change.new;
+    if (!row?.id) return;
+    if (change.eventType === 'DELETE') evaluations.delete(row.id);
+    else evaluations.set(row.id, { ...(row.payload as KegiatanEvaluation), id: row.id });
+    emit();
   };
-
-  void load();
-  // Do not bind the realtime channel to a possibly stale profile UID. RLS and
-  // the explicit user_id query above continue to limit the returned rows.
+  if (!userId) { callback([]); return () => {}; }
   const channel = liveChannel('my-kegiatan-evaluations')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations' }, load)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'kegiatan_evaluations', filter: 'user_id=eq.' + userId }, (change) => {
+      if (!loaded) pending.push(change);
+      else applyChange(change);
+    })
     .subscribe();
-  return () => {
-    isActive = false;
-    void supabase.removeChannel(channel);
+  const load = async () => {
+    const { data, error } = await supabase.from('kegiatan_evaluations')
+      .select('id,payload').eq('user_id', userId).order('evaluation_timestamp', { ascending: false });
+    if (error) { console.error('Gagal memuat evaluasi kegiatan anggota:', error); loaded = true; pending.splice(0).forEach(applyChange); return; }
+    (data || []).forEach((row) => {
+      const payload = (row.payload || {}) as KegiatanEvaluation;
+      evaluations.set(row.id, { ...payload, id: row.id, kegiatanId: String(payload.kegiatanId || '').trim() });
+    });
+    loaded = true;
+    emit();
+    pending.splice(0).forEach(applyChange);
   };
+  void load();
+  return () => { active = false; void supabase.removeChannel(channel); };
 }
 
-export async function activateAdhocAttendanceSession(input: { id: string; title: string; date: string }): Promise<AttendanceSession> {
+export async function activateAdhocAttendanceSession(input: { id: string; title: string; date: string; collectRating?: boolean; collectEvaluation?: boolean }): Promise<AttendanceSession> {
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError) throw authError;
   const userId = authData.user?.id;
@@ -467,7 +546,9 @@ export async function activateAdhocAttendanceSession(input: { id: string; title:
     isOpen: true,
     openedAt: new Date().toISOString(),
     openedBy: userId,
-    tipe: 'Kegiatan'
+    tipe: 'Kegiatan',
+    collectRating: input.collectRating !== false,
+    collectEvaluation: input.collectRating !== false && input.collectEvaluation !== false
   };
   const { error } = await supabase.from('attendance_sessions').upsert({
     id: session.id,
@@ -477,6 +558,26 @@ export async function activateAdhocAttendanceSession(input: { id: string; title:
   });
   if (error) throw error;
   return session;
+}
+
+export async function updateAttendanceSession(session: AttendanceSession): Promise<void> {
+  const { data, error } = await supabase.from('attendance_sessions')
+    .update({ payload: session, is_open: session.isOpen })
+    .eq('id', session.id)
+    .select('id')
+    .single();
+  if (error) throw error;
+  if (!data) throw new Error('Presensi tidak ditemukan atau tidak dapat diubah.');
+}
+
+export async function deleteAttendanceSession(sessionId: string): Promise<void> {
+  const { data, error } = await supabase.from('attendance_sessions')
+    .delete()
+    .eq('id', sessionId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Presensi tidak ditemukan atau hak akses tidak mencukupi.');
 }
 
 export async function activateAttendanceSessionForProgramKerja(item: ProgramKerjaItem): Promise<AttendanceSession> {

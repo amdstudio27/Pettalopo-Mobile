@@ -186,6 +186,8 @@ export interface AttendanceSession {
   closedAt?: string;
   openedBy: string;
   tipe: 'Latihan Rutin' | 'Kegiatan';
+  collectRating?: boolean;
+  collectEvaluation?: boolean;
   qrToken?: string;
   lokasiPangkalan?: string;
 }

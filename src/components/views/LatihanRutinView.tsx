@@ -20,7 +20,10 @@ import {
   Unlock,
   Filter,
   UserPlus,
-  Printer
+  Printer,
+  MoreVertical,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 import { PresensiKegiatanModal } from '../dashboard/PresensiKegiatanModal';
 import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount, KegiatanEvaluation } from '../../types';
@@ -36,7 +39,9 @@ import {
   hasSubmittedKegiatanEvaluation,
   saveProgramKerjaItem,
   activateAttendanceSessionForProgramKerja,
-  activateAdhocAttendanceSession
+  activateAdhocAttendanceSession,
+  updateAttendanceSession,
+  deleteAttendanceSession
 } from '../../services/supabaseService';
 import { supabase } from '../../lib/supabase';
 import { createActivityReportPdf } from '../../services/activityReportPdfGenerator';
@@ -114,10 +119,20 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   });
+  const [newAttendanceCollectRating, setNewAttendanceCollectRating] = useState(true);
+  const [newAttendanceCollectEvaluation, setNewAttendanceCollectEvaluation] = useState(true);
   const [isCreatingAttendance, setIsCreatingAttendance] = useState(false);
   const [showAttendanceHistory, setShowAttendanceHistory] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [printingSessionId, setPrintingSessionId] = useState<string | null>(null);
+  const [selectedPrintSessionIds, setSelectedPrintSessionIds] = useState<string[]>([]);
+  const [openSessionMenuId, setOpenSessionMenuId] = useState<string | null>(null);
+  const [editingSession, setEditingSession] = useState<AttendanceSession | null>(null);
+  const [editSessionTitle, setEditSessionTitle] = useState('');
+  const [editSessionDate, setEditSessionDate] = useState('');
+  const [editCollectRating, setEditCollectRating] = useState(true);
+  const [editCollectEvaluation, setEditCollectEvaluation] = useState(true);
+  const [isSavingSessionEdit, setIsSavingSessionEdit] = useState(false);
 
   const [showEvaluationModal, setShowEvaluationModal] = useState(false);
   const [hasSubmittedEvaluation, setHasSubmittedEvaluation] = useState(false);
@@ -226,9 +241,14 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   if (activeSession && hasSubmittedEvaluation && myAttendanceRecords.some((record) => record.sessionId === activeSession.id)) {
     completedSessionIds.add(activeSession.id);
   }
-  const displayActivities = attendanceSessions
-    .filter((session) => session.isOpen || completedSessionIds.has(session.id))
-    .sort((a, b) => (Date.parse(b.openedAt || '') || 0) - (Date.parse(a.openedAt || '') || 0));
+  const sortByNewest = (a: AttendanceSession, b: AttendanceSession) =>
+    (Date.parse(b.openedAt || '') || 0) - (Date.parse(a.openedAt || '') || 0);
+  const pendingActivities = attendanceSessions
+    .filter((session) => session.isOpen && !completedSessionIds.has(session.id))
+    .sort(sortByNewest);
+  const historyActivities = attendanceSessions
+    .filter((session) => !session.isOpen || completedSessionIds.has(session.id))
+    .sort(sortByNewest);
 
   const currentMonthIndex = new Date().getMonth();
   const attendanceActivityOptions = [...programKerjaList].sort((a, b) => {
@@ -279,7 +299,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         await activateAdhocAttendanceSession({
           id: activityIdForSession,
           title: otherName,
-          date: selectedDateStr
+          date: selectedDateStr,
+          collectRating: newAttendanceCollectRating,
+          collectEvaluation: newAttendanceCollectRating && newAttendanceCollectEvaluation
         });
       } else if (selectedItem) {
         await activateAttendanceSessionForProgramKerja({ ...selectedItem, waktuPelaksanaan: selectedDateStr });
@@ -287,6 +309,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       setShowCreateAttendanceForm(false);
       setSelectedCreateActivityId('');
       setNewAttendanceActivityName('');
+      setNewAttendanceCollectRating(true);
+      setNewAttendanceCollectEvaluation(true);
       setNewAttendanceDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`);
       alert('Presensi berhasil dibuat dan diaktifkan.');
     } catch (error) {
@@ -388,43 +412,60 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const isPembina = currentUser.role === 'pembina';
   const canPrintHistory = currentUser.role === 'admin' || currentUser.role === 'dewan' || currentUser.isDewan === true || isPembina;
 
-  const handlePrintAttendanceHistory = async (session: AttendanceSession) => {
-    setPrintingSessionId(session.id);
+  const handlePrintSelectedAttendanceHistory = async () => {
+    const selectedSessions = attendanceSessions.filter((session) => selectedPrintSessionIds.includes(session.id));
+    if (!selectedSessions.length) {
+      setHistoryError('Pilih minimal satu presensi untuk dicetak.');
+      return;
+    }
+    setPrintingSessionId('selected');
     setHistoryError('');
     try {
+      const sessionIds = selectedSessions.map((session) => session.id);
       const { data, error } = await supabase
         .from('attendance_records')
         .select('id,session_id,user_id,payload')
-        .eq('session_id', session.id)
+        .in('session_id', sessionIds)
         .order('created_at', { ascending: true });
       if (error) throw error;
 
-      let unclassifiedCount = 0;
-      const attendanceRows = (data || []).flatMap((row) => {
-        const record = row.payload as AttendanceRecord;
-        const member = allMembers.find((item) => item.uid === row.user_id);
-        const satuan = member?.satuan || (record.gudep === '10-036' ? 'Putri' : record.gudep === '10-035' ? 'Putra' : null);
-        if (!satuan) {
-          unclassifiedCount += 1;
-          return [];
-        }
-        return [{
-          memberName: record.memberName || member?.nama || 'Nama tidak tersedia',
-          jabatan: member?.dewanJabatan || member?.jabatan || '-',
-          sangga: record.sangga || member?.sangga || '-',
-          attendanceDateTime: [record.date || session.date, record.timestamp || ''].filter(Boolean).join(', '),
-          satuan
-        }];
+      const recordsBySession = new Map<string, typeof data>();
+      (data || []).forEach((row) => {
+        const current = recordsBySession.get(row.session_id) || [];
+        current.push(row);
+        recordsBySession.set(row.session_id, current);
+      });
+      const membersById = new Map(allMembers.map((member) => [member.uid, member]));
+      const activities = selectedSessions.map((session) => {
+        let unclassifiedCount = 0;
+        const attendanceRows = (recordsBySession.get(session.id) || []).flatMap((row) => {
+          const record = row.payload as AttendanceRecord;
+          const member = membersById.get(row.user_id);
+          const satuan = member?.satuan || (record.gudep === '10-036' ? 'Putri' : record.gudep === '10-035' ? 'Putra' : null);
+          if (!satuan) {
+            unclassifiedCount += 1;
+            return [];
+          }
+          return [{
+            memberName: record.memberName || member?.nama || 'Nama tidak tersedia',
+            jabatan: member?.dewanJabatan || member?.jabatan || '-',
+            sangga: record.sangga || member?.sangga || '-',
+            attendanceDateTime: [record.date || session.date, record.timestamp || ''].filter(Boolean).join(', '),
+            satuan
+          }];
+        });
+        return { activityTitle: session.title, activityDate: session.date, attendanceRows, unclassifiedCount };
       });
 
       const pdf = await createActivityReportPdf({
         kind: 'attendance',
-        activityTitle: session.title,
-        activityDate: session.date,
-        attendanceRows,
-        unclassifiedCount
+        activityTitle: selectedSessions.length === 1 ? selectedSessions[0].title : 'Daftar Hadir Terpilih',
+        activityDate: selectedSessions.length === 1 ? selectedSessions[0].date : '-',
+        activities
       });
-      const safeTitle = session.title.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'Kegiatan';
+      const safeTitle = selectedSessions.length === 1
+        ? selectedSessions[0].title.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'Kegiatan'
+        : `${selectedSessions.length}-Presensi-Terpilih`;
       const result = await deliverPdfFile(pdf, `Daftar-Hadir-${safeTitle}.pdf`);
       setHistoryError(result.message);
     } catch (error) {
@@ -434,6 +475,56 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       setPrintingSessionId(null);
     }
   };
+
+  const canManageAttendance = currentUser.role === 'admin' || currentUser.role === 'dewan';
+  const beginEditSession = (session: AttendanceSession) => {
+    setEditingSession(session);
+    setEditSessionTitle(session.title);
+    setEditSessionDate(session.date);
+    setEditCollectRating(session.collectRating !== false);
+    setEditCollectEvaluation(session.collectRating !== false && session.collectEvaluation !== false);
+    setOpenSessionMenuId(null);
+  };
+
+  const handleSaveSessionEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editingSession || !editSessionTitle.trim() || !editSessionDate) return;
+    setIsSavingSessionEdit(true);
+    try {
+      const updated: AttendanceSession = {
+        ...editingSession,
+        title: editSessionTitle.trim(),
+        date: new Date(`${editSessionDate}T12:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+        collectRating: editCollectRating,
+        collectEvaluation: editCollectRating && editCollectEvaluation
+      };
+      await updateAttendanceSession(updated);
+      setAttendanceSessions((previous) => previous.map((session) => session.id === updated.id ? updated : session));
+      setEditingSession(null);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Perubahan presensi gagal disimpan.');
+    } finally {
+      setIsSavingSessionEdit(false);
+    }
+  };
+
+  const handleDeleteSession = async (session: AttendanceSession) => {
+    setOpenSessionMenuId(null);
+    const confirmed = window.confirm(`Hapus presensi "${session.title}"? Seluruh daftar hadir yang terkait dengan presensi ini juga akan dihapus permanen.`);
+    if (!confirmed) return;
+    try {
+      await deleteAttendanceSession(session.id);
+      setAttendanceSessions((previous) => previous.filter((item) => item.id !== session.id));
+      setSelectedPrintSessionIds((previous) => previous.filter((id) => id !== session.id));
+      if (activeSession?.id === session.id) {
+        setActiveSession(null);
+        setRecords([]);
+      }
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Presensi gagal dihapus.');
+    }
+  };
+
   const shareReport = async (title: string, text: string) => {
     try {
       if (navigator.share) await navigator.share({ title, text });
@@ -452,6 +543,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   };
   const attendanceReportRows = records.map((record, index) => `${index + 1}. ${record.memberName} — ${record.sangga} — ${record.status} — ${record.timestamp || '-'}`);
   const evaluationReportRows = sessionEvaluations.map((item, index) => `${index + 1}. ${item.memberName || 'Tanpa nama'} | Rating ${item.rating}/5 | Evaluasi: ${[item.kelebihan, item.kekurangan, item.masukan].filter(Boolean).join(' — ')}`);
+  const sortedAttendanceSessions = [...attendanceSessions].sort(sortByNewest);
+  const allAttendanceSessionsSelected = sortedAttendanceSessions.length > 0
+    && sortedAttendanceSessions.every((session) => selectedPrintSessionIds.includes(session.id));
 
   // Stats
   const totalHadir = records.filter(r => r.status === 'Hadir').length;
@@ -465,6 +559,46 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     const matchStatus = filterStatus === 'Semua' || r.status === filterStatus;
     return matchSangga && matchStatus;
   });
+
+  const renderSessionCard = (session: AttendanceSession, isHistory: boolean) => {
+    const alreadySubmitted = completedSessionIds.has(session.id);
+    return (
+      <section key={session.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h4 className="text-sm font-black leading-snug text-slate-900">{session.title}</h4>
+            <p className="mt-1 text-[11px] text-slate-500">{session.date}</p>
+          </div>
+          {canManageAttendance && (
+            <div className="relative shrink-0">
+              <button type="button" onClick={() => setOpenSessionMenuId((current) => current === session.id ? null : session.id)} aria-label={`Menu presensi ${session.title}`} className="grid h-8 w-8 place-items-center rounded-full text-slate-600 hover:bg-slate-100">
+                <MoreVertical className="h-5 w-5" />
+              </button>
+              {openSessionMenuId === session.id && (
+                <div className="absolute right-0 top-9 z-20 min-w-32 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+                  <button type="button" onClick={() => beginEditSession(session)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    <Pencil className="h-3.5 w-3.5" /> Edit
+                  </button>
+                  <button type="button" onClick={() => void handleDeleteSession(session)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50">
+                    <Trash2 className="h-3.5 w-3.5" /> Hapus
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        {isHistory ? (
+          <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-center text-xs font-bold text-slate-600">
+            {alreadySubmitted ? 'Presensi sudah diisi' : 'Presensi ditutup'}
+          </p>
+        ) : (
+          <button type="button" onClick={() => { setActiveSession(session); setShowEvaluationModal(true); }} className="w-full rounded-xl bg-[#e51c24] px-4 py-3 text-sm font-black text-white shadow-xs">
+            Isi Presensi
+          </button>
+        )}
+      </section>
+    );
+  };
 
   return (
     <div className="space-y-4 pb-24 font-sans">
@@ -528,16 +662,30 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                 />
               </div>
               {selectedCreateActivityId === 'lainnya' && (
-                <div>
-                  <label className="mb-1 block text-[11px] font-bold text-slate-700">Nama kegiatan *</label>
-                  <input
-                    required
-                    value={newAttendanceActivityName}
-                    onChange={(event) => setNewAttendanceActivityName(event.target.value)}
-                    placeholder="Contoh: Rapat di sekolah"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800"
-                  />
-                </div>
+                <>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-slate-700">Nama presensi *</label>
+                    <input
+                      required
+                      value={newAttendanceActivityName}
+                      onChange={(event) => setNewAttendanceActivityName(event.target.value)}
+                      placeholder="Contoh: Rapat di sekolah"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800"
+                    />
+                  </div>
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] font-bold text-slate-700">Form yang diaktifkan</p>
+                    <label className="flex items-center gap-2 text-xs text-slate-700">
+                      <input type="checkbox" checked={newAttendanceCollectRating} onChange={(event) => { setNewAttendanceCollectRating(event.target.checked); if (!event.target.checked) setNewAttendanceCollectEvaluation(false); }} />
+                      Rating kegiatan
+                    </label>
+                    <label className="flex items-center gap-2 text-xs text-slate-700">
+                      <input type="checkbox" checked={newAttendanceCollectEvaluation} disabled={!newAttendanceCollectRating} onChange={(event) => setNewAttendanceCollectEvaluation(event.target.checked)} />
+                      Evaluasi kegiatan
+                    </label>
+                    <p className="text-[10px] text-slate-500">Evaluasi hanya dapat diaktifkan bersama rating.</p>
+                  </div>
+                </>
               )}
               {selectedCreateActivityId && selectedCreateActivityId !== 'lainnya' && attendanceSessions.some((session) => session.id === selectedCreateActivityId && session.isOpen) && (
                 <p className="text-[11px] font-semibold text-amber-700">Presensi kegiatan ini sudah aktif.</p>
@@ -554,30 +702,29 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         </section>
       )}
 
-      <div className="space-y-3">
-        {displayActivities.length === 0 ? (
-          <div className="rounded-3xl border border-slate-200 bg-white px-5 py-10 text-center shadow-xs">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><Lock className="h-6 w-6" /></div>
-            <h3 className="text-sm font-extrabold text-slate-800">Belum ada presensi yang tersedia</h3>
+      <div className="space-y-5">
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-slate-900">Presensi Belum Diisi</h3>
+            <span className="text-[10px] font-bold text-slate-500">{pendingActivities.length} presensi</span>
           </div>
-        ) : displayActivities.map((session) => {
-          const alreadySubmitted = completedSessionIds.has(session.id);
-          return (
-            <section key={session.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="mb-3">
-                <h3 className="text-sm font-black leading-snug text-slate-900">{session.title}</h3>
-                <p className="mt-1 text-[11px] text-slate-500">{session.date}</p>
-              </div>
-              {alreadySubmitted ? (
-                <p className="rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs font-bold text-emerald-700">Presensi sudah diisi</p>
-              ) : (
-                <button type="button" onClick={() => { setActiveSession(session); setShowEvaluationModal(true); }} className="w-full rounded-xl bg-[#e51c24] px-4 py-3 text-sm font-black text-white shadow-xs">
-                  Isi Presensi
-                </button>
-              )}
-            </section>
-          );
-        })}
+          {pendingActivities.length ? pendingActivities.map((session) => renderSessionCard(session, false)) : (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
+              Tidak ada presensi yang menunggu diisi.
+            </div>
+          )}
+        </section>
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-slate-900">Riwayat Presensi</h3>
+            <span className="text-[10px] font-bold text-slate-500">{historyActivities.length} presensi</span>
+          </div>
+          {historyActivities.length ? historyActivities.map((session) => renderSessionCard(session, true)) : (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
+              Belum ada riwayat presensi.
+            </div>
+          )}
+        </section>
       </div>
 
       {showAttendanceHistory && canPrintHistory && (
@@ -585,30 +732,68 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
           <section className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-black text-slate-900">Riwayat Presensi</h3>
-                <p className="mt-1 text-[11px] text-slate-500">Pilih kegiatan untuk mencetak daftar hadir PDF A4.</p>
+                <h3 className="text-sm font-black text-slate-900">Cetak Daftar Hadir</h3>
+                <p className="mt-1 text-[11px] text-slate-500">Pilih satu, beberapa, atau semua presensi. Hasilnya digabung dalam satu PDF.</p>
               </div>
               <button type="button" onClick={() => setShowAttendanceHistory(false)} aria-label="Tutup" className="rounded-lg p-2 text-slate-500"><XCircle className="h-5 w-5" /></button>
             </div>
             {historyError && <p role="status" className="rounded-lg bg-slate-100 p-2.5 text-xs text-slate-700">{historyError}</p>}
-            {attendanceSessions.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500">Belum ada riwayat presensi.</p>
+            {sortedAttendanceSessions.length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-500">Belum ada presensi.</p>
             ) : (
-              <div className="space-y-2">
-                {[...attendanceSessions].sort((a, b) => (Date.parse(b.openedAt || '') || 0) - (Date.parse(a.openedAt || '') || 0)).map((session) => (
-                  <article key={session.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-slate-900">{session.title}</p>
-                      <p className="mt-1 text-[10px] text-slate-500">{session.date}</p>
-                    </div>
-                    <button type="button" disabled={printingSessionId !== null} onClick={() => void handlePrintAttendanceHistory(session)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#e51c24] px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50">
-                      <Printer className="h-3.5 w-3.5" />{printingSessionId === session.id ? 'Membuat...' : 'Cetak PDF'}
-                    </button>
-                  </article>
-                ))}
-              </div>
+              <>
+                <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-bold text-slate-800">
+                  <input type="checkbox" checked={allAttendanceSessionsSelected} onChange={(event) => setSelectedPrintSessionIds(event.target.checked ? sortedAttendanceSessions.map((session) => session.id) : [])} />
+                  Pilih semua presensi
+                </label>
+                <div className="space-y-2">
+                  {sortedAttendanceSessions.map((session) => (
+                    <label key={session.id} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
+                      <input type="checkbox" checked={selectedPrintSessionIds.includes(session.id)} onChange={(event) => setSelectedPrintSessionIds((previous) => event.target.checked ? [...previous, session.id] : previous.filter((id) => id !== session.id))} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-bold text-slate-900">{session.title}</span>
+                        <span className="mt-1 block text-[10px] text-slate-500">{session.date}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <button type="button" disabled={printingSessionId !== null || selectedPrintSessionIds.length === 0} onClick={() => void handlePrintSelectedAttendanceHistory()} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#e51c24] px-4 py-3 text-xs font-black text-white disabled:opacity-50">
+                  <Printer className="h-4 w-4" />{printingSessionId ? 'Menyiapkan PDF...' : `Cetak ${selectedPrintSessionIds.length} Presensi`}
+                </button>
+              </>
             )}
           </section>
+        </div>
+      )}
+
+      {editingSession && canManageAttendance && (
+        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/60 p-4">
+          <form onSubmit={handleSaveSessionEdit} className="max-h-[90vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900">Edit Presensi</h3>
+              <button type="button" onClick={() => setEditingSession(null)} aria-label="Tutup" className="rounded-lg p-2 text-slate-500"><XCircle className="h-5 w-5" /></button>
+            </div>
+            <label className="block text-[11px] font-bold text-slate-700">Nama presensi
+              <input required value={editSessionTitle} onChange={(event) => setEditSessionTitle(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium" />
+            </label>
+            <label className="block text-[11px] font-bold text-slate-700">Tanggal pelaksanaan
+              <input required type="date" value={editSessionDate} onChange={(event) => setEditSessionDate(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium" />
+            </label>
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="text-[11px] font-bold text-slate-700">Form yang diaktifkan</p>
+              <label className="flex items-center gap-2 text-xs text-slate-700">
+                <input type="checkbox" checked={editCollectRating} onChange={(event) => { setEditCollectRating(event.target.checked); if (!event.target.checked) setEditCollectEvaluation(false); }} />
+                Rating kegiatan
+              </label>
+              <label className="flex items-center gap-2 text-xs text-slate-700">
+                <input type="checkbox" checked={editCollectEvaluation} disabled={!editCollectRating} onChange={(event) => setEditCollectEvaluation(event.target.checked)} />
+                Evaluasi kegiatan
+              </label>
+            </div>
+            <button type="submit" disabled={isSavingSessionEdit || !editSessionTitle.trim() || !editSessionDate} className="w-full rounded-xl bg-[#e51c24] px-4 py-3 text-xs font-black text-white disabled:opacity-50">
+              {isSavingSessionEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+            </button>
+          </form>
         </div>
       )}
 
@@ -618,10 +803,14 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
           onClose={() => setShowEvaluationModal(false)}
           activeKegiatan={{ kegiatanId: activeSession.id, kegiatanNama: activeSession.title, tipe: activeSession.tipe, waktuPelaksanaan: activeSession.date, isRunning: true, isPresensiOpen: true }}
           currentUser={currentUser}
+          collectRating={activeSession.collectRating !== false}
+          collectEvaluation={activeSession.collectRating !== false && activeSession.collectEvaluation !== false}
           onSuccess={(evaluation) => {
-            setHasSubmittedEvaluation(true);
+            if (evaluation) {
+              setHasSubmittedEvaluation(true);
+              setMyEvaluations((previous) => [evaluation, ...previous.filter((item) => item.kegiatanId !== activeSession.id)]);
+            }
             setShowEvaluationModal(false);
-            setMyEvaluations((previous) => [evaluation, ...previous.filter((item) => item.kegiatanId !== activeSession.id)]);
             const attendanceRecord: AttendanceRecord = {
               id: `${activeSession.id}_${currentUser.uid}`,
               sessionId: activeSession.id,

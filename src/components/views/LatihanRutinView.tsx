@@ -385,7 +385,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   };
 
   const sessionEvaluations = evaluations.filter(item => item.kegiatanId === activeSession?.id);
-  const isPembina = /pembina/i.test(currentUser.jabatan || '');
+  const isPembina = currentUser.role === 'pembina';
   const canPrintHistory = currentUser.role === 'admin' || currentUser.role === 'dewan' || currentUser.isDewan === true || isPembina;
 
   const handlePrintAttendanceHistory = async (session: AttendanceSession) => {

@@ -314,13 +314,29 @@ export default function App() {
       setAllMembers(members || []);
       const latestUser = members?.find((member) => member.uid === user.uid);
       if (latestUser) {
-        setUser((current) => ({
-          ...current,
-          role: latestUser.role || current.role,
-          isDewan: latestUser.isDewan === true,
-          dewanJabatan: latestUser.dewanJabatan || '',
-          jabatan: latestUser.jabatan || current.jabatan
-        }));
+        setUser((current) => {
+          const nextRole = latestUser.role || current.role;
+          const nextIsDewan = latestUser.isDewan === true;
+          const nextDewanJabatan = latestUser.dewanJabatan || '';
+          const nextJabatan = latestUser.jabatan || current.jabatan;
+
+          // Realtime emits the row written by syncUserProfile. Returning the
+          // same state when these values are unchanged prevents a write loop.
+          if (
+            current.role === nextRole
+            && current.isDewan === nextIsDewan
+            && current.dewanJabatan === nextDewanJabatan
+            && current.jabatan === nextJabatan
+          ) return current;
+
+          return {
+            ...current,
+            role: nextRole,
+            isDewan: nextIsDewan,
+            dewanJabatan: nextDewanJabatan,
+            jabatan: nextJabatan
+          };
+        });
       }
     }, (error) => {
       console.error('Public member directory read failed:', error);

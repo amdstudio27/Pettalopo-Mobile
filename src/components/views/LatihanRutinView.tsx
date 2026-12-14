@@ -70,6 +70,22 @@ const PANGKALAN_COORDS = {
 
 const INDONESIAN_MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
+function toDateInputValue(value: string): string {
+  const iso = value.match(/^(20\\d{2})-(\\d{2})-(\\d{2})$/);
+  if (iso) return value;
+  const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const localized = value.match(/(\\d{1,2})(?:\\s*[-–]\\s*\\d{1,2})?\\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\\s+(20\\d{2})/i);
+  if (localized) {
+    const month = monthNames.findIndex((name) => name.toLowerCase() === localized[2].toLowerCase());
+    if (month >= 0) return `${localized[3]}-${String(month + 1).padStart(2, '0')}-${String(Number(localized[1])).padStart(2, '0')}`;
+  }
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime())) {
+    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+  }
+  return '';
+}
+
 function getProgramKerjaStartDate(item: ProgramKerjaItem): Date | null {
   const raw = item.waktuPelaksanaan || '';
   const monthPattern = INDONESIAN_MONTH_NAMES.join('|');
@@ -176,7 +192,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
   // 2. Subscribe to Records when active session exists
   useEffect(() => {
-    if (!activeSession) {
+    if (!activeSession || !['admin', 'dewan', 'pembina'].includes(currentUser.role)) {
       setRecords([]);
       return;
     }
@@ -197,13 +213,17 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, [activeSession?.id, refreshSequence]);
+  }, [activeSession?.id, currentUser.role, refreshSequence]);
 
   // Load evaluations and check this account's one-time submission for the active activity.
   useEffect(() => {
+    if (!['admin', 'dewan', 'pembina'].includes(currentUser.role)) {
+      setEvaluations([]);
+      return;
+    }
     const unsubscribe = subscribeToKegiatanEvaluations(setEvaluations);
     return () => { if (unsubscribe) unsubscribe(); };
-  }, [refreshSequence]);
+  }, [currentUser.role, refreshSequence]);
 
   useEffect(() => {
     let cancelled = false;
@@ -480,7 +500,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const beginEditSession = (session: AttendanceSession) => {
     setEditingSession(session);
     setEditSessionTitle(session.title);
-    setEditSessionDate(session.date);
+    setEditSessionDate(toDateInputValue(session.date));
     setEditCollectRating(session.collectRating !== false);
     setEditCollectEvaluation(session.collectRating !== false && session.collectEvaluation !== false);
     setOpenSessionMenuId(null);

@@ -22,6 +22,13 @@ export interface ActivityReportInput {
   attendanceRows?: ActivityAttendanceReportRow[];
   evaluationRows?: ActivityEvaluationReportRow[];
   unclassifiedCount?: number;
+  activities?: Array<{
+    activityTitle: string;
+    activityDate: string;
+    attendanceRows?: ActivityAttendanceReportRow[];
+    evaluationRows?: ActivityEvaluationReportRow[];
+    unclassifiedCount?: number;
+  }>;
 }
 
 const A4_WIDTH = 595.28;
@@ -117,8 +124,13 @@ export async function createActivityReportPdf(
   const [letterhead] = await output.embedPdf(template, [0]);
   const contentWidth = width - SIDE_MARGIN * 2;
   const heading = input.kind === 'attendance' ? 'DAFTAR HADIR' : 'EVALUASI KEGIATAN';
+  const reportItems = input.activities?.length ? input.activities.map((activity) => ({ ...input, ...activity })) : [input];
+  const totalPages = reportItems.length * 2;
+  let pageNumber = 0;
 
+  for (const report of reportItems) {
   for (const satuan of ['Putra', 'Putri'] as const) {
+    pageNumber += 1;
     const page = output.addPage([width, height]);
     page.drawPage(letterhead, {
       x: (width - letterheadWidth) / 2,
@@ -140,8 +152,8 @@ export async function createActivityReportPdf(
     y -= 26;
 
     const metadata = [
-      ['Kegiatan', input.activityTitle],
-      ['Hari/Tanggal', input.activityDate],
+      ['Kegiatan', report.activityTitle],
+      ['Hari/Tanggal', report.activityDate],
       ['Satuan', satuan],
     ];
     for (const [label, value] of metadata) {
@@ -163,10 +175,10 @@ export async function createActivityReportPdf(
     y -= 7;
 
     const rows = input.kind === 'attendance'
-      ? (input.attendanceRows || []).filter((row) => row.satuan === satuan).map((row, index) => [
+      ? (report.attendanceRows || []).filter((row) => row.satuan === satuan).map((row, index) => [
           String(index + 1), row.memberName, row.jabatan, row.sangga, row.attendanceDateTime,
         ])
-      : (input.evaluationRows || []).filter((row) => row.satuan === satuan).map((row, index) => [
+      : (report.evaluationRows || []).filter((row) => row.satuan === satuan).map((row, index) => [
           String(index + 1), row.memberName, row.evaluation,
         ]);
 
@@ -243,13 +255,13 @@ export async function createActivityReportPdf(
     while (estimateHeight(fontSize) > availableHeight && fontSize > 4.5) fontSize -= 0.25;
     drawTable(fontSize);
 
-    if (input.unclassifiedCount) {
+    if (report.unclassifiedCount) {
       page.drawText(
-        `Catatan: ${input.unclassifiedCount} data tidak dapat dikelompokkan karena satuan anggota tidak tersedia.`,
+        `Catatan: ${report.unclassifiedCount} data tidak dapat dikelompokkan karena satuan anggota tidak tersedia.`,
         { x: SIDE_MARGIN, y: BOTTOM_MARGIN - 12, size: 6.5, font: regular, color: BLACK },
       );
     }
-    page.drawText(`Halaman ${satuan === 'Putra' ? '1' : '2'} dari 2`, {
+    page.drawText(`Halaman ${pageNumber} dari ${totalPages}`, {
       x: width - SIDE_MARGIN - 58,
       y: 20,
       size: 7,
@@ -257,8 +269,9 @@ export async function createActivityReportPdf(
       color: BLACK,
     });
   }
+  }
 
-  output.setTitle(`${heading} - ${input.activityTitle}`);
+  output.setTitle(`${heading} - ${reportItems.length === 1 ? reportItems[0].activityTitle : reportItems.length + ' Presensi'}`);
   output.setAuthor('Pettalopo Mobile');
   output.setSubject(`Laporan resmi kegiatan ${input.activityTitle}`);
   return output.save();

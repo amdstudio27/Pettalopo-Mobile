@@ -139,6 +139,11 @@ const activityReportBase = {
 async function inspectActivityReport(bytes: Uint8Array, kind: 'attendance' | 'evaluation') {
   const document = await PDFDocument.load(bytes);
   assert.equal(document.getPageCount(), 2, kind + ': laporan harus selalu terdiri dari dua halaman Putra dan Putri');
+  for (const page of document.getPages()) {
+    const size = page.getSize();
+    assert.ok(Math.abs(size.width - 595.28) < 0.1, kind + ': lebar halaman harus A4');
+    assert.ok(Math.abs(size.height - 841.89) < 0.1, kind + ': tinggi halaman harus A4');
+  }
   const parsed = await pdfjsLib.getDocument({ data: bytes }).promise;
   const texts: string[] = [];
   for (let pageNumber = 1; pageNumber <= parsed.numPages; pageNumber += 1) {

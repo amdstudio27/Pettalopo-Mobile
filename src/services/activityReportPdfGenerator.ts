@@ -24,6 +24,8 @@ export interface ActivityReportInput {
   unclassifiedCount?: number;
 }
 
+const A4_WIDTH = 595.28;
+const A4_HEIGHT = 841.89;
 const SIDE_MARGIN = 2.5 * 72 / 2.54;
 const TOP_CONTENT = 144;
 const BOTTOM_MARGIN = 34;
@@ -106,13 +108,24 @@ export async function createActivityReportPdf(
     output.embedFont(StandardFonts.TimesRomanBold),
   ]);
   const sourcePage = template.getPage(0);
-  const { width, height } = sourcePage.getSize();
+  const sourceSize = sourcePage.getSize();
+  const width = A4_WIDTH;
+  const height = A4_HEIGHT;
+  const scale = Math.min(width / sourceSize.width, height / sourceSize.height);
+  const letterheadWidth = sourceSize.width * scale;
+  const letterheadHeight = sourceSize.height * scale;
+  const [letterhead] = await output.embedPdf(template, [0]);
   const contentWidth = width - SIDE_MARGIN * 2;
   const heading = input.kind === 'attendance' ? 'DAFTAR HADIR' : 'EVALUASI KEGIATAN';
 
   for (const satuan of ['Putra', 'Putri'] as const) {
-    const [letterheadPage] = await output.copyPages(template, [0]);
-    const page = output.addPage(letterheadPage);
+    const page = output.addPage([width, height]);
+    page.drawPage(letterhead, {
+      x: (width - letterheadWidth) / 2,
+      y: (height - letterheadHeight) / 2,
+      width: letterheadWidth,
+      height: letterheadHeight
+    });
     let y = height - TOP_CONTENT;
 
     const headingSize = 14;

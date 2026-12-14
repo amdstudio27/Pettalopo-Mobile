@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { Home, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw, Bell, Sun, Moon, ShieldCheck, CircleHelp, Users } from 'lucide-react';
+import { Home, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw, Bell, ShieldCheck, CircleHelp, Users } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
 
@@ -86,14 +86,6 @@ export default function App() {
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const [isUserManagementMode, setIsUserManagementMode] = useState(false);
   const quickMenuRef = useRef<HTMLDivElement | null>(null);
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try { return localStorage.getItem('pettalopo_theme') === 'dark'; } catch { return false; }
-  });
-
-  useEffect(() => {
-    try { localStorage.setItem('pettalopo_theme', isDarkMode ? 'dark' : 'light'); } catch {}
-  }, [isDarkMode]);
-
   useEffect(() => {
     if (!isQuickMenuOpen) return;
     const handleOutsidePointer = (event: PointerEvent) => {
@@ -163,7 +155,7 @@ export default function App() {
     : user.nama || 'Anggota Ambalan';
   const profileRole = isAdmin ? 'Admin' : user.role === 'dewan'
     ? user.dewanJabatan || 'Dewan Ambalan'
-    : user.jabatan && user.jabatan !== 'Pembina Gugus Depan' ? user.jabatan : 'Anggota Ambalan';
+    : user.role === 'pembina' ? 'Pembina' : user.jabatan && user.jabatan !== 'Pembina Gugus Depan' ? user.jabatan : 'Anggota Ambalan';
 
   useEffect(() => {
     setProfilePhotoFailed(false);
@@ -424,7 +416,7 @@ export default function App() {
       )}
       
       {/* Main Native App Container */}
-      <div className={`pettalopo-app-shell w-full max-w-[480px] mx-auto h-full min-h-0 overflow-hidden bg-white flex flex-col relative ${isDarkMode ? 'theme-dark' : ''}`} data-theme={isDarkMode ? 'dark' : 'light'}>
+      <div className="pettalopo-app-shell w-full max-w-[480px] mx-auto h-full min-h-0 overflow-hidden bg-white flex flex-col relative">
         
         <ApkUpdater />
 
@@ -453,11 +445,6 @@ export default function App() {
                 </button>
                 <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsNotificationsOpen(true); }}>
                   <Bell size={17} /><span>Notifikasi</span>
-                </button>
-                <button type="button" role="menuitem" aria-label={`Ubah tema, saat ini ${isDarkMode ? 'gelap' : 'terang'}`} onClick={() => setIsDarkMode((current) => !current)}>
-                  {isDarkMode ? <Moon size={17} /> : <Sun size={17} />}
-                  <span className="flex-1">Tema</span>
-                  <small className="pettalopo-theme-value">{isDarkMode ? 'Gelap' : 'Terang'}</small>
                 </button>
                 <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsUserManagementMode(false); navigateToMenu('keamanan_akun'); }}>
                   <ShieldCheck size={17} /><span>Keamanan dan Akun</span>
@@ -568,7 +555,7 @@ export default function App() {
           )}
 
           {activeMenu === 'presensi' && (
-            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} refreshSequence={refreshSequence} selectedKegiatan={selectedAttendanceActivity} canShareReports={user.role === 'dewan' || user.isDewan === true} onProgramKerjaCreated={(item) => setProgramKerjaList((current) => current.some((existing) => existing.id === item.id) ? current : [item, ...current])} onBack={navigateBack} onNavigateToProgramKerja={() => navigateToMenu('program_kerja')} />
+            <LatihanRutinView programKerjaList={programKerjaList} currentUser={user} allMembers={allMembers} isAdmin={isAdmin || user.role === 'dewan' || !!user.isDewan} refreshSequence={refreshSequence} selectedKegiatan={selectedAttendanceActivity} canShareReports={user.role === 'dewan' || user.isDewan === true} onBack={navigateBack} onNavigateToProgramKerja={() => navigateToMenu('program_kerja')} />
           )}
 
           {activeMenu === 'misi_pramuka' && (

@@ -3,6 +3,7 @@ import { UserAccount } from '../../types';
 import { ShiningAmbalanLogo } from '../common/ShiningAmbalanLogo';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
 import { supabase } from '../../lib/supabase';
+import { formatTitleCaseName } from '../../utils/formatTitleCaseName';
 import { Pencil } from 'lucide-react';
 
 interface AkunViewProps {
@@ -165,6 +166,7 @@ export const AkunView: React.FC<AkunViewProps> = ({
       const updatedUser = {
         ...user,
         ...form,
+        nama: formatTitleCaseName(form.nama || ''),
         tanggalLahir: form.tanggalLahir || '',
         ttl: form.tanggalLahir || form.ttl || '',
         foto: form.foto || photoUrl || '',

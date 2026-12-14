@@ -155,7 +155,7 @@ export default function App() {
     : user.nama || 'Anggota Ambalan';
   const profileRole = isAdmin ? 'Admin' : user.role === 'dewan'
     ? user.dewanJabatan || 'Dewan Ambalan'
-    : user.jabatan && user.jabatan !== 'Pembina Gugus Depan' ? user.jabatan : 'Anggota Ambalan';
+    : user.role === 'pembina' ? 'Pembina' : user.jabatan && user.jabatan !== 'Pembina Gugus Depan' ? user.jabatan : 'Anggota Ambalan';
 
   useEffect(() => {
     setProfilePhotoFailed(false);

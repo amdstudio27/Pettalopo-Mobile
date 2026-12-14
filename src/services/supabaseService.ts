@@ -479,6 +479,7 @@ export function subscribeToMyAttendanceRecords(userId: string, callback: (record
   };
   const initialize = async () => {
     const { data: sessionData } = await supabase.auth.getSession();
+    if (!active) return;
     const effectiveUserId = sessionData.session?.user.id || userId;
     if (!effectiveUserId) { if (active) callback([]); return; }
     channel = liveChannel('my-attendance-records')
@@ -518,6 +519,7 @@ export function subscribeToMyKegiatanEvaluations(userId: string, callback: (eval
   };
   const initialize = async () => {
     const { data: sessionData } = await supabase.auth.getSession();
+    if (!active) return;
     const effectiveUserId = sessionData.session?.user.id || userId;
     if (!effectiveUserId) { if (active) callback([]); return; }
     channel = liveChannel('my-kegiatan-evaluations')

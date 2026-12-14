@@ -160,7 +160,7 @@ export default function App() {
   const profileName = user.nama && !['Anggota Ambalan', 'Tamu Ambalan'].includes(user.nama)
     ? user.nama
     : user.nama || 'Anggota Ambalan';
-  const profileRole = isAdmin ? 'Pembina / Admin' : user.role === 'dewan'
+  const profileRole = isAdmin ? 'Admin' : user.role === 'dewan'
     ? user.dewanJabatan || 'Dewan Ambalan'
     : user.jabatan && user.jabatan !== 'Pembina Gugus Depan' ? user.jabatan : 'Anggota Ambalan';
 
@@ -591,6 +591,7 @@ export default function App() {
             <KeamananAkunView
               email={user.email || ''}
               userId={user.uid || ''}
+              isAdmin={isAdmin}
               onBack={navigateBack}
               onLogout={handleLogout}
             />

@@ -1,15 +1,25 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ShieldCheck, Mail, KeyRound, LogOut, LoaderCircle, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Mail, KeyRound, LogOut, LoaderCircle, CheckCircle2, AlertCircle, Users, Trash2, RefreshCw } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+
+type ManagedMember = {
+  id: string;
+  email: string;
+  full_name: string;
+  member_status: string;
+  role: string;
+  created_at: string;
+};
 
 type Props = {
   email: string;
   userId: string;
+  isAdmin: boolean;
   onBack: () => void;
   onLogout: () => void | Promise<void>;
 };
 
-export const KeamananAkunView: React.FC<Props> = ({ email, userId, onBack, onLogout }) => {
+export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, onBack, onLogout }) => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -17,6 +27,56 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, onBack, onLog
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
+  const [showUserManagement, setShowUserManagement] = useState(false);
+  const [managedUsers, setManagedUsers] = useState<ManagedMember[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
+  const [usersError, setUsersError] = useState('');
+  const [usersMessage, setUsersMessage] = useState('');
+
+  const loadManagedUsers = async () => {
+    if (!isAdmin) return;
+    setUsersLoading(true);
+    setUsersError('');
+    setUsersMessage('');
+    try {
+      const { data, error: queryError } = await supabase
+        .from('member_profiles')
+        .select('id,email,full_name,member_status,role,created_at')
+        .order('created_at', { ascending: false });
+      if (queryError) throw queryError;
+      setManagedUsers((data || []) as ManagedMember[]);
+    } catch (reason: any) {
+      setUsersError(reason?.message || 'Daftar akun gagal dimuat.');
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const handleDeleteManagedUser = async (member: ManagedMember) => {
+    if (!isAdmin || member.id === userId || member.role === 'admin') return;
+    const confirmed = window.confirm(
+      `Hapus akun ${member.email}? Akun tidak dapat digunakan lagi, tetapi riwayat presensi, evaluasi, dan chat tetap dipertahankan. Email yang sama dapat mendaftar kembali.`
+    );
+    if (!confirmed) return;
+
+    setDeletingUserId(member.id);
+    setUsersError('');
+    setUsersMessage('');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('admin-delete-user', {
+        body: { userId: member.id }
+      });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      setManagedUsers((current) => current.filter((item) => item.id !== member.id));
+      setUsersMessage(`Akun ${member.email} berhasil dihapus. Riwayat tetap tersimpan.`);
+    } catch (reason: any) {
+      setUsersError(reason?.message || 'Akun gagal dihapus.');
+    } finally {
+      setDeletingUserId(null);
+    }
+  };
 
   const handleForgotPassword = async () => {
     setError('');
@@ -123,6 +183,75 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, onBack, onLog
           </div>
         </div>
       </section>
+
+      {isAdmin && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !showUserManagement;
+              setShowUserManagement(next);
+              if (next) void loadManagedUsers();
+            }}
+            aria-expanded={showUserManagement}
+            className="flex w-full items-center gap-3 text-left"
+          >
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-700"><Users size={18} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-extrabold text-slate-900">Kelola User</span>
+              <span className="mt-0.5 block text-[11px] text-slate-500">Lihat dan hapus akun anggota. Khusus Admin Utama.</span>
+            </span>
+            <span className="text-xs font-bold text-[#c8202b]">{showUserManagement ? 'Tutup' : 'Buka'}</span>
+          </button>
+
+          {showUserManagement && (
+            <div className="space-y-3 border-t border-slate-100 pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-slate-700">Daftar akun terdaftar</p>
+                <button type="button" onClick={() => void loadManagedUsers()} disabled={usersLoading} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-2 text-[11px] font-semibold text-slate-700 disabled:opacity-50">
+                  <RefreshCw size={13} className={usersLoading ? 'animate-spin' : ''} /> Muat ulang
+                </button>
+              </div>
+              {usersError && <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">{usersError}</p>}
+              {usersMessage && <p role="status" className="rounded-lg bg-green-50 p-2.5 text-xs text-green-700">{usersMessage}</p>}
+              {usersLoading ? (
+                <p className="py-5 text-center text-xs text-slate-500">Memuat daftar akun...</p>
+              ) : managedUsers.length === 0 ? (
+                <p className="py-5 text-center text-xs text-slate-500">Belum ada akun yang dapat ditampilkan.</p>
+              ) : (
+                <div className="space-y-2">
+                  {managedUsers.map((member) => (
+                    <article key={member.id} className="rounded-xl border border-slate-200 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-bold text-slate-900">{member.full_name || 'Nama belum diisi'}</p>
+                          <p className="mt-0.5 break-all text-[11px] text-slate-500">{member.email}</p>
+                          <p className="mt-1 text-[10px] text-slate-500">
+                            {member.role === 'admin' ? 'Admin' : member.role === 'dewan' ? 'Dewan' : 'Anggota'}
+                            {' • '}
+                            {member.member_status === 'active' ? 'Aktif' : member.member_status === 'pending' ? 'Menunggu persetujuan' : member.member_status === 'rejected' ? 'Ditolak' : member.member_status === 'suspended' ? 'Ditangguhkan' : 'Tidak aktif'}
+                          </p>
+                        </div>
+                        {member.role !== 'admin' && member.id !== userId && (
+                          <button
+                            type="button"
+                            disabled={deletingUserId !== null}
+                            onClick={() => void handleDeleteManagedUser(member)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-200 px-2.5 py-2 text-[10px] font-bold text-red-700 disabled:opacity-50"
+                          >
+                            {deletingUserId === member.id ? <LoaderCircle size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="space-y-3">
         <div>

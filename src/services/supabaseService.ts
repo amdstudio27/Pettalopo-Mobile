@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { formatTitleCaseName } from '../utils/formatTitleCaseName';
 import {
   ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount,
   ChatMessage, ActiveKegiatanSession, KegiatanEvaluation, AmbalanNotificationItem
@@ -151,7 +152,7 @@ export async function deleteProgramKerjaItem(id: string): Promise<void> {
 export async function syncUserProfile(user: UserAccount): Promise<void> {
   if (!user.uid) return;
   const safe = {
-    uid: user.uid, nama: user.nama || '', nama_lengkap: user.nama || '',
+    uid: user.uid, nama: formatTitleCaseName(user.nama || ''), nama_lengkap: formatTitleCaseName(user.nama || ''),
     gudep: user.gudep || '', satuan: user.satuan || '', tingkat: user.tingkat || '',
     sangga: user.sangga || '', jabatan: user.jabatan || '',
     foto: user.foto || '', foto_url: user.foto || ''
@@ -159,7 +160,7 @@ export async function syncUserProfile(user: UserAccount): Promise<void> {
   const { error } = await supabase.from('public_members').upsert(safe);
   if (error) throw error;
   const { error: profileError } = await supabase.from('member_profiles').update({
-    profile_data: { ...user }, full_name: user.nama || ''
+    profile_data: { ...user, nama: formatTitleCaseName(user.nama || '') }, full_name: formatTitleCaseName(user.nama || '')
   }).eq('id', user.uid);
   if (profileError) throw profileError;
 }
@@ -452,6 +453,30 @@ export function subscribeToMyKegiatanEvaluations(userId: string, callback: (eval
     isActive = false;
     void supabase.removeChannel(channel);
   };
+}
+
+export async function activateAdhocAttendanceSession(input: { id: string; title: string; date: string }): Promise<AttendanceSession> {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  const userId = authData.user?.id;
+  if (!userId) throw new Error('Silakan masuk terlebih dahulu.');
+  const session: AttendanceSession = {
+    id: input.id,
+    title: input.title,
+    date: input.date,
+    isOpen: true,
+    openedAt: new Date().toISOString(),
+    openedBy: userId,
+    tipe: 'Kegiatan'
+  };
+  const { error } = await supabase.from('attendance_sessions').upsert({
+    id: session.id,
+    payload: session,
+    is_open: true,
+    opened_by: userId
+  });
+  if (error) throw error;
+  return session;
 }
 
 export async function activateAttendanceSessionForProgramKerja(item: ProgramKerjaItem): Promise<AttendanceSession> {

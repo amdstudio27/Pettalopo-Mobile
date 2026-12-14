@@ -13,7 +13,7 @@ const mapMember = (row: any): UserAccount => ({
   username: row.email?.split('@')[0] || row.uid,
   email: row.email || '',
   nama: row.nama || row.nama_lengkap || 'Anggota Ambalan',
-  role: row.role === 'admin' ? 'admin' : row.role === 'dewan' || row.is_dewan ? 'dewan' : 'anggota',
+  role: row.role === 'admin' ? 'admin' : row.role === 'dewan' || row.is_dewan ? 'dewan' : row.role === 'pembina' ? 'pembina' : 'anggota',
   isDewan: row.is_dewan === true,
   dewanJabatan: row.dewan_jabatan || '',
   gudep: row.gudep || '10-035',
@@ -152,7 +152,7 @@ export async function deleteProgramKerjaItem(id: string): Promise<void> {
 export async function syncUserProfile(user: UserAccount): Promise<void> {
   if (!user.uid) return;
   const safe = {
-    uid: user.uid, nama: formatTitleCaseName(user.nama || ''), nama_lengkap: formatTitleCaseName(user.nama || ''),
+    uid: user.uid, nama: formatTitleCaseName(user.nama || ''), nama_lengkap: formatTitleCaseName(user.nama || ''), role: user.role === 'pembina' ? 'pembina' : user.role === 'dewan' ? 'dewan' : user.role === 'admin' ? 'admin' : 'anggota',
     gudep: user.gudep || '', satuan: user.satuan || '', tingkat: user.tingkat || '',
     sangga: user.sangga || '', jabatan: user.jabatan || '',
     foto: user.foto || '', foto_url: user.foto || ''
@@ -179,7 +179,7 @@ export async function fetchUserProfile(uid: string): Promise<UserAccount | null>
   const { data: directory } = await supabase.from('public_members').select('*').eq('uid', uid).maybeSingle();
   return { ...mapMember({ ...(directory || {}), uid, email: profile.email, nia: profile.nia, created_at: profile.created_at }),
     ...(profile.profile_data || {}), uid, email: profile.email, nama: directory?.nama || profile.full_name,
-    role: profile.role === 'admin' ? 'admin' : profile.role === 'dewan' ? 'dewan' : 'anggota',
+    role: profile.role === 'admin' ? 'admin' : profile.role === 'dewan' ? 'dewan' : profile.role === 'pembina' ? 'pembina' : 'anggota',
     nomorKta: profile.nia || ''
   };
 }

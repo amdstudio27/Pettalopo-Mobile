@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, ShieldCheck, Mail, KeyRound, LogOut, LoaderCircle, CheckCircle2, AlertCircle, Users, Trash2, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Mail, KeyRound, LogOut, LoaderCircle, CheckCircle2, AlertCircle, Trash2, RefreshCw } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 type ManagedMember = {

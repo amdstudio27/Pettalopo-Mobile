@@ -112,7 +112,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
       username: user.email?.split('@')[0] || user.id,
       email: user.email || '',
       nama: formatTitleCaseName(directory?.nama || profile.full_name || user.email?.split('@')[0] || 'Anggota'),
-      role: profile.role === 'admin' ? 'admin' : profile.role === 'dewan' ? 'dewan' : 'anggota',
+      role: profile.role === 'admin' ? 'admin' : profile.role === 'dewan' ? 'dewan' : profile.role === 'pembina' ? 'pembina' : 'anggota',
       isDewan: directory?.is_dewan === true,
       dewanJabatan: directory?.dewan_jabatan || '',
       gudep: directory?.gudep || extra.gudep || '10-035',

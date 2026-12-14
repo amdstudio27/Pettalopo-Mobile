@@ -514,7 +514,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       const updated: AttendanceSession = {
         ...editingSession,
         title: editSessionTitle.trim(),
-        date: new Date(`${editSessionDate}T12:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+        date: editSessionDate === toDateInputValue(editingSession.date)
+          ? editingSession.date
+          : new Date(`${editSessionDate}T12:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
         collectRating: editCollectRating,
         collectEvaluation: editCollectRating && editCollectEvaluation
       };

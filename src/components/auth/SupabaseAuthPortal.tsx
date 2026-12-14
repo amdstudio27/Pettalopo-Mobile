@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../../lib/supabase';
+import { formatTitleCaseName } from '../../utils/formatTitleCaseName';
 import { UserAccount } from '../../types';
 import { LOGO_IMAGE_PATH } from '../../data/scoutData';
 
@@ -110,7 +111,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
       uid: user.id,
       username: user.email?.split('@')[0] || user.id,
       email: user.email || '',
-      nama: directory?.nama || profile.full_name || user.email?.split('@')[0] || 'Anggota',
+      nama: formatTitleCaseName(directory?.nama || profile.full_name || user.email?.split('@')[0] || 'Anggota'),
       role: profile.role === 'admin' ? 'admin' : profile.role === 'dewan' ? 'dewan' : 'anggota',
       isDewan: directory?.is_dewan === true,
       dewanJabatan: directory?.dewan_jabatan || '',
@@ -167,7 +168,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
         password,
         options: {
           data: {
-            full_name: fullName.trim(),
+            full_name: formatTitleCaseName(fullName),
             nomorWhatsApp: phone.trim(),
             tempatLahir: placeOfBirth.trim(),
             tanggalLahir: birthDate,
@@ -367,7 +368,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
             </div>
             <form onSubmit={mode === 'login' ? handleLogin : mode === 'register' ? handleRegister : handleReset} className="space-y-3">
               {mode === 'register' && <>
-                <input value={fullName} onChange={e => setFullName(e.target.value)} required placeholder="Nama lengkap" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
+                <input value={fullName} onChange={e => setFullName(e.target.value)} onBlur={() => setFullName(formatTitleCaseName(fullName))} required placeholder="Nama lengkap" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
                 <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} required placeholder="Nomor WhatsApp aktif" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
                 <div className="grid grid-cols-2 gap-2">
                   <input value={placeOfBirth} onChange={e => setPlaceOfBirth(e.target.value)} required placeholder="Tempat lahir" className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm" />

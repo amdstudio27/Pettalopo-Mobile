@@ -9,6 +9,8 @@ type ManagedMember = {
   member_status: string;
   role: string;
   created_at: string;
+  member_type?: string;
+  profile_data?: Record<string, any>;
 };
 
 type Props = {
@@ -31,6 +33,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
   const [managedUsers, setManagedUsers] = useState<ManagedMember[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
+  const [approvingMemberId, setApprovingMemberId] = useState<string | null>(null);
   const [usersError, setUsersError] = useState('');
   const [usersMessage, setUsersMessage] = useState('');
 
@@ -42,7 +45,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
     try {
       const { data, error: queryError } = await supabase
         .from('member_profiles')
-        .select('id,email,full_name,member_status,role,created_at')
+        .select('id,email,full_name,member_status,role,member_type,profile_data,created_at')
         .order('created_at', { ascending: false });
       if (queryError) throw queryError;
       setManagedUsers((data || []) as ManagedMember[]);
@@ -56,6 +59,37 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
   useEffect(() => {
     if (mode === 'users' && isAdmin) void loadManagedUsers();
   }, [mode, isAdmin]);
+
+  const handleApproveManagedUser = async (member: ManagedMember) => {
+    if (!isAdmin || member.member_status !== 'pending') return;
+    setApprovingMemberId(member.id);
+    setUsersError('');
+    setUsersMessage('');
+    try {
+      const { data: adminData, error: adminError } = await supabase.auth.getUser();
+      if (adminError) throw adminError;
+      if (!adminData.user?.id || adminData.user.id !== userId) throw new Error('Sesi Admin tidak valid.');
+      const { data, error: updateError } = await supabase
+        .from('member_profiles')
+        .update({
+          member_status: 'active',
+          approved_at: new Date().toISOString(),
+          approved_by: userId
+        })
+        .eq('id', member.id)
+        .eq('member_status', 'pending')
+        .select('id')
+        .maybeSingle();
+      if (updateError) throw updateError;
+      if (!data) throw new Error('Status pendaftar berubah atau persetujuan tidak diizinkan. Muat ulang daftar.');
+      setManagedUsers((current) => current.map((item) => item.id === member.id ? { ...item, member_status: 'active' } : item));
+      setUsersMessage(`Pendaftaran ${member.email} disetujui. Akun dapat digunakan untuk masuk.`);
+    } catch (reason: any) {
+      setUsersError(reason?.message || 'Persetujuan gagal disimpan.');
+    } finally {
+      setApprovingMemberId(null);
+    }
+  };
 
   const handleDeleteManagedUser = async (member: ManagedMember) => {
     if (!isAdmin || member.id === userId || member.role === 'admin') return;
@@ -219,7 +253,29 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
                             {' • '}
                             {member.member_status === 'active' ? 'Aktif' : member.member_status === 'pending' ? 'Menunggu persetujuan' : member.member_status === 'rejected' ? 'Ditolak' : member.member_status === 'suspended' ? 'Ditangguhkan' : 'Tidak aktif'}
                           </p>
+                          {member.member_status === 'pending' && (
+                            <div className="mt-2 grid grid-cols-2 gap-1 text-[10px] text-slate-500">
+                              <span>WhatsApp: {member.profile_data?.nomorWhatsApp || member.profile_data?.nomorWA || '-'}</span>
+                              <span>Jenis: {member.member_type === 'purna_ambalan' ? 'Purna Ambalan' : 'Anggota Ambalan'}</span>
+                              <span>Tempat lahir: {member.profile_data?.tempatLahir || '-'}</span>
+                              <span>Tanggal lahir: {member.profile_data?.tanggalLahir || '-'}</span>
+                              <span>Gudep: {member.profile_data?.gudep || '-'}</span>
+                              <span>Satuan: {member.profile_data?.satuan || '-'}</span>
+                              <span>Sangga: {member.profile_data?.sangga || '-'}</span>
+                              <span className="col-span-2">Alamat: {member.profile_data?.alamat || '-'}</span>
+                            </div>
+                          )}
                         </div>
+                        {member.member_status === 'pending' && (
+                          <button
+                            type="button"
+                            disabled={approvingMemberId !== null}
+                            onClick={() => void handleApproveManagedUser(member)}
+                            className="mt-2 w-full rounded-xl bg-emerald-600 px-3 py-2.5 text-[11px] font-bold text-white disabled:opacity-50"
+                          >
+                            {approvingMemberId === member.id ? 'Menyetujui...' : 'Setujui Pendaftaran'}
+                          </button>
+                        )}
                         {member.role !== 'admin' && member.id !== userId && (
                           <button
                             type="button"

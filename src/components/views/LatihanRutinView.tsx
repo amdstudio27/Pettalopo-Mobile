@@ -624,7 +624,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     <div className="space-y-4 pb-24 font-sans">
       <MenuHeaderCard
         title="Presensi"
-        subtitle="Isi rating dan evaluasi kegiatan"
+        subtitle="Isi presensi kegiatan"
         onBack={onBack || (() => {})}
         actionRight={canPrintHistory ? (
           <button type="button" onClick={() => { setShowAttendanceHistory(true); setHistoryError(''); }} aria-label="Riwayat dan cetak presensi" title="Riwayat dan cetak presensi" className="grid h-10 w-10 place-items-center rounded-full text-white">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowLeft, ShieldCheck, Mail, KeyRound, LogOut, LoaderCircle, CheckCircle2, AlertCircle, Users, Trash2, RefreshCw } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
@@ -15,11 +15,12 @@ type Props = {
   email: string;
   userId: string;
   isAdmin: boolean;
+  mode?: 'security' | 'users';
   onBack: () => void;
   onLogout: () => void | Promise<void>;
 };
 
-export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, onBack, onLogout }) => {
+export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode = 'security', onBack, onLogout }) => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -27,7 +28,6 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, onBa
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
-  const [showUserManagement, setShowUserManagement] = useState(false);
   const [managedUsers, setManagedUsers] = useState<ManagedMember[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
@@ -52,6 +52,10 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, onBa
       setUsersLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (mode === 'users' && isAdmin) void loadManagedUsers();
+  }, [mode, isAdmin]);
 
   const handleDeleteManagedUser = async (member: ManagedMember) => {
     if (!isAdmin || member.id === userId || member.role === 'admin') return;
@@ -162,11 +166,12 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, onBa
           <ArrowLeft size={21} />
         </button>
         <div className="min-w-0">
-          <h1 className="text-sm font-extrabold text-slate-900">Keamanan dan Akun</h1>
-          <p className="text-[11px] text-slate-500">Email dan kata sandi akun</p>
+          <h1 className="text-sm font-extrabold text-slate-900">{mode === 'users' ? 'Kelola User' : 'Keamanan dan Akun'}</h1>
+          <p className="text-[11px] text-slate-500">{mode === 'users' ? 'Daftar akun dan pengelolaan anggota' : 'Email dan kata sandi akun'}</p>
         </div>
       </header>
 
+      {mode === 'security' && (
       <section className="space-y-3">
         <div className="flex items-center gap-3 border-b border-slate-100 py-3">
           <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600"><Mail size={18} /></span>
@@ -183,29 +188,12 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, onBa
           </div>
         </div>
       </section>
+      )}
 
-      {isAdmin && (
+      {mode === 'users' && isAdmin && (
         <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-          <button
-            type="button"
-            onClick={() => {
-              const next = !showUserManagement;
-              setShowUserManagement(next);
-              if (next) void loadManagedUsers();
-            }}
-            aria-expanded={showUserManagement}
-            className="flex w-full items-center gap-3 text-left"
-          >
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-700"><Users size={18} /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-extrabold text-slate-900">Kelola User</span>
-              <span className="mt-0.5 block text-[11px] text-slate-500">Lihat dan hapus akun anggota. Khusus Admin Utama.</span>
-            </span>
-            <span className="text-xs font-bold text-[#c8202b]">{showUserManagement ? 'Tutup' : 'Buka'}</span>
-          </button>
+          <div className="space-y-3">
 
-          {showUserManagement && (
-            <div className="space-y-3 border-t border-slate-100 pt-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-slate-700">Daftar akun terdaftar</p>
                 <button type="button" onClick={() => void loadManagedUsers()} disabled={usersLoading} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-2 text-[11px] font-semibold text-slate-700 disabled:opacity-50">
@@ -249,10 +237,10 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, onBa
                 </div>
               )}
             </div>
-          )}
         </section>
       )}
 
+      {mode === 'security' && (
       <section className="space-y-3">
         <div>
           <h2 className="text-sm font-extrabold text-slate-900">Ubah Kata Sandi</h2>
@@ -288,6 +276,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, onBa
         </button>
       </div>
       <p className="flex items-center gap-2 text-[10px] leading-relaxed text-slate-400"><ShieldCheck size={14} />Kata sandi tidak ditampilkan dan tidak disimpan di perangkat.</p>
+      )}
     </div>
   );
 };

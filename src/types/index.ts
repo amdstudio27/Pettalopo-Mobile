@@ -149,7 +149,7 @@ export interface MateriBelajar {
   penulis: string;
 }
 
-export type UserRole = 'admin' | 'dewan' | 'anggota';
+export type UserRole = 'admin' | 'dewan' | 'pembina' | 'anggota';
 
 export interface UserAccount {
   uid?: string;

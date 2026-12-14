@@ -241,6 +241,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
       )}
 
       {mode === 'security' && (
+      <>
       <section className="space-y-3">
         <div>
           <h2 className="text-sm font-extrabold text-slate-900">Ubah Kata Sandi</h2>
@@ -276,6 +277,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
         </button>
       </div>
       <p className="flex items-center gap-2 text-[10px] leading-relaxed text-slate-400"><ShieldCheck size={14} />Kata sandi tidak ditampilkan dan tidak disimpan di perangkat.</p>
+      </>
       )}
     </div>
   );

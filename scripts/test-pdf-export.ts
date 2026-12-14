@@ -188,3 +188,37 @@ assert.ok(evaluationReportTexts[1].includes('Siti Putri') && evaluationReportTex
 assert.ok(!evaluationReportTexts[1].includes('Andi Putra'), 'Evaluasi Putra tidak boleh tercampur pada halaman kedua');
 assert.ok(evaluationReportTexts[0].includes('Nama Lengkap') && evaluationReportTexts[0].includes('Evaluasi'), 'Evaluasi wajib memiliki kolom Nama Lengkap dan Evaluasi');
 console.log('PASS Uji PDF evaluasi: kop surat, metadata kegiatan, tabel, dan pemisahan Putra/Putri dua halaman.');
+const combinedAttendanceBytes = await createActivityReportPdf({
+  kind: 'attendance',
+  activityTitle: 'Daftar Hadir Terpilih',
+  activityDate: '-',
+  activities: [
+    {
+      activityTitle: 'Rapat Dewan Ambalan',
+      activityDate: 'Senin, 14 Desember 2026',
+      attendanceRows: [
+        { memberName: 'Anggota Rapat', jabatan: 'Pradana', sangga: 'Perintis', attendanceDateTime: '14 Desember 2026, 08.00 WITA', satuan: 'Putra' },
+      ],
+    },
+    {
+      activityTitle: 'Rapat Sangga',
+      activityDate: 'Selasa, 15 Desember 2026',
+      attendanceRows: [
+        { memberName: 'Anggota Sangga', jabatan: 'Anggota', sangga: 'Pelaksana', attendanceDateTime: '15 Desember 2026, 09.00 WITA', satuan: 'Putri' },
+      ],
+    },
+  ],
+}, loadTestAsset);
+const combinedAttendanceDocument = await PDFDocument.load(combinedAttendanceBytes);
+assert.equal(combinedAttendanceDocument.getPageCount(), 4, 'Dua presensi terpilih harus digabung menjadi satu PDF empat halaman');
+const combinedAttendanceParsed = await pdfjsLib.getDocument({ data: combinedAttendanceBytes }).promise;
+const combinedAttendanceTexts: string[] = [];
+for (let pageNumber = 1; pageNumber <= combinedAttendanceParsed.numPages; pageNumber += 1) {
+  const page = await combinedAttendanceParsed.getPage(pageNumber);
+  const content = await page.getTextContent();
+  combinedAttendanceTexts.push(content.items.map((item) => ('str' in item ? item.str : '')).join(' '));
+}
+assert.ok(combinedAttendanceTexts[0].includes('Rapat Dewan Ambalan') && combinedAttendanceTexts[1].includes('Rapat Dewan Ambalan'), 'Presensi pertama harus memiliki halaman Putra dan Putri');
+assert.ok(combinedAttendanceTexts[2].includes('Rapat Sangga') && combinedAttendanceTexts[3].includes('Rapat Sangga'), 'Presensi kedua harus memiliki halaman Putra dan Putri');
+assert.ok(combinedAttendanceTexts.every((text) => text.includes('GERAKAN PRAMUKA')), 'Setiap halaman PDF gabungan harus memiliki kop surat');
+console.log('PASS Uji PDF gabungan: beberapa presensi tercetak dalam satu berkas dengan halaman Putra/Putri masing-masing.');

@@ -274,7 +274,7 @@ export default function App() {
     localStorage.removeItem('ambalan_user_account_v3');
   }, []);
 
-  // Sync safe profile fields only after Supabase confirms the active session.
+  // Sync once when the authenticated identity changes, not on every profile state update.
   useEffect(() => {
     if (!user.uid) return;
     void supabase.auth.getSession().then(({ data }) => {
@@ -283,7 +283,7 @@ export default function App() {
         console.error('Authenticated profile sync failed:', error);
       });
     });
-  }, [user]);
+  }, [user.uid]);
 
   // Persist program kerja locally
   useEffect(() => {
@@ -307,7 +307,7 @@ export default function App() {
       const latestUser = members?.find((member) => member.uid === user.uid);
       if (latestUser) {
         setUser((current) => {
-          const nextRole = latestUser.role || current.role;
+          const nextRole = current.role === 'pembina' && latestUser.role === 'anggota' ? 'pembina' : latestUser.role || current.role;
           const nextIsDewan = latestUser.isDewan === true;
           const nextDewanJabatan = latestUser.dewanJabatan || '';
           const nextJabatan = latestUser.jabatan || current.jabatan;

@@ -1,6 +1,8 @@
 name: Deploy Pettalopo Mobile Preview to GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

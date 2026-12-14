@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { UserAccount, ActiveKegiatanSession, KegiatanEvaluation, AttendanceRecord } from '../../types';
+import { UserAccount, ActiveKegiatanSession, KegiatanEvaluation } from '../../types';
 import { recordAttendanceAsPresent, saveKegiatanEvaluation } from '../../services/supabaseService';
 
 interface PresensiKegiatanModalProps {
@@ -17,32 +17,27 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   currentUser,
   onSuccess
 }) => {
-  const [attendanceStatus, setAttendanceStatus] = useState<AttendanceRecord['status']>('Hadir');
-  const [rating, setRating] = useState<number>(5);
-  const [sifatEvaluasi, setSifatEvaluasi] = useState<'biasa' | 'rahasia'>('biasa');
-  const [yangDipertahankan, setYangDipertahankan] = useState('');
-  const [yangDiperbaiki, setYangDiperbaiki] = useState('');
-  const [masukan, setMasukan] = useState('');
+  const [rating, setRating] = useState<number>(0);
+  const [evaluationText, setEvaluationText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!yangDipertahankan.trim() || !yangDiperbaiki.trim()) {
-      setErrorMessage('Dua kolom evaluasi wajib diisi.');
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (rating < 1 || rating > 5) {
+      setErrorMessage('Pilih rating kegiatan terlebih dahulu.');
       return;
     }
-    if (rating < 1 || rating > 5) {
-      setErrorMessage('Rating kegiatan wajib dipilih.');
+    if (!evaluationText.trim()) {
+      setErrorMessage('Evaluasi kegiatan wajib diisi.');
       return;
     }
 
     setErrorMessage('');
     setIsSubmitting(true);
-
     try {
       const now = new Date();
       const nowTime = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -53,7 +48,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
         sangga: currentUser.sangga,
         gudep: currentUser.gudep,
         memberName: currentUser.nama,
-        status: attendanceStatus,
+        status: 'Hadir',
         metode: 'manual',
         timestamp: nowTime,
         submittedBy: 'self'
@@ -66,15 +61,15 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
         kegiatanTipe: activeKegiatan.tipe,
         memberUid: currentUser.uid || currentUser.username,
         memberName: currentUser.nama,
-        sifatEvaluasi,
+        sifatEvaluasi: 'biasa',
         satuan: currentUser.satuan || 'Putra',
         sangga: currentUser.sangga || 'Perintis',
         tingkat: currentUser.tingkat || 'Penegak Bantara',
-        statusKehadiran: attendanceStatus,
+        statusKehadiran: 'Hadir',
         rating,
-        kelebihan: yangDipertahankan.trim(),
-        kekurangan: yangDiperbaiki.trim(),
-        masukan: masukan.trim(),
+        kelebihan: '',
+        kekurangan: '',
+        masukan: evaluationText.trim(),
         submittedAt: nowTime + ' WITA',
         timestamp: now.getTime()
       };
@@ -87,21 +82,21 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
         onSuccess?.(evaluationRecord);
         onClose();
       }, 900);
-    } catch (err) {
-      console.error('Gagal menyimpan presensi dan evaluasi:', err);
+    } catch (error) {
+      console.error('Gagal menyimpan presensi dan evaluasi:', error);
       setIsSubmitting(false);
       setErrorMessage('Presensi gagal dikirim. Periksa koneksi lalu coba kembali.');
     }
   };
 
-  const getRatingLabel = (val: number) => {
-    switch (val) {
+  const getRatingLabel = (value: number) => {
+    switch (value) {
       case 1: return 'Tidak bagus';
       case 2: return 'Kurang bagus';
       case 3: return 'Cukup bagus';
       case 4: return 'Bagus';
       case 5: return 'Sangat bagus';
-      default: return '';
+      default: return 'Pilih rating';
     }
   };
 
@@ -118,27 +113,18 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
             <p className="text-xs text-slate-500 font-medium truncate mt-0.5">{activeKegiatan.kegiatanNama}</p>
             <p className="text-[11px] text-slate-500 mt-1">{activeKegiatan.waktuPelaksanaan}</p>
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-bold">✕</button>
+          <button type="button" onClick={onClose} className="p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-bold" aria-label="Tutup">✕</button>
         </div>
 
         {successMessage ? (
           <div className="py-8 text-center space-y-2">
             <span className="text-4xl block">✓</span>
             <h4 className="text-sm font-black text-slate-900">Presensi berhasil dikirim</h4>
-            <p className="text-xs text-slate-600">Kehadiran dan evaluasi tersimpan. Kegiatan dipindahkan ke Kegiatan Selesai.</p>
+            <p className="text-xs text-slate-600">Rating dan evaluasi tersimpan dengan nama Anda.</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto pr-1 text-xs">
             {errorMessage && <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 font-medium">⚠️ {errorMessage}</div>}
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Status kehadiran *</label>
-              <select required value={attendanceStatus} onChange={(e) => setAttendanceStatus(e.target.value as AttendanceRecord['status'])} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800">
-                <option value="Hadir">Hadir</option>
-                <option value="Sakit">Sakit</option>
-                <option value="Izin">Izin</option>
-              </select>
-            </div>
 
             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
               <div className="flex items-center justify-between">
@@ -148,37 +134,19 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
               <div className="flex items-center justify-center gap-2 py-1">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button key={star} type="button" onClick={() => setRating(star)} className="text-2xl transition-transform active:scale-125 hover:scale-110 focus:outline-none" title={`${star} Bintang`} aria-label={`Beri rating ${star} dari 5`}>
-                    {star <= rating ? '⭐' : '☆'}
+                    {star <= rating ? '★' : '☆'}
                   </button>
                 ))}
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Yang perlu dipertahankan *</label>
-              <textarea rows={3} required value={yangDipertahankan} onChange={(e) => setYangDipertahankan(e.target.value)} placeholder="Hal baik dari kegiatan yang perlu dipertahankan..." className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-500" />
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Evaluasi Kegiatan *</label>
+              <textarea rows={5} required value={evaluationText} onChange={(event) => setEvaluationText(event.target.value)} placeholder="Tuliskan evaluasi, saran, atau hal yang perlu diperbaiki dari kegiatan..." className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-500" />
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Yang perlu diperbaiki *</label>
-              <textarea rows={3} required value={yangDiperbaiki} onChange={(e) => setYangDiperbaiki(e.target.value)} placeholder="Hal yang perlu diperbaiki pada kegiatan berikutnya..." className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-500" />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Masukan / unek-unek (opsional)</label>
-              <textarea rows={2} value={masukan} onChange={(e) => setMasukan(e.target.value)} placeholder="Tuliskan masukan tambahan jika ada..." className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-500" />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-2">Sifat evaluasi *</label>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setSifatEvaluasi('biasa')} className={`rounded-xl border p-3 text-xs font-bold ${sifatEvaluasi === 'biasa' ? 'border-red-500 bg-red-50 text-red-700' : 'border-slate-200 bg-white text-slate-600'}`}>Biasa (nama ditampilkan)</button>
-                <button type="button" onClick={() => setSifatEvaluasi('rahasia')} className={`rounded-xl border p-3 text-xs font-bold ${sifatEvaluasi === 'rahasia' ? 'border-red-500 bg-red-50 text-red-700' : 'border-slate-200 bg-white text-slate-600'}`}>Rahasia (anonim)</button>
-              </div>
-            </div>
-
-            <button type="submit" disabled={isSubmitting || !yangDipertahankan.trim() || !yangDiperbaiki.trim()} className="w-full py-3 rounded-xl bg-[#e51c24] hover:bg-red-700 text-white font-black text-xs transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50">
-              <span>{isSubmitting ? 'Menyimpan...' : 'Kirim'}</span>
+            <button type="submit" disabled={isSubmitting || rating === 0 || !evaluationText.trim()} className="w-full py-3 rounded-xl bg-[#e51c24] hover:bg-red-700 text-white font-black text-xs transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50">
+              <span>{isSubmitting ? 'Menyimpan...' : 'Kirim Presensi'}</span>
             </button>
           </form>
         )}

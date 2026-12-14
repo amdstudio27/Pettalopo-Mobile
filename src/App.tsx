@@ -274,7 +274,7 @@ export default function App() {
     localStorage.removeItem('ambalan_user_account_v3');
   }, []);
 
-  // Sync safe profile fields only after Supabase confirms the active session.
+  // Sync once when the authenticated identity changes, not on every profile state update.
   useEffect(() => {
     if (!user.uid) return;
     void supabase.auth.getSession().then(({ data }) => {
@@ -283,7 +283,7 @@ export default function App() {
         console.error('Authenticated profile sync failed:', error);
       });
     });
-  }, [user]);
+  }, [user.uid]);
 
   // Persist program kerja locally
   useEffect(() => {
@@ -612,7 +612,7 @@ export default function App() {
               user={user}
               editable={isAccountEditable}
               onEdit={() => setIsAccountEditable(true)}
-              onUpdateUser={(updated) => setUser(updated)}
+              onUpdateUser={(updated) => { setUser(updated); void syncUserProfile(updated).catch((error) => console.error('Profile save sync failed:', error)); }}
               onSaved={() => setIsAccountEditable(false)}
               onLogout={handleLogout}
               onBack={() => { setIsAccountEditable(false); navigateBack(); }}

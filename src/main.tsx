@@ -21,6 +21,25 @@ if (!Capacitor.isNativePlatform() && import.meta.env.BASE_URL.startsWith('/Petta
   });
 }
 
+// PWA/browser: pakai pull-to-refresh bawaan. APK tetap memakai refresh di dalam aplikasi.
+if (!Capacitor.isNativePlatform()) {
+  document.documentElement.classList.add('pwa-web');
+  const style = document.createElement('style');
+  style.textContent = `
+    html.pwa-web, html.pwa-web body {
+      overflow-y: auto !important;
+      overscroll-behavior-y: auto !important;
+    }
+    html.pwa-web #root, html.pwa-web #root > div,
+    html.pwa-web .pettalopo-app-shell, html.pwa-web main {
+      overscroll-behavior-y: auto !important;
+    }
+    html.pwa-web #root > div { height: 100dvh; }
+    /* Sembunyikan indikator tarik buatan aplikasi agar tidak dobel dengan bawaan. */
+    html.pwa-web main > [role="status"] { display: none !important; }
+  `;
+  document.head.appendChild(style);
+}
 
 // Pakai ikon/teks putih pada status bar dan navigation bar Android.
 if (Capacitor.isNativePlatform()) {

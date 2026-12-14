@@ -307,7 +307,7 @@ export default function App() {
       const latestUser = members?.find((member) => member.uid === user.uid);
       if (latestUser) {
         setUser((current) => {
-          const nextRole = latestUser.role || current.role;
+          const nextRole = current.role === 'pembina' ? 'pembina' : latestUser.role || current.role;
           const nextIsDewan = latestUser.isDewan === true;
           const nextDewanJabatan = latestUser.dewanJabatan || '';
           const nextJabatan = latestUser.jabatan || current.jabatan;

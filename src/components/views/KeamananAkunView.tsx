@@ -91,6 +91,31 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
     }
   };
 
+  const handleManagedRoleChange = async (member: ManagedMember, nextRole: 'member' | 'dewan' | 'pembina') => {
+    if (!isAdmin || member.id === userId || member.role === 'admin' || member.role === nextRole) return;
+    setUsersError('');
+    setUsersMessage('');
+    try {
+      const { data: adminData, error: adminError } = await supabase.auth.getUser();
+      if (adminError) throw adminError;
+      if (!adminData.user?.id || adminData.user.id !== userId) throw new Error('Sesi Admin tidak valid.');
+      const { data, error: updateError } = await supabase
+        .from('member_profiles')
+        .update({ role: nextRole })
+        .eq('id', member.id)
+        .neq('role', 'admin')
+        .select('id')
+        .maybeSingle();
+      if (updateError) throw updateError;
+      if (!data) throw new Error('Perubahan role tidak tersimpan. Muat ulang daftar akun.');
+      const roleLabel = nextRole === 'pembina' ? 'Pembina' : nextRole === 'dewan' ? 'Dewan' : 'Anggota';
+      setManagedUsers((current) => current.map((item) => item.id === member.id ? { ...item, role: nextRole } : item));
+      setUsersMessage(`Role ${member.email} diubah menjadi ${roleLabel}.`);
+    } catch (reason: any) {
+      setUsersError(reason?.message || 'Role akun gagal diubah.');
+    }
+  };
+
   const handleDeleteManagedUser = async (member: ManagedMember) => {
     if (!isAdmin || member.id === userId || member.role === 'admin') return;
     const confirmed = window.confirm(
@@ -249,10 +274,24 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
                           <p className="truncate text-xs font-bold text-slate-900">{member.full_name || 'Nama belum diisi'}</p>
                           <p className="mt-0.5 break-all text-[11px] text-slate-500">{member.email}</p>
                           <p className="mt-1 text-[10px] text-slate-500">
-                            {member.role === 'admin' ? 'Admin' : member.role === 'dewan' ? 'Dewan' : 'Anggota'}
+                            {member.role === 'admin' ? 'Admin' : member.role === 'dewan' ? 'Dewan' : member.role === 'pembina' ? 'Pembina' : 'Anggota'}
                             {' • '}
                             {member.member_status === 'active' ? 'Aktif' : member.member_status === 'pending' ? 'Menunggu persetujuan' : member.member_status === 'rejected' ? 'Ditolak' : member.member_status === 'suspended' ? 'Ditangguhkan' : 'Tidak aktif'}
                           </p>
+                          {member.role !== 'admin' && member.id !== userId && (
+                            <label className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-slate-600">
+                              Peran akun
+                              <select
+                                value={member.role === 'dewan' ? 'dewan' : member.role === 'pembina' ? 'pembina' : 'member'}
+                                onChange={(event) => void handleManagedRoleChange(member, event.target.value as 'member' | 'dewan' | 'pembina')}
+                                className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] text-slate-800"
+                              >
+                                <option value="member">Anggota</option>
+                                <option value="dewan">Dewan</option>
+                                <option value="pembina">Pembina</option>
+                              </select>
+                            </label>
+                          )}
                           {member.member_status === 'pending' && (
                             <div className="mt-2 grid grid-cols-2 gap-1 text-[10px] text-slate-500">
                               <span>WhatsApp: {member.profile_data?.nomorWhatsApp || member.profile_data?.nomorWA || '-'}</span>

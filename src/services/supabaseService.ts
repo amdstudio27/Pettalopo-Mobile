@@ -172,7 +172,7 @@ export async function deleteProgramKerjaItem(id: string): Promise<void> {
 export async function syncUserProfile(user: UserAccount): Promise<void> {
   if (!user.uid) return;
   const safe = {
-    uid: user.uid, nama: formatTitleCaseName(user.nama || ''), nama_lengkap: formatTitleCaseName(user.nama || ''), role: user.role === 'pembina' ? 'pembina' : user.role === 'dewan' ? 'dewan' : user.role === 'admin' ? 'admin' : 'anggota',
+    uid: user.uid, nama: formatTitleCaseName(user.nama || ''), nama_lengkap: formatTitleCaseName(user.nama || ''), role: user.role === 'dewan' ? 'dewan' : user.role === 'admin' ? 'admin' : 'anggota',
     gudep: user.gudep || '', satuan: user.satuan || '', tingkat: user.tingkat || '',
     sangga: user.sangga || '', jabatan: user.jabatan || '',
     foto: user.foto || '', foto_url: user.foto || ''

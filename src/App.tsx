@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { Home, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw, Bell, Sun, Moon, ShieldCheck, CircleHelp } from 'lucide-react';
+import { Home, MoreVertical, CalendarCheck, BookOpen, UserRound, RefreshCw, Bell, Sun, Moon, ShieldCheck, CircleHelp, Users } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 import { NotificationsModal } from './components/NotificationsModal';
 
@@ -84,6 +84,7 @@ export default function App() {
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  const [isUserManagementMode, setIsUserManagementMode] = useState(false);
   const quickMenuRef = useRef<HTMLDivElement | null>(null);
   const [isDarkMode, setIsDarkMode] = useState(() => {
     try { return localStorage.getItem('pettalopo_theme') === 'dark'; } catch { return false; }
@@ -442,9 +443,14 @@ export default function App() {
                   <span className="flex-1">Tema</span>
                   <small className="pettalopo-theme-value">{isDarkMode ? 'Gelap' : 'Terang'}</small>
                 </button>
-                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); navigateToMenu('keamanan_akun'); }}>
+                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsUserManagementMode(false); navigateToMenu('keamanan_akun'); }}>
                   <ShieldCheck size={17} /><span>Keamanan dan Akun</span>
                 </button>
+                {isAdmin && (
+                  <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsUserManagementMode(true); navigateToMenu('keamanan_akun'); }}>
+                    <Users size={17} /><span>Kelola User</span>
+                  </button>
+                )}
                 <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); navigateToMenu('pengaturan'); }}>
                   <CircleHelp size={17} /><span>Pusat Bantuan</span>
                 </button>
@@ -592,6 +598,7 @@ export default function App() {
               email={user.email || ''}
               userId={user.uid || ''}
               isAdmin={isAdmin}
+              mode={isUserManagementMode ? 'users' : 'security'}
               onBack={navigateBack}
               onLogout={handleLogout}
             />

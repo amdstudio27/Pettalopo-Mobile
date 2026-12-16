@@ -706,7 +706,8 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
     setIncludeLampiran(true); setLampiran(d.lampiran ?? ''); setIncludeKeteranganIdentitas(d.includeKeteranganIdentitas ?? false); setKeteranganIdentitas(d.keteranganIdentitas ?? '');
     const savedPenerimaPilihan = typeof d.penerimaPilihan === 'string' ? d.penerimaPilihan : '';
     const savedPenerimaValue = String(d.penerimaNama ?? '');
-    const matchedPenerimaPreset = YTH_PRESET_OPTIONS.find((option) => option === savedPenerimaPilihan || option === savedPenerimaValue);
+    const matchedPenerimaPreset = YTH_PRESET_OPTIONS.find((option) => option === savedPenerimaPilihan)
+      ?? (savedPenerimaPilihan ? undefined : YTH_PRESET_OPTIONS.find((option) => option === savedPenerimaValue));
     setIncludeKepadaYth(d.includeKepadaYth ?? true);
     setPenerimaPilihan(matchedPenerimaPreset ?? 'Lainnya');
     setPenerimaNama(matchedPenerimaPreset ? '' : savedPenerimaValue);

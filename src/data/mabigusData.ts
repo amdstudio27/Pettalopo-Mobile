@@ -19,7 +19,7 @@ export const DEFAULT_MABIGUS_OFFICIALS: MabigusOfficials = {
   pembinaPutra: 'Jumalang, S. Pd',
   nipPembinaPutra: 'NIP. 199407222023211013',
   pembinaPutri: 'Jasmania, S. Pd',
-  nipPembinaPutri: 'NIP. 19800415 200801 2 015',
+  nipPembinaPutri: 'NIP. 199306172023212042',
   pembantuPembinaPutra: 'Safri',
   pembantuPembinaPutri: 'Putri Wulandari',
   nipPembantuPembinaPutri: 'NIP. 199710082025212092'
@@ -37,6 +37,9 @@ export function getMabigusOfficials(): MabigusOfficials {
       // Migrasikan hanya nilai bawaan lama; jangan menimpa data yang sudah dikustomisasi.
       if (parsed.nipPembinaPutra === 'NIP. 19750810 200502 1 002') {
         merged.nipPembinaPutra = DEFAULT_MABIGUS_OFFICIALS.nipPembinaPutra;
+      }
+      if (parsed.nipPembinaPutri === 'NIP. 19800415 200801 2 015') {
+        merged.nipPembinaPutri = DEFAULT_MABIGUS_OFFICIALS.nipPembinaPutri;
       }
       if (parsed.pembantuPembinaPutri === 'Ani') {
         merged.pembantuPembinaPutri = DEFAULT_MABIGUS_OFFICIALS.pembantuPembinaPutri;

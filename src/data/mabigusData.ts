@@ -8,6 +8,8 @@ export interface MabigusOfficials {
   nipPembinaPutri?: string;
   pembantuPembinaPutra: string;
   pembantuPembinaPutri: string;
+  nipPembantuPembinaPutra?: string;
+  nipPembantuPembinaPutri?: string;
 }
 
 export const DEFAULT_MABIGUS_OFFICIALS: MabigusOfficials = {
@@ -15,11 +17,12 @@ export const DEFAULT_MABIGUS_OFFICIALS: MabigusOfficials = {
   ketuaGudepJabatan: 'Kepala Sekolah / Ketua Mabigus',
   nipKetuaGudep: 'NIP. 19680512 199403 1 004',
   pembinaPutra: 'Jumalang, S. Pd',
-  nipPembinaPutra: 'NIP. 19750810 200502 1 002',
+  nipPembinaPutra: 'NIP. 199407222023211013',
   pembinaPutri: 'Jasmania, S. Pd',
-  nipPembinaPutri: 'NIP. 19800415 200801 2 015',
+  nipPembinaPutri: 'NIP. 199306172023212042',
   pembantuPembinaPutra: 'Safri',
-  pembantuPembinaPutri: 'Ani'
+  pembantuPembinaPutri: 'Putri Wulandari',
+  nipPembantuPembinaPutri: 'NIP. 199710082025212092'
 };
 
 const STORAGE_KEY_MABIGUS = 'pettalopo_mabigus_officials_v1';
@@ -30,7 +33,19 @@ export function getMabigusOfficials(): MabigusOfficials {
     const raw = localStorage.getItem(STORAGE_KEY_MABIGUS);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return { ...DEFAULT_MABIGUS_OFFICIALS, ...parsed };
+      const merged = { ...DEFAULT_MABIGUS_OFFICIALS, ...parsed };
+      // Migrasikan hanya nilai bawaan lama; jangan menimpa data yang sudah dikustomisasi.
+      if (parsed.nipPembinaPutra === 'NIP. 19750810 200502 1 002') {
+        merged.nipPembinaPutra = DEFAULT_MABIGUS_OFFICIALS.nipPembinaPutra;
+      }
+      if (parsed.nipPembinaPutri === 'NIP. 19800415 200801 2 015') {
+        merged.nipPembinaPutri = DEFAULT_MABIGUS_OFFICIALS.nipPembinaPutri;
+      }
+      if (parsed.pembantuPembinaPutri === 'Ani') {
+        merged.pembantuPembinaPutri = DEFAULT_MABIGUS_OFFICIALS.pembantuPembinaPutri;
+        merged.nipPembantuPembinaPutri = DEFAULT_MABIGUS_OFFICIALS.nipPembantuPembinaPutri;
+      }
+      return merged;
     }
   } catch {}
   return DEFAULT_MABIGUS_OFFICIALS;

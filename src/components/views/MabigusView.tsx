@@ -36,6 +36,7 @@ export const MabigusView: React.FC<Props> = ({ currentUser, onBack }) => {
     { key: 'pembinaPutri', label: 'Pembina Putri', sub: 'Gugus Depan 10.036' },
     { key: 'pembantuPembinaPutra', label: 'Pembantu Pembina Putra', sub: 'Gugus Depan 10.035' },
     { key: 'pembantuPembinaPutri', label: 'Pembantu Pembina Putri', sub: 'Gugus Depan 10.036' },
+    { key: 'nipPembantuPembinaPutri', label: 'NIP Pembantu Pembina Putri', sub: 'Identitas penandatangan surat' },
   ] as const;
 
   return (

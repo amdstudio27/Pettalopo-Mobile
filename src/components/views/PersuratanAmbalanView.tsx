@@ -75,6 +75,8 @@ export interface GeneratedSurat {
   pembantuPutraJabatan?: string;
   pembantuPutriNama?: string;
   pembantuPutriJabatan?: string;
+  pembantuPutraNip?: string;
+  pembantuPutriNip?: string;
   pembantuPutraApprovalType?: 'Mengetahui' | 'Menyetujui' | '';
   pembantuPutriApprovalType?: 'Mengetahui' | 'Menyetujui' | '';
   pembinaJabatan: string;
@@ -480,6 +482,8 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
         pembantuPutraJabatan: suratSettings.pembantuPutra,
         pembantuPutriNama: officials.pembantuPembinaPutri,
         pembantuPutriJabatan: suratSettings.pembantuPutri,
+        pembantuPutraNip: officials.nipPembantuPembinaPutra,
+        pembantuPutriNip: officials.nipPembantuPembinaPutri,
         pembantuPutraApprovalType, pembantuPutriApprovalType,
         pembinaJabatan: suratSettings.pembinaPutra,
         pembinaNama: officials.pembinaPutra,
@@ -550,6 +554,8 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
         pembantuPutraJabatan: suratSettings.pembantuPutra,
         pembantuPutriNama: officials.pembantuPembinaPutri,
         pembantuPutriJabatan: suratSettings.pembantuPutri,
+        pembantuPutraNip: officials.nipPembantuPembinaPutra,
+        pembantuPutriNip: officials.nipPembantuPembinaPutri,
         pembantuPutraApprovalType, pembantuPutriApprovalType,
         pembinaJabatan: suratSettings.pembinaPutri,
         pembinaNama: officials.pembinaPutri,
@@ -623,6 +629,8 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
         pembantuPutraJabatan: suratSettings.pembantuPutra,
         pembantuPutriNama: officials.pembantuPembinaPutri,
         pembantuPutriJabatan: suratSettings.pembantuPutri,
+        pembantuPutraNip: officials.nipPembantuPembinaPutra,
+        pembantuPutriNip: officials.nipPembantuPembinaPutri,
         pembantuPutraApprovalType, pembantuPutriApprovalType,
         pembinaTambahanJabatan: suratSettings.pembinaPutri,
         pembinaTambahanNama: officials.pembinaPutri,

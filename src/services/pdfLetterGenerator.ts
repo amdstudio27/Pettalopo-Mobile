@@ -505,10 +505,10 @@ async function drawSignatures(layout: LetterLayout, surat: GeneratedSurat, qrIma
     signers.push({ role: 'dewan', approval: 'Hormat kami', title: surat.dewanJabatan, name: surat.dewanNama, id: surat.dewanNta, qr: digital.has('dewan') ? qrImage : undefined });
   }
   if (surat.includePembantuPutra && surat.pembantuPutraNama) {
-    signers.push({ role: 'pembantu_putra', approval: surat.pembantuPutraApprovalType ?? fallback, title: surat.pembantuPutraJabatan || 'Pembantu Pembina Putra', name: surat.pembantuPutraNama, qr: digital.has('pembantu_putra') ? qrImage : undefined });
+    signers.push({ role: 'pembantu_putra', approval: surat.pembantuPutraApprovalType ?? fallback, title: surat.pembantuPutraJabatan || 'Pembantu Pembina Putra', name: surat.pembantuPutraNama, id: surat.pembantuPutraNip, qr: digital.has('pembantu_putra') ? qrImage : undefined });
   }
   if (surat.includePembantuPutri && surat.pembantuPutriNama) {
-    signers.push({ role: 'pembantu_putri', approval: surat.pembantuPutriApprovalType ?? fallback, title: surat.pembantuPutriJabatan || 'Pembantu Pembina Putri', name: surat.pembantuPutriNama, qr: digital.has('pembantu_putri') ? qrImage : undefined });
+    signers.push({ role: 'pembantu_putri', approval: surat.pembantuPutriApprovalType ?? fallback, title: surat.pembantuPutriJabatan || 'Pembantu Pembina Putri', name: surat.pembantuPutriNama, id: surat.pembantuPutriNip, qr: digital.has('pembantu_putri') ? qrImage : undefined });
   }
   if (surat.includePembina && surat.pembinaNama) {
     signers.push({ role: 'pembina_putra', approval: surat.pembinaApprovalType ?? fallback, title: surat.pembinaJabatan || 'Pembina Putra', name: surat.pembinaNama, id: surat.pembinaNip, qr: digital.has('pembina_putra') ? qrImage : undefined, stamp: surat.includeStempel });

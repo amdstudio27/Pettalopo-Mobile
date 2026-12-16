@@ -20,6 +20,14 @@ interface PersuratanAmbalanViewProps {
 export type DigitalSignerType = 'kepala_sekolah' | 'pembina_putra' | 'pembina_putri';
 
 const STORAGE_KEY_SETTINGS = 'pettalopo_pengaturan_surat_v1';
+const YTH_PRESET_OPTIONS = [
+  'Pembina Ambalan La Surullah Petta Lopo',
+  'Anggota Ambalan La Surullah Petta Lopo',
+  'Anggota dan Purna Ambalan La Surullah Petta Lopo',
+  'Purna Ambalan La Surullah Petta Lopo',
+  'Orang Tua/Wali Anggota Ambalan La Surullah Petta Lopo',
+] as const;
+
 const DEFAULT_SURAT_SETTINGS = {
   ketuaMabigus: 'Kepala Sekolah / Ketua Mabigus',
   pembinaPutra: 'Pembina Putra',
@@ -213,7 +221,9 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
   const [keteranganIdentitas, setKeteranganIdentitas] = useState('Penting / Segera');
 
   const [includeKepadaYth, setIncludeKepadaYth] = useState(true);
-  const [penerimaNama, setPenerimaNama] = useState('Kepala SMA Negeri 9 Maros');
+  const [penerimaPilihan, setPenerimaPilihan] = useState<(typeof YTH_PRESET_OPTIONS)[number] | 'Lainnya'>(YTH_PRESET_OPTIONS[0]);
+  const [penerimaNama, setPenerimaNama] = useState('');
+  const penerimaNamaFinal = penerimaPilihan === 'Lainnya' ? penerimaNama.trim() : penerimaPilihan;
   const [penerimaTempat, setPenerimaTempat] = useState('Tempat');
 
   // --- BAGIAN 2: ISI SURAT ---
@@ -456,8 +466,8 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
         includePerihal: true,
         includeLampiran: true,
         includeKeteranganIdentitas: Boolean(keteranganIdentitas.trim()),
-        includeKepadaYth: Boolean(penerimaNama.trim()),
-        penerimaNama,
+        includeKepadaYth: Boolean(penerimaNamaFinal),
+        penerimaNama: penerimaNamaFinal,
         penerimaTempat,
         isiParagraf: isiParagraf,
         bulletStyle,
@@ -527,8 +537,8 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
         includePerihal: true,
         includeLampiran: true,
         includeKeteranganIdentitas: Boolean(keteranganIdentitas.trim()),
-        includeKepadaYth: Boolean(penerimaNama.trim()),
-        penerimaNama,
+        includeKepadaYth: Boolean(penerimaNamaFinal),
+        penerimaNama: penerimaNamaFinal,
         penerimaTempat,
         isiParagraf: isiParagraf,
         bulletStyle,
@@ -599,8 +609,8 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
         includePerihal: true,
         includeLampiran: true,
         includeKeteranganIdentitas: Boolean(keteranganIdentitas.trim()),
-        includeKepadaYth: Boolean(penerimaNama.trim()),
-        penerimaNama,
+        includeKepadaYth: Boolean(penerimaNamaFinal),
+        penerimaNama: penerimaNamaFinal,
         penerimaTempat,
         isiParagraf: isiParagraf,
         bulletStyle,
@@ -664,7 +674,7 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
   };
 
 
-  const currentDraftData = { includeNomor, nomorUrut, gudepPilihan, ceklisDuaDua, includeTanggal, tanggalSurat, includePerihal, perihal, includeLampiran, lampiran, includeKeteranganIdentitas, keteranganIdentitas, includeKepadaYth, penerimaNama, penerimaTempat, isiParagraf, bulletStyle, rincianHariTanggal, rincianWaktu, includeTempat, rincianTempat, includeKeteranganAcara, rincianKeteranganAcara, includeKeteranganDetail, rincianKeteranganDetail, penutupParagraf, includeDewan, selectedDewanId, customSignerName, includePembina, includePembinaPutri, includePembantuPutra, includePembantuPutri, selectedPembinaRole, includeKetuaGudep, approvalType, dewanApprovalType, pembinaApprovalType, pembinaTambahanApprovalType, pembantuPutraApprovalType, pembantuPutriApprovalType, ketuaGudepApprovalType, kotaPengesahan, signatureGapCm, metodeTtd, digitalSigner, digitalSignerIds, includeTembusan, tembusanList };
+  const currentDraftData = { includeNomor, nomorUrut, gudepPilihan, ceklisDuaDua, includeTanggal, tanggalSurat, includePerihal, perihal, includeLampiran, lampiran, includeKeteranganIdentitas, keteranganIdentitas, includeKepadaYth, penerimaPilihan, penerimaNama, penerimaTempat, isiParagraf, bulletStyle, rincianHariTanggal, rincianWaktu, includeTempat, rincianTempat, includeKeteranganAcara, rincianKeteranganAcara, includeKeteranganDetail, rincianKeteranganDetail, penutupParagraf, includeDewan, selectedDewanId, customSignerName, includePembina, includePembinaPutri, includePembantuPutra, includePembantuPutri, selectedPembinaRole, includeKetuaGudep, approvalType, dewanApprovalType, pembinaApprovalType, pembinaTambahanApprovalType, pembantuPutraApprovalType, pembantuPutriApprovalType, ketuaGudepApprovalType, kotaPengesahan, signatureGapCm, metodeTtd, digitalSigner, digitalSignerIds, includeTembusan, tembusanList };
   const persistDraftSnapshot = () => {
     const id = editingDraftId || `draft_${Date.now()}`;
     const draft: FormDraft = { id, perihal: perihal.trim() || 'Draf tanpa judul', nomorUrut, savedAt: new Date().toISOString(), data: currentDraftData };
@@ -694,7 +704,14 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
     setIncludeNomor(true); setNomorUrut(d.nomorUrut ?? '024'); setGudepPilihan(d.gudepPilihan ?? '10.035-10.036'); setCeklisDuaDua(false);
     setIncludeTanggal(true); setTanggalSurat(d.tanggalSurat ?? ''); setIncludePerihal(true); setPerihal(d.perihal ?? draft.perihal);
     setIncludeLampiran(true); setLampiran(d.lampiran ?? ''); setIncludeKeteranganIdentitas(d.includeKeteranganIdentitas ?? false); setKeteranganIdentitas(d.keteranganIdentitas ?? '');
-    setIncludeKepadaYth(d.includeKepadaYth ?? true); setPenerimaNama(d.penerimaNama ?? ''); setPenerimaTempat(d.penerimaTempat ?? '');
+    const savedPenerimaPilihan = typeof d.penerimaPilihan === 'string' ? d.penerimaPilihan : '';
+    const savedPenerimaValue = String(d.penerimaNama ?? '');
+    const matchedPenerimaPreset = YTH_PRESET_OPTIONS.find((option) => option === savedPenerimaPilihan)
+      ?? (savedPenerimaPilihan ? undefined : YTH_PRESET_OPTIONS.find((option) => option === savedPenerimaValue));
+    setIncludeKepadaYth(d.includeKepadaYth ?? true);
+    setPenerimaPilihan(matchedPenerimaPreset ?? 'Lainnya');
+    setPenerimaNama(matchedPenerimaPreset ? '' : savedPenerimaValue);
+    setPenerimaTempat(d.penerimaTempat ?? '');
     setIsiParagraf(String(d.isiParagraf ?? '')); setBulletStyle(d.bulletStyle ?? 'titik');
     setRincianHariTanggal(d.rincianHariTanggal ?? ''); setRincianWaktu(d.rincianWaktu ?? ''); setIncludeTempat(d.includeTempat ?? true); setRincianTempat(d.rincianTempat ?? '');
     setIncludeKeteranganAcara(d.includeKeteranganAcara ?? true); setRincianKeteranganAcara(d.rincianKeteranganAcara ?? ''); setIncludeKeteranganDetail(d.includeKeteranganDetail ?? false); setRincianKeteranganDetail(d.rincianKeteranganDetail ?? ''); setPenutupParagraf(d.penutupParagraf ?? '');
@@ -863,10 +880,29 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
 
             <div className="space-y-1"><label className="text-xs font-bold text-slate-800">Keterangan <span className="text-[10px] text-slate-400 font-normal">(Opsional)</span></label><input type="text" value={keteranganIdentitas} onChange={(e) => setKeteranganIdentitas(e.target.value)} placeholder="Contoh: Penting / Segera" className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]" /></div>
 
-            {/* Penerima: kosong berarti seluruh blok Kepada Yth. tidak dicetak */}
             <div className="space-y-2 pt-1 border-t border-slate-100">
               <label className="text-xs font-bold text-slate-800">Kepada Yth. <span className="text-[10px] text-slate-400 font-normal">(Opsional)</span></label>
-              <textarea rows={3} value={penerimaNama} onChange={(e) => setPenerimaNama(e.target.value)} placeholder="Nama / Instansi Penerima (bisa beberapa baris)" className="w-full text-xs p-3 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28] resize-y" />
+              <select
+                value={penerimaPilihan}
+                onChange={(e) => {
+                  const value = e.target.value as (typeof YTH_PRESET_OPTIONS)[number] | 'Lainnya';
+                  setPenerimaPilihan(value);
+                  if (value !== 'Lainnya') setPenerimaNama('');
+                }}
+                className="w-full text-xs p-3 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]"
+              >
+                {YTH_PRESET_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+                <option value="Lainnya">Lainnya</option>
+              </select>
+              {penerimaPilihan === 'Lainnya' && (
+                <textarea
+                  rows={3}
+                  value={penerimaNama}
+                  onChange={(e) => setPenerimaNama(e.target.value)}
+                  placeholder="Isi nama atau tujuan surat sendiri"
+                  className="w-full text-xs p-3 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28] resize-y"
+                />
+              )}
             </div>
 
           </div>

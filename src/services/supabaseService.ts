@@ -77,7 +77,7 @@ export function subscribeToSessionRecords(sessionId: string, callback: (records:
     const row = change.eventType === 'DELETE' ? change.old : change.new;
     if (!row?.id) return;
     if (change.eventType === 'DELETE') records.delete(row.id);
-    else records.set(row.id, { ...(row.payload as AttendanceRecord), id: row.id });
+    else records.set(row.id, { ...(row.payload as AttendanceRecord), id: row.id, createdAt: row.created_at });
     emit();
   };
   const channel = liveChannel('attendance-records-' + sessionId)
@@ -87,9 +87,9 @@ export function subscribeToSessionRecords(sessionId: string, callback: (records:
     })
     .subscribe();
   const load = async () => {
-    const { data, error } = await supabase.from('attendance_records').select('id,payload').eq('session_id', sessionId);
+    const { data, error } = await supabase.from('attendance_records').select('id,payload,created_at').eq('session_id', sessionId);
     if (error) { onError?.(error); loaded = true; pending.splice(0).forEach(applyChange); return; }
-    (data || []).forEach((row) => records.set(row.id, { ...(row.payload as AttendanceRecord), id: row.id }));
+    (data || []).forEach((row) => records.set(row.id, { ...(row.payload as AttendanceRecord), id: row.id, createdAt: row.created_at }));
     loaded = true;
     emit();
     pending.splice(0).forEach(applyChange);

@@ -143,9 +143,10 @@ export async function createActivityReportPdf(
     });
     let y = height - TOP_CONTENT;
 
+    const pageHeading = input.kind === 'attendance' ? `${heading} ${satuan.toUpperCase()}` : heading;
     const headingSize = 14;
-    const headingWidth = bold.widthOfTextAtSize(heading, headingSize);
-    page.drawText(heading, {
+    const headingWidth = bold.widthOfTextAtSize(pageHeading, headingSize);
+    page.drawText(pageHeading, {
       x: (width - headingWidth) / 2,
       y,
       size: headingSize,

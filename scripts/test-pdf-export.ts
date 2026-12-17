@@ -188,6 +188,26 @@ assert.ok(evaluationReportTexts[1].includes('Siti Putri') && evaluationReportTex
 assert.ok(!evaluationReportTexts[1].includes('Andi Putra'), 'Evaluasi Putra tidak boleh tercampur pada halaman kedua');
 assert.ok(evaluationReportTexts[0].includes('Nama Lengkap') && evaluationReportTexts[0].includes('Evaluasi'), 'Evaluasi wajib memiliki kolom Nama Lengkap dan Evaluasi');
 console.log('PASS Uji PDF evaluasi: kop surat, metadata kegiatan, tabel, dan pemisahan Putra/Putri dua halaman.');
+
+const guestAttendanceBytes = await createActivityReportPdf({
+  kind: 'attendance',
+  activityTitle: 'Rapat Tamu Undangan',
+  activityDate: 'Kamis, 17 Desember 2026',
+  attendanceRows: [
+    { memberName: 'Tamu Penguji', jabatan: 'Ketua Panitia', sangga: 'Tamu', nomorHp: '081234567890', attendanceDateTime: '17 Desember 2026, 10.15 WITA', satuan: 'Tamu' },
+  ],
+}, loadTestAsset);
+const guestAttendanceParsed = await pdfjsLib.getDocument({ data: guestAttendanceBytes }).promise;
+assert.equal(guestAttendanceParsed.numPages, 3, 'Presensi yang memiliki tamu harus menambah halaman khusus Tamu');
+const guestPage = await guestAttendanceParsed.getPage(3);
+const guestPageContent = await guestPage.getTextContent();
+const guestPageText = guestPageContent.items.map((item) => ('str' in item ? item.str : '')).join(' ');
+assert.ok(guestPageText.includes('Tamu'), 'Halaman ketiga harus diberi label Tamu');
+assert.ok(guestPageText.includes('Tamu Penguji'), 'Nama tamu harus tercetak');
+assert.ok(guestPageText.includes('Ketua Panitia'), 'Jabatan tamu harus tercetak');
+assert.ok(guestPageText.includes('081234567890'), 'Nomor HP tamu harus tercetak');
+console.log('PASS Uji PDF presensi tamu: halaman Tamu terpisah dan identitas lengkap tercetak.');
+
 const combinedAttendanceBytes = await createActivityReportPdf({
   kind: 'attendance',
   activityTitle: 'Daftar Hadir Terpilih',

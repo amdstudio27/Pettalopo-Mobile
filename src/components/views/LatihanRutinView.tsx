@@ -245,7 +245,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       setGuestRecords((data || []) as typeof guestRecords);
     };
     const channel = supabase.channel(`attendance-guests-${activeSession.id}-${Date.now()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_guest_records', filter: `session_id=eq.${activeSession.id}` }, () => { void loadGuestRecords(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'attendance_guest_records', filter: `session_id=eq.${activeSession.id}` }, () => { void loadGuestRecords(); })
       .subscribe();
     void loadGuestRecords();
     return () => { active = false; void supabase.removeChannel(channel); };

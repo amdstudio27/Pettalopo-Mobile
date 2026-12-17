@@ -209,6 +209,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       return;
     }
 
+    setRecords([]);
     const localRecordsKey = `ambalan_records_${activeSession.id}`;
     const savedRecords = localStorage.getItem(localRecordsKey);
     if (savedRecords) {
@@ -233,6 +234,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       return;
     }
     let active = true;
+    setGuestRecords([]);
     const loadGuestRecords = async () => {
       const { data, error } = await supabase.from('attendance_guest_records')
         .select('id,full_name,position,phone,satuan,created_at')

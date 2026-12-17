@@ -4,7 +4,7 @@ import { LETTERHEAD_ASSET, type PdfAssetLoader } from './pdfLetterGenerator';
 export interface ActivityAttendanceReportRow {
   memberName: string;
   jabatan: string;
-  sangga: string;
+  sangga?: string;
   attendanceDateTime: string;
   nomorHp?: string;
   satuan: 'Putra' | 'Putri';
@@ -250,7 +250,7 @@ export async function createActivityReportPdf(
       const lineHeight = size * 1.18;
       const padding = 8;
       const header = Math.max(24, ...columns.map((column) => wrapText(column.title, bold, 7.5, column.width - 8).length * 9 + 8));
-      const dataRows = rows.length ? rows : [['-', 'Belum ada data', ...(input.kind === 'attendance' ? ['-', '-', '-', '-'] : [''])]];
+      const dataRows = rows.length ? rows : [['-', 'Belum ada data', ...(input.kind === 'attendance' ? ['-', '-', '-'] : [''])]];
       return header + dataRows.reduce((total, row) => total + Math.max(19, ...row.map((value, index) =>
         wrapText(value, regular, size, columns[index].width - 8).length * lineHeight + padding
       )), 0);

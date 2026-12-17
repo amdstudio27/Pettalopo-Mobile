@@ -157,6 +157,10 @@ async function inspectActivityReport(bytes: Uint8Array, kind: 'attendance' | 'ev
   }
   assert.ok(texts[0].includes('Putra'), kind + ': halaman pertama harus Putra');
   assert.ok(texts[1].includes('Putri'), kind + ': halaman kedua harus Putri');
+  if (kind === 'attendance') {
+    assert.ok(texts[0].includes('DAFTAR HADIR PUTRA'), 'Judul tabel halaman Putra harus DAFTAR HADIR PUTRA');
+    assert.ok(texts[1].includes('DAFTAR HADIR PUTRI'), 'Judul tabel halaman Putri harus DAFTAR HADIR PUTRI');
+  }
   return texts;
 }
 

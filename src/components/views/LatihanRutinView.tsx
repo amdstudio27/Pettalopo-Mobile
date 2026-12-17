@@ -590,9 +590,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       });
       if (error) throw error;
       if (!data?.token) throw new Error(data?.error || 'QR Code gagal dibuat.');
-      const url = new URL(window.location.href);
-      url.search = '';
-      url.hash = '';
+      // Always generate the public GitHub Pages URL, including when the QR is created from the APK.
+      const url = new URL('https://amdstudio27.github.io/Pettalopo-Mobile/');
       url.searchParams.set('presensi-tamu', data.token);
       const publicUrl = url.toString();
       const image = await QRCode.toDataURL(publicUrl, { width: 640, margin: 2, errorCorrectionLevel: 'H' });

@@ -254,6 +254,7 @@ export interface AttendanceRecord {
   status: 'Hadir' | 'Izin' | 'Sakit' | 'Alpa';
   notes?: string;
   timestamp?: string;
+  createdAt?: string;
   submittedBy?: 'self' | 'admin';
   metode?: 'manual' | 'lokasi' | 'qr_code';
   koordinat?: {

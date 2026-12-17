@@ -7,7 +7,7 @@ export interface ActivityAttendanceReportRow {
   sangga: string;
   attendanceDateTime: string;
   nomorHp?: string;
-  satuan: 'Putra' | 'Putri' | 'Tamu';
+  satuan: 'Putra' | 'Putri';
 }
 
 export interface ActivityEvaluationReportRow {
@@ -126,11 +126,7 @@ export async function createActivityReportPdf(
   const contentWidth = width - SIDE_MARGIN * 2;
   const heading = input.kind === 'attendance' ? 'DAFTAR HADIR' : 'EVALUASI KEGIATAN';
   const reportItems = input.activities?.length ? input.activities.map((activity) => ({ ...input, ...activity })) : [input];
-  const reportUnits = reportItems.map((report) =>
-    input.kind === 'attendance' && (report.attendanceRows || []).some((row) => row.satuan === 'Tamu')
-      ? ['Putra', 'Putri', 'Tamu'] as const
-      : ['Putra', 'Putri'] as const
-  );
+  const reportUnits = reportItems.map(() => ['Putra', 'Putri'] as const);
   const totalPages = reportUnits.reduce((total, units) => total + units.length, 0);
   let pageNumber = 0;
 
@@ -183,7 +179,7 @@ export async function createActivityReportPdf(
 
     const rows = input.kind === 'attendance'
       ? (report.attendanceRows || []).filter((row) => row.satuan === satuan).map((row, index) => [
-          String(index + 1), row.memberName, row.jabatan, row.sangga, row.nomorHp || '-', row.attendanceDateTime,
+          String(index + 1), row.memberName, row.jabatan, row.nomorHp || '-', row.attendanceDateTime,
         ])
       : (report.evaluationRows || []).filter((row) => row.satuan === satuan).map((row, index) => [
           String(index + 1), row.memberName, row.evaluation,
@@ -192,11 +188,10 @@ export async function createActivityReportPdf(
     const columns = input.kind === 'attendance'
       ? [
           { title: 'No.', width: 25 },
-          { title: 'Nama Lengkap', width: 95 },
-          { title: 'Jabatan', width: 70 },
-          { title: 'Sangga', width: 55 },
-          { title: 'Nomor HP', width: 70 },
-          { title: 'Waktu Absensi (Tanggal dan Jam)', width: contentWidth - 315 },
+          { title: 'Nama Lengkap', width: 125 },
+          { title: 'Jabatan', width: 100 },
+          { title: 'No. HP', width: 90 },
+          { title: 'Waktu Presensi', width: contentWidth - 340 },
         ]
       : [
           { title: 'No.', width: 25 },
@@ -228,7 +223,7 @@ export async function createActivityReportPdf(
       });
       y -= headerHeight;
 
-      const tableRows = rows.length ? rows : [['-', 'Belum ada data', ...(input.kind === 'attendance' ? ['-', '-', '-', '-'] : [''])]];
+      const tableRows = rows.length ? rows : [['-', 'Belum ada data', ...(input.kind === 'attendance' ? ['-', '-', '-'] : [''])]];
       for (const row of tableRows) {
         const wrapped = row.map((value, index) => wrapText(value, regular, fontSize, columns[index].width - padding * 2));
         const rowHeight = Math.max(19, ...wrapped.map((lines) => lines.length * lineHeight + padding * 2));

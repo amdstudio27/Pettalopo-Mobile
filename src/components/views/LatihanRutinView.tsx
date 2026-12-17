@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import QRCode from 'qrcode';
 import { 
   Flame, 
   Clock, 
@@ -23,7 +24,9 @@ import {
   Printer,
   MoreVertical,
   Pencil,
-  Trash2
+  Trash2,
+  QrCode,
+  Download
 } from 'lucide-react';
 import { PresensiKegiatanModal } from '../dashboard/PresensiKegiatanModal';
 import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount, KegiatanEvaluation } from '../../types';
@@ -149,6 +152,11 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [editCollectRating, setEditCollectRating] = useState(true);
   const [editCollectEvaluation, setEditCollectEvaluation] = useState(true);
   const [isSavingSessionEdit, setIsSavingSessionEdit] = useState(false);
+  const [guestQrSession, setGuestQrSession] = useState<AttendanceSession | null>(null);
+  const [guestQrDataUrl, setGuestQrDataUrl] = useState('');
+  const [guestQrUrl, setGuestQrUrl] = useState('');
+  const [isGuestQrBusy, setIsGuestQrBusy] = useState(false);
+  const [guestQrError, setGuestQrError] = useState('');
 
   const [showEvaluationModal, setShowEvaluationModal] = useState(false);
   const [hasSubmittedEvaluation, setHasSubmittedEvaluation] = useState(false);
@@ -448,6 +456,12 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         .in('session_id', sessionIds)
         .order('created_at', { ascending: true });
       if (error) throw error;
+      const { data: guestData, error: guestError } = await supabase
+        .from('attendance_guest_records')
+        .select('session_id,full_name,position,phone,created_at')
+        .in('session_id', sessionIds)
+        .order('created_at', { ascending: true });
+      if (guestError) throw guestError;
 
       const recordsBySession = new Map<string, typeof data>();
       (data || []).forEach((row) => {
@@ -455,10 +469,16 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         current.push(row);
         recordsBySession.set(row.session_id, current);
       });
+      const guestsBySession = new Map<string, typeof guestData>();
+      (guestData || []).forEach((row) => {
+        const current = guestsBySession.get(row.session_id) || [];
+        current.push(row);
+        guestsBySession.set(row.session_id, current);
+      });
       const membersById = new Map(allMembers.map((member) => [member.uid, member]));
       const activities = selectedSessions.map((session) => {
         let unclassifiedCount = 0;
-        const attendanceRows = (recordsBySession.get(session.id) || []).flatMap((row) => {
+        const memberAttendanceRows = (recordsBySession.get(session.id) || []).flatMap((row) => {
           const record = row.payload as AttendanceRecord;
           const member = membersById.get(row.user_id);
           const satuan = member?.satuan || (record.gudep === '10-036' ? 'Putri' : record.gudep === '10-035' ? 'Putra' : null);
@@ -470,10 +490,20 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
             memberName: record.memberName || member?.nama || 'Nama tidak tersedia',
             jabatan: member?.dewanJabatan || member?.jabatan || '-',
             sangga: record.sangga || member?.sangga || '-',
+            nomorHp: '-',
             attendanceDateTime: [record.date || session.date, record.timestamp || ''].filter(Boolean).join(', '),
             satuan
           }];
         });
+        const guestAttendanceRows = (guestsBySession.get(session.id) || []).map((guest) => ({
+          memberName: guest.full_name,
+          jabatan: guest.position,
+          sangga: 'Tamu',
+          nomorHp: guest.phone,
+          attendanceDateTime: new Date(guest.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }),
+          satuan: 'Tamu' as const
+        }));
+        const attendanceRows = [...memberAttendanceRows, ...guestAttendanceRows];
         return { activityTitle: session.title, activityDate: session.date, attendanceRows, unclassifiedCount };
       });
 
@@ -547,6 +577,52 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     }
   };
 
+  const handleCreateGuestQr = async (session: AttendanceSession) => {
+    if (!canManageAttendance || !session.isOpen) return;
+    setGuestQrSession(session);
+    setGuestQrDataUrl('');
+    setGuestQrUrl('');
+    setGuestQrError('');
+    setIsGuestQrBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('guest-attendance', {
+        body: { action: 'create', sessionId: session.id }
+      });
+      if (error) throw error;
+      if (!data?.token) throw new Error(data?.error || 'QR Code gagal dibuat.');
+      // Always generate the public GitHub Pages URL, including when the QR is created from the APK.
+      const url = new URL('https://amdstudio27.github.io/Pettalopo-Mobile/');
+      url.searchParams.set('presensi-tamu', data.token);
+      const publicUrl = url.toString();
+      const image = await QRCode.toDataURL(publicUrl, { width: 640, margin: 2, errorCorrectionLevel: 'H' });
+      setGuestQrUrl(publicUrl);
+      setGuestQrDataUrl(image);
+    } catch (error) {
+      setGuestQrError(error instanceof Error ? error.message : 'QR Code gagal dibuat.');
+    } finally {
+      setIsGuestQrBusy(false);
+    }
+  };
+
+  const handleCloseGuestQr = async () => {
+    if (!guestQrSession) return;
+    setIsGuestQrBusy(true);
+    setGuestQrError('');
+    try {
+      const { error } = await supabase.functions.invoke('guest-attendance', {
+        body: { action: 'close', sessionId: guestQrSession.id }
+      });
+      if (error) throw error;
+      setGuestQrDataUrl('');
+      setGuestQrUrl('');
+      setGuestQrError('QR tamu telah dinonaktifkan. Presensi anggota tetap berjalan.');
+    } catch (error) {
+      setGuestQrError(error instanceof Error ? error.message : 'QR tamu gagal dinonaktifkan.');
+    } finally {
+      setIsGuestQrBusy(false);
+    }
+  };
+
   const shareReport = async (title: string, text: string) => {
     try {
       if (navigator.share) await navigator.share({ title, text });
@@ -590,6 +666,11 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
           <div className="min-w-0">
             <h4 className="text-sm font-black leading-snug text-slate-900">{session.title}</h4>
             <p className="mt-1 text-[11px] text-slate-500">{session.date}</p>
+            {canManageAttendance && session.isOpen && (
+              <button type="button" onClick={() => void handleCreateGuestQr(session)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-bold text-red-700 hover:bg-red-50">
+                <QrCode className="h-3.5 w-3.5" /> QR Presensi Tamu
+              </button>
+            )}
           </div>
           {canManageAttendance && (
             <div className="relative shrink-0">
@@ -784,6 +865,34 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                 </button>
               </>
             )}
+          </section>
+        </div>
+      )}
+
+      {guestQrSession && canManageAttendance && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4">
+          <section className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">QR Presensi Tamu</h3>
+                <p className="mt-1 text-[11px] text-slate-500">{guestQrSession.title}</p>
+              </div>
+              <button type="button" onClick={() => setGuestQrSession(null)} aria-label="Tutup" className="rounded-lg p-2 text-slate-500"><XCircle className="h-5 w-5" /></button>
+            </div>
+            {isGuestQrBusy && <p className="py-8 text-center text-xs text-slate-500">Menyiapkan QR Code...</p>}
+            {guestQrDataUrl && (
+              <div className="space-y-3 text-center">
+                <img src={guestQrDataUrl} alt="QR Code presensi tamu" className="mx-auto h-64 w-64 max-w-full rounded-xl border border-slate-200 p-2" />
+                <a href={guestQrDataUrl} download={`QR-Presensi-${guestQrSession.id}.png`} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#e51c24] px-4 py-3 text-xs font-black text-white">
+                  <Download className="h-4 w-4" /> Download QR Code
+                </a>
+                <p className="break-all text-[10px] text-slate-500">{guestQrUrl}</p>
+                <button type="button" disabled={isGuestQrBusy} onClick={() => void handleCloseGuestQr()} className="w-full rounded-xl border border-red-200 px-4 py-3 text-xs font-bold text-red-700 disabled:opacity-50">
+                  Tutup Presensi Tamu
+                </button>
+              </div>
+            )}
+            {guestQrError && <p role="status" className="rounded-lg bg-slate-100 p-3 text-xs text-slate-700">{guestQrError}</p>}
           </section>
         </div>
       )}

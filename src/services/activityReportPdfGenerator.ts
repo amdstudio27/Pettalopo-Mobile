@@ -6,7 +6,8 @@ export interface ActivityAttendanceReportRow {
   jabatan: string;
   sangga: string;
   attendanceDateTime: string;
-  satuan: 'Putra' | 'Putri';
+  nomorHp?: string;
+  satuan: 'Putra' | 'Putri' | 'Tamu';
 }
 
 export interface ActivityEvaluationReportRow {
@@ -125,11 +126,17 @@ export async function createActivityReportPdf(
   const contentWidth = width - SIDE_MARGIN * 2;
   const heading = input.kind === 'attendance' ? 'DAFTAR HADIR' : 'EVALUASI KEGIATAN';
   const reportItems = input.activities?.length ? input.activities.map((activity) => ({ ...input, ...activity })) : [input];
-  const totalPages = reportItems.length * 2;
+  const reportUnits = reportItems.map((report) =>
+    input.kind === 'attendance' && (report.attendanceRows || []).some((row) => row.satuan === 'Tamu')
+      ? ['Putra', 'Putri', 'Tamu'] as const
+      : ['Putra', 'Putri'] as const
+  );
+  const totalPages = reportUnits.reduce((total, units) => total + units.length, 0);
   let pageNumber = 0;
 
-  for (const report of reportItems) {
-  for (const satuan of ['Putra', 'Putri'] as const) {
+  for (let reportIndex = 0; reportIndex < reportItems.length; reportIndex += 1) {
+  const report = reportItems[reportIndex];
+  for (const satuan of reportUnits[reportIndex]) {
     pageNumber += 1;
     const page = output.addPage([width, height]);
     page.drawPage(letterhead, {
@@ -176,7 +183,7 @@ export async function createActivityReportPdf(
 
     const rows = input.kind === 'attendance'
       ? (report.attendanceRows || []).filter((row) => row.satuan === satuan).map((row, index) => [
-          String(index + 1), row.memberName, row.jabatan, row.sangga, row.attendanceDateTime,
+          String(index + 1), row.memberName, row.jabatan, row.sangga, row.nomorHp || '-', row.attendanceDateTime,
         ])
       : (report.evaluationRows || []).filter((row) => row.satuan === satuan).map((row, index) => [
           String(index + 1), row.memberName, row.evaluation,
@@ -185,10 +192,11 @@ export async function createActivityReportPdf(
     const columns = input.kind === 'attendance'
       ? [
           { title: 'No.', width: 25 },
-          { title: 'Nama Lengkap', width: 105 },
-          { title: 'Jabatan', width: 80 },
-          { title: 'Sangga', width: 65 },
-          { title: 'Waktu Absensi (Tanggal dan Jam)', width: contentWidth - 275 },
+          { title: 'Nama Lengkap', width: 95 },
+          { title: 'Jabatan', width: 70 },
+          { title: 'Sangga', width: 55 },
+          { title: 'Nomor HP', width: 70 },
+          { title: 'Waktu Absensi (Tanggal dan Jam)', width: contentWidth - 315 },
         ]
       : [
           { title: 'No.', width: 25 },
@@ -220,7 +228,7 @@ export async function createActivityReportPdf(
       });
       y -= headerHeight;
 
-      const tableRows = rows.length ? rows : [['-', 'Belum ada data', ...(input.kind === 'attendance' ? ['-', '-', '-'] : [''])]];
+      const tableRows = rows.length ? rows : [['-', 'Belum ada data', ...(input.kind === 'attendance' ? ['-', '-', '-', '-'] : [''])]];
       for (const row of tableRows) {
         const wrapped = row.map((value, index) => wrapText(value, regular, fontSize, columns[index].width - padding * 2));
         const rowHeight = Math.max(19, ...wrapped.map((lines) => lines.length * lineHeight + padding * 2));
@@ -247,7 +255,7 @@ export async function createActivityReportPdf(
       const lineHeight = size * 1.18;
       const padding = 8;
       const header = Math.max(24, ...columns.map((column) => wrapText(column.title, bold, 7.5, column.width - 8).length * 9 + 8));
-      const dataRows = rows.length ? rows : [['-', 'Belum ada data', ...(input.kind === 'attendance' ? ['-', '-', '-'] : [''])]];
+      const dataRows = rows.length ? rows : [['-', 'Belum ada data', ...(input.kind === 'attendance' ? ['-', '-', '-', '-'] : [''])]];
       return header + dataRows.reduce((total, row) => total + Math.max(19, ...row.map((value, index) =>
         wrapText(value, regular, size, columns[index].width - 8).length * lineHeight + padding
       )), 0);

@@ -27,6 +27,7 @@ import { KelolaAplikasiView } from './components/views/KelolaAplikasiView';
 import { ApkUpdater } from './components/ApkUpdater';
 import { supabase } from './lib/supabase';
 import { SupabaseAuthPortal } from './components/auth/SupabaseAuthPortal';
+import { GuestAttendancePublicView } from './components/views/GuestAttendancePublicView';
 
 import { ActiveMenu, ProgramKerjaItem, UserAccount } from './types';
 import { get8DewanPositions, subscribeTo8DewanPositions, Dewan8Position, isUserInDewan } from './data/dewanStructure';
@@ -38,7 +39,7 @@ import {
   DEFAULT_ADMIN_ACCOUNT
 } from './services/supabaseService';
 
-export default function App() {
+function AuthenticatedApp() {
   // Pertahankan tampilan akhir aplikasi saat dibuka kembali
   const [activeMenu, setActiveMenu] = useState<ActiveMenu>(() => {
     try {
@@ -689,5 +690,8 @@ export default function App() {
   );
 }
 
-
-
+export default function App() {
+  const guestToken = new URLSearchParams(window.location.search).get('presensi-tamu');
+  if (guestToken) return <GuestAttendancePublicView token={guestToken} />;
+  return <AuthenticatedApp />;
+}

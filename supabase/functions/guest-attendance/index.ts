@@ -110,16 +110,18 @@ Deno.serve(async (request: Request) => {
   const fullName = String(body.fullName || "").trim();
   const position = String(body.position || "").trim();
   const phone = String(body.phone || "").trim();
+  const satuan = String(body.satuan || "");
   const normalizedPhone = normalizePhone(phone);
   if (!fullName || fullName.length > 120 || !position || position.length > 100) {
     return json(400, { error: "Nama lengkap dan jabatan wajib diisi dengan benar." });
   }
+  if (satuan !== "Putra" && satuan !== "Putri") return json(400, { error: "Pilih satuan Putra atau Putri." });
   if (!/^\d{9,15}$/.test(phone.replace(/\D/g, "")) || !/^\d{9,15}$/.test(normalizedPhone)) {
     return json(400, { error: "Nomor HP tidak valid." });
   }
   if (!allowSubmission(request, session.id)) return json(429, { error: "Terlalu banyak percobaan. Silakan tunggu satu menit." });
   const { data: saved, error: insertError } = await adminClient.from("attendance_guest_records").insert({
-    session_id: session.id, full_name: fullName, position, phone, phone_normalized: normalizedPhone,
+    session_id: session.id, full_name: fullName, position, phone, phone_normalized: normalizedPhone, satuan,
   }).select("created_at").single();
   if (insertError?.code === "23505") return json(409, { error: "Nomor HP ini sudah digunakan untuk presensi pada sesi yang sama." });
   if (insertError || !saved) return json(500, { error: "Presensi gagal disimpan. Silakan coba kembali." });

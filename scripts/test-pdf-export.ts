@@ -157,6 +157,10 @@ async function inspectActivityReport(bytes: Uint8Array, kind: 'attendance' | 'ev
   }
   assert.ok(texts[0].includes('Putra'), kind + ': halaman pertama harus Putra');
   assert.ok(texts[1].includes('Putri'), kind + ': halaman kedua harus Putri');
+  if (kind === 'attendance') {
+    assert.ok(texts[0].includes('DAFTAR HADIR PUTRA'), 'Judul tabel halaman Putra harus DAFTAR HADIR PUTRA');
+    assert.ok(texts[1].includes('DAFTAR HADIR PUTRI'), 'Judul tabel halaman Putri harus DAFTAR HADIR PUTRI');
+  }
   return texts;
 }
 
@@ -171,8 +175,8 @@ assert.ok(attendanceReportTexts[0].includes('Andi Putra'), 'Daftar hadir Putra h
 assert.ok(!attendanceReportTexts[0].includes('Siti Putri'), 'Daftar hadir Putri tidak boleh tercampur pada halaman pertama');
 assert.ok(attendanceReportTexts[1].includes('Siti Putri'), 'Daftar hadir Putri harus masuk halaman kedua');
 assert.ok(!attendanceReportTexts[1].includes('Andi Putra'), 'Daftar hadir Putra tidak boleh tercampur pada halaman kedua');
-assert.ok(attendanceReportTexts[0].includes('Jabatan') && attendanceReportTexts[0].includes('Sangga'), 'Daftar hadir wajib memiliki kolom Jabatan dan Sangga');
-assert.ok(attendanceReportTexts[0].includes('Waktu Absensi'), 'Daftar hadir wajib memiliki kolom Waktu Absensi');
+assert.ok(attendanceReportTexts[0].includes('Jabatan') && attendanceReportTexts[0].includes('No. HP'), 'Daftar hadir wajib memiliki kolom Jabatan dan No. HP');
+assert.ok(attendanceReportTexts[0].includes('Waktu Presensi'), 'Daftar hadir wajib memiliki kolom Waktu Presensi');
 console.log('PASS Uji PDF daftar hadir: kop surat, metadata kegiatan, tabel, dan pemisahan Putra/Putri dua halaman.');
 
 const evaluationReportBytes = await createActivityReportPdf({
@@ -189,24 +193,37 @@ assert.ok(!evaluationReportTexts[1].includes('Andi Putra'), 'Evaluasi Putra tida
 assert.ok(evaluationReportTexts[0].includes('Nama Lengkap') && evaluationReportTexts[0].includes('Evaluasi'), 'Evaluasi wajib memiliki kolom Nama Lengkap dan Evaluasi');
 console.log('PASS Uji PDF evaluasi: kop surat, metadata kegiatan, tabel, dan pemisahan Putra/Putri dua halaman.');
 
+const guestAttendanceRows = [
+  { memberName: 'Anggota Putra 1', jabatan: 'Pradana', nomorHp: '081111111111', attendanceDateTime: '17 Desember 2026, 08.00 WITA', satuan: 'Putra' as const },
+  { memberName: 'Anggota Putra 2', jabatan: 'Kerani', nomorHp: '081111111112', attendanceDateTime: '17 Desember 2026, 08.01 WITA', satuan: 'Putra' as const },
+  { memberName: 'Anggota Putra 3', jabatan: 'Anggota', nomorHp: '081111111113', attendanceDateTime: '17 Desember 2026, 08.02 WITA', satuan: 'Putra' as const },
+  { memberName: 'Anggota Putra 4', jabatan: 'Anggota', nomorHp: '081111111114', attendanceDateTime: '17 Desember 2026, 08.03 WITA', satuan: 'Putra' as const },
+  { memberName: 'Anggota Putri 1', jabatan: 'Pemangku Adat', nomorHp: '081111111115', attendanceDateTime: '17 Desember 2026, 08.04 WITA', satuan: 'Putri' as const },
+  { memberName: 'Anggota Putri 2', jabatan: 'Anggota', nomorHp: '081111111116', attendanceDateTime: '17 Desember 2026, 08.05 WITA', satuan: 'Putri' as const },
+  { memberName: 'Anggota Putri 3', jabatan: 'Anggota', nomorHp: '081111111117', attendanceDateTime: '17 Desember 2026, 08.06 WITA', satuan: 'Putri' as const },
+  { memberName: 'Tamu Putra 1', jabatan: 'Ketua Panitia', nomorHp: '082222222221', attendanceDateTime: '17 Desember 2026, 08.07 WITA', satuan: 'Putra' as const },
+  { memberName: 'Tamu Putra 2', jabatan: 'Pembina', nomorHp: '082222222222', attendanceDateTime: '17 Desember 2026, 08.08 WITA', satuan: 'Putra' as const },
+  { memberName: 'Tamu Putri 1', jabatan: 'Orang Tua/Wali', nomorHp: '082222222223', attendanceDateTime: '17 Desember 2026, 08.09 WITA', satuan: 'Putri' as const },
+];
 const guestAttendanceBytes = await createActivityReportPdf({
   kind: 'attendance',
   activityTitle: 'Rapat Tamu Undangan',
   activityDate: 'Kamis, 17 Desember 2026',
-  attendanceRows: [
-    { memberName: 'Tamu Penguji', jabatan: 'Ketua Panitia', sangga: 'Tamu', nomorHp: '081234567890', attendanceDateTime: '17 Desember 2026, 10.15 WITA', satuan: 'Tamu' },
-  ],
+  attendanceRows: guestAttendanceRows,
 }, loadTestAsset);
 const guestAttendanceParsed = await pdfjsLib.getDocument({ data: guestAttendanceBytes }).promise;
-assert.equal(guestAttendanceParsed.numPages, 3, 'Presensi yang memiliki tamu harus menambah halaman khusus Tamu');
-const guestPage = await guestAttendanceParsed.getPage(3);
-const guestPageContent = await guestPage.getTextContent();
-const guestPageText = guestPageContent.items.map((item) => ('str' in item ? item.str : '')).join(' ');
-assert.ok(guestPageText.includes('Tamu'), 'Halaman ketiga harus diberi label Tamu');
-assert.ok(guestPageText.includes('Tamu Penguji'), 'Nama tamu harus tercetak');
-assert.ok(guestPageText.includes('Ketua Panitia'), 'Jabatan tamu harus tercetak');
-assert.ok(guestPageText.includes('081234567890'), 'Nomor HP tamu harus tercetak');
-console.log('PASS Uji PDF presensi tamu: halaman Tamu terpisah dan identitas lengkap tercetak.');
+assert.equal(guestAttendanceParsed.numPages, 2, 'Tamu harus digabung dalam dua halaman Putra dan Putri, bukan halaman Tamu terpisah');
+const guestPageTexts: string[] = [];
+for (let pageNumber = 1; pageNumber <= guestAttendanceParsed.numPages; pageNumber += 1) {
+  const page = await guestAttendanceParsed.getPage(pageNumber);
+  const content = await page.getTextContent();
+  guestPageTexts.push(content.items.map((item) => ('str' in item ? item.str : '')).join(' '));
+}
+assert.ok(guestPageTexts[0].includes('Anggota Putra 1') && guestPageTexts[0].includes('Tamu Putra 1') && guestPageTexts[0].includes('Tamu Putra 2'), 'Anggota dan tamu Putra harus berada dalam tabel Putra yang sama');
+assert.ok(guestPageTexts[1].includes('Anggota Putri 1') && guestPageTexts[1].includes('Tamu Putri 1'), 'Anggota dan tamu Putri harus berada dalam tabel Putri yang sama');
+assert.ok(!guestPageTexts[0].includes('Tamu Putri 1') && !guestPageTexts[1].includes('Tamu Putra 1'), 'Data Putra dan Putri tidak boleh tercampur');
+assert.ok(guestPageTexts[0].includes('No. HP') && guestPageTexts[0].includes('Waktu Presensi'), 'Kolom laporan gabungan harus mengikuti standar daftar hadir');
+console.log('PASS Uji PDF gabungan anggota dan QR: 7 anggota + 3 tamu masuk dua tabel Putra/Putri dengan kolom seragam.');
 
 const combinedAttendanceBytes = await createActivityReportPdf({
   kind: 'attendance',

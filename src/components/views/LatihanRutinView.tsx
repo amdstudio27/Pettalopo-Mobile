@@ -26,7 +26,8 @@ import {
   Pencil,
   Trash2,
   QrCode,
-  Download
+  Download,
+  Copy
 } from 'lucide-react';
 import { PresensiKegiatanModal } from '../dashboard/PresensiKegiatanModal';
 import { ProgramKerjaItem, AttendanceSession, AttendanceRecord, UserAccount, KegiatanEvaluation } from '../../types';
@@ -157,6 +158,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [guestQrUrl, setGuestQrUrl] = useState('');
   const [isGuestQrBusy, setIsGuestQrBusy] = useState(false);
   const [guestQrError, setGuestQrError] = useState('');
+  const [guestRecords, setGuestRecords] = useState<Array<{ id: string; full_name: string; position: string; phone: string; satuan: 'Putra' | 'Putri' | null; created_at: string }>>([]);
+  const [memberDetails, setMemberDetails] = useState<Record<string, { full_name: string; jabatan: string; nomor_hp: string; satuan: 'Putra' | 'Putri' | null }>>({});
+  const [memberDetailsLoading, setMemberDetailsLoading] = useState(false);
 
   const [showEvaluationModal, setShowEvaluationModal] = useState(false);
   const [hasSubmittedEvaluation, setHasSubmittedEvaluation] = useState(false);
@@ -205,6 +209,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       return;
     }
 
+    setRecords([]);
     const localRecordsKey = `ambalan_records_${activeSession.id}`;
     const savedRecords = localStorage.getItem(localRecordsKey);
     if (savedRecords) {
@@ -222,6 +227,55 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       if (unsubscribe) unsubscribe();
     };
   }, [activeSession?.id, currentUser.role, refreshSequence]);
+
+  useEffect(() => {
+    if (!activeSession || !['admin', 'dewan', 'pembina'].includes(currentUser.role)) {
+      setGuestRecords([]);
+      return;
+    }
+    let active = true;
+    setGuestRecords([]);
+    const loadGuestRecords = async () => {
+      const { data, error } = await supabase.from('attendance_guest_records')
+        .select('id,full_name,position,phone,satuan,created_at')
+        .eq('session_id', activeSession.id)
+        .order('created_at', { ascending: true });
+      if (!active) return;
+      if (error) { console.error('Gagal memuat presensi tamu:', error); return; }
+      setGuestRecords((data || []) as typeof guestRecords);
+    };
+    const channel = supabase.channel(`attendance-guests-${activeSession.id}-${Date.now()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_guest_records', filter: `session_id=eq.${activeSession.id}` }, () => { void loadGuestRecords(); })
+      .subscribe();
+    void loadGuestRecords();
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [activeSession?.id, currentUser.role, refreshSequence]);
+
+  useEffect(() => {
+    let active = true;
+    const userIds = [...new Set(records
+      .filter((record) => record.status === 'Hadir' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(record.userId || ''))
+      .map((record) => record.userId as string))];
+    if (!activeSession || !['admin', 'dewan', 'pembina'].includes(currentUser.role) || userIds.length === 0) {
+      setMemberDetails({});
+      setMemberDetailsLoading(false);
+      return;
+    }
+    setMemberDetailsLoading(true);
+    void supabase.rpc('get_attendance_member_details', { p_user_ids: userIds }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        console.error('Gagal memuat identitas anggota untuk daftar hadir:', error);
+        setMemberDetails({});
+      } else {
+        const next: typeof memberDetails = {};
+        (data || []).forEach((row: any) => { next[row.user_id] = { full_name: row.full_name, jabatan: row.jabatan, nomor_hp: row.nomor_hp, satuan: row.satuan }; });
+        setMemberDetails(next);
+      }
+      setMemberDetailsLoading(false);
+    });
+    return () => { active = false; };
+  }, [activeSession?.id, records, currentUser.role, refreshSequence]);
 
   // Load evaluations and check this account's one-time submission for the active activity.
   useEffect(() => {
@@ -452,13 +506,13 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       const sessionIds = selectedSessions.map((session) => session.id);
       const { data, error } = await supabase
         .from('attendance_records')
-        .select('id,session_id,user_id,payload')
+        .select('id,session_id,user_id,payload,created_at')
         .in('session_id', sessionIds)
         .order('created_at', { ascending: true });
       if (error) throw error;
       const { data: guestData, error: guestError } = await supabase
         .from('attendance_guest_records')
-        .select('session_id,full_name,position,phone,created_at')
+        .select('session_id,full_name,position,phone,satuan,created_at')
         .in('session_id', sessionIds)
         .order('created_at', { ascending: true });
       if (guestError) throw guestError;
@@ -475,35 +529,44 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         current.push(row);
         guestsBySession.set(row.session_id, current);
       });
-      const membersById = new Map(allMembers.map((member) => [member.uid, member]));
+      const memberUserIds = [...new Set((data || []).map((row) => row.user_id))];
+      const { data: memberDetailRows, error: memberDetailsError } = await supabase.rpc('get_attendance_member_details', { p_user_ids: memberUserIds });
+      if (memberDetailsError) throw memberDetailsError;
+      const membersById = new Map((memberDetailRows || []).map((member: any) => [member.user_id, member]));
       const activities = selectedSessions.map((session) => {
         let unclassifiedCount = 0;
         const memberAttendanceRows = (recordsBySession.get(session.id) || []).flatMap((row) => {
           const record = row.payload as AttendanceRecord;
-          const member = membersById.get(row.user_id);
-          const satuan = member?.satuan || (record.gudep === '10-036' ? 'Putri' : record.gudep === '10-035' ? 'Putra' : null);
-          if (!satuan) {
+          if (record.status !== 'Hadir') return [];
+          const member = membersById.get(row.user_id) as any;
+          const satuan = member?.satuan;
+          if (satuan !== 'Putra' && satuan !== 'Putri') {
             unclassifiedCount += 1;
             return [];
           }
           return [{
-            memberName: record.memberName || member?.nama || 'Nama tidak tersedia',
-            jabatan: member?.dewanJabatan || member?.jabatan || '-',
-            sangga: record.sangga || member?.sangga || '-',
-            nomorHp: '-',
-            attendanceDateTime: [record.date || session.date, record.timestamp || ''].filter(Boolean).join(', '),
-            satuan
+            memberName: member?.full_name || record.memberName || 'Nama tidak tersedia',
+            jabatan: member?.jabatan || '-',
+            nomorHp: member?.nomor_hp || '-',
+            attendanceDateTime: new Date(row.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }),
+            satuan,
+            createdAt: row.created_at
           }];
         });
-        const guestAttendanceRows = (guestsBySession.get(session.id) || []).map((guest) => ({
-          memberName: guest.full_name,
-          jabatan: guest.position,
-          sangga: 'Tamu',
-          nomorHp: guest.phone,
-          attendanceDateTime: new Date(guest.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }),
-          satuan: 'Tamu' as const
-        }));
-        const attendanceRows = [...memberAttendanceRows, ...guestAttendanceRows];
+        const guestAttendanceRows = (guestsBySession.get(session.id) || []).flatMap((guest) => {
+          if (guest.satuan !== 'Putra' && guest.satuan !== 'Putri') { unclassifiedCount += 1; return []; }
+          return [{
+            memberName: guest.full_name,
+            jabatan: guest.position,
+            nomorHp: guest.phone,
+            attendanceDateTime: new Date(guest.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }),
+            satuan: guest.satuan,
+            createdAt: guest.created_at
+          }];
+        });
+        const attendanceRows = [...memberAttendanceRows, ...guestAttendanceRows]
+          .sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0))
+          .map(({ createdAt, ...row }) => row);
         return { activityTitle: session.title, activityDate: session.date, attendanceRows, unclassifiedCount };
       });
 
@@ -604,6 +667,27 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     }
   };
 
+  const handleCopyGuestLink = async () => {
+    if (!guestQrUrl) return;
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(guestQrUrl);
+      else {
+        const field = document.createElement('textarea');
+        field.value = guestQrUrl;
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        if (!copied) throw new Error('Perangkat tidak mendukung penyalinan link.');
+      }
+      setGuestQrError('Link presensi berhasil disalin.');
+    } catch (error) {
+      setGuestQrError(error instanceof Error ? error.message : 'Link presensi gagal disalin.');
+    }
+  };
+
   const handleCloseGuestQr = async () => {
     if (!guestQrSession) return;
     setIsGuestQrBusy(true);
@@ -657,6 +741,19 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     const matchStatus = filterStatus === 'Semua' || r.status === filterStatus;
     return matchSangga && matchStatus;
   });
+  const unifiedAttendanceRows = [
+    ...records.filter((record) => record.status === 'Hadir').flatMap((record) => {
+      const detail = memberDetails[record.userId || ''];
+      if (!detail || (detail.satuan !== 'Putra' && detail.satuan !== 'Putri')) return [];
+      return [{ id: record.id, nama: detail.full_name || record.memberName, jabatan: detail.jabatan || '-', nomorHp: detail.nomor_hp || '-', satuan: detail.satuan, createdAt: record.createdAt || '', waktu: record.createdAt ? new Date(record.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) : [record.date || activeSession?.date || '', record.timestamp || ''].filter(Boolean).join(', ') }];
+    }),
+    ...guestRecords.flatMap((guest) => {
+      if (guest.satuan !== 'Putra' && guest.satuan !== 'Putri') return [];
+      return [{ id: guest.id, nama: guest.full_name, jabatan: guest.position, nomorHp: guest.phone, satuan: guest.satuan, createdAt: guest.created_at, waktu: new Date(guest.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) }];
+    })
+  ].sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));
+  const unclassifiedAttendanceCount = records.filter((record) => record.status === 'Hadir' && (!memberDetails[record.userId || ''] || !['Putra', 'Putri'].includes(memberDetails[record.userId || ''].satuan || ''))).length
+    + guestRecords.filter((guest) => guest.satuan !== 'Putra' && guest.satuan !== 'Putri').length;
 
   const renderSessionCard = (session: AttendanceSession, isHistory: boolean) => {
     const alreadySubmitted = completedSessionIds.has(session.id);
@@ -830,6 +927,45 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         </section>
       </div>
 
+      {activeSession && canPrintHistory && (
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div>
+            <h3 className="text-sm font-black text-slate-900">DAFTAR HADIR</h3>
+            <p className="mt-1 text-[11px] text-slate-500">{activeSession.title} • {activeSession.date}</p>
+          </div>
+          {memberDetailsLoading && <p className="text-xs text-slate-500">Memuat data profil anggota...</p>}
+          {(['Putra', 'Putri'] as const).map((unit) => {
+            const unitRows = unifiedAttendanceRows.filter((row) => row.satuan === unit);
+            return (
+              <div key={unit} className="space-y-2">
+                <h4 className="text-xs font-black text-slate-800">DAFTAR HADIR {unit.toUpperCase()}</h4>
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full min-w-[620px] border-collapse text-left text-[11px]">
+                    <thead className="bg-slate-50 text-slate-700"><tr>
+                      <th className="border-b border-slate-200 px-2 py-2">No.</th>
+                      <th className="border-b border-slate-200 px-2 py-2">Nama Lengkap</th>
+                      <th className="border-b border-slate-200 px-2 py-2">Jabatan</th>
+                      <th className="border-b border-slate-200 px-2 py-2">No. HP</th>
+                      <th className="border-b border-slate-200 px-2 py-2">Waktu Presensi</th>
+                    </tr></thead>
+                    <tbody>
+                      {unitRows.length ? unitRows.map((row, index) => <tr key={row.id}>
+                        <td className="border-b border-slate-100 px-2 py-2">{index + 1}</td>
+                        <td className="border-b border-slate-100 px-2 py-2">{row.nama}</td>
+                        <td className="border-b border-slate-100 px-2 py-2">{row.jabatan}</td>
+                        <td className="border-b border-slate-100 px-2 py-2">{row.nomorHp}</td>
+                        <td className="border-b border-slate-100 px-2 py-2">{row.waktu}</td>
+                      </tr>) : <tr><td colSpan={5} className="px-3 py-4 text-center text-slate-400">Belum ada peserta.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })}
+          {unclassifiedAttendanceCount > 0 && <p className="text-[10px] text-amber-700">{unclassifiedAttendanceCount} data belum dapat dikelompokkan karena satuan profil belum tersedia.</p>}
+        </section>
+      )}
+
       {showAttendanceHistory && canPrintHistory && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4">
           <section className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
@@ -887,6 +1023,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                   <Download className="h-4 w-4" /> Download QR Code
                 </a>
                 <p className="break-all text-[10px] text-slate-500">{guestQrUrl}</p>
+                <button type="button" disabled={isGuestQrBusy || !guestQrUrl} onClick={() => void handleCopyGuestLink()} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-xs font-bold text-slate-700 disabled:opacity-50">
+                  <Copy className="h-4 w-4" /> Salin Link Presensi
+                </button>
                 <button type="button" disabled={isGuestQrBusy} onClick={() => void handleCloseGuestQr()} className="w-full rounded-xl border border-red-200 px-4 py-3 text-xs font-bold text-red-700 disabled:opacity-50">
                   Tutup Presensi Tamu
                 </button>

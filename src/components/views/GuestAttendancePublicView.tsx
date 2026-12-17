@@ -11,6 +11,7 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
   const [fullName, setFullName] = useState('');
   const [position, setPosition] = useState('');
   const [phone, setPhone] = useState('');
+  const [satuan, setSatuan] = useState<'Putra' | 'Putri' | ''>('');
   const [submittedAt, setSubmittedAt] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -29,15 +30,15 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!fullName.trim() || !position.trim() || !phone.trim()) {
-      setErrorMessage('Lengkapi nama, jabatan, dan nomor HP.');
+    if (!fullName.trim() || !position.trim() || !phone.trim() || !satuan) {
+      setErrorMessage('Lengkapi nama, jabatan, nomor HP, dan satuan.');
       return;
     }
     setIsSubmitting(true);
     setErrorMessage('');
     try {
       const { data, error } = await supabase.functions.invoke('guest-attendance', {
-        body: { action: 'submit', token, fullName: fullName.trim(), position: position.trim(), phone: phone.trim() }
+        body: { action: 'submit', token, fullName: fullName.trim(), position: position.trim(), phone: phone.trim(), satuan }
       });
       if (error) throw new Error(data?.error || error.message || 'Presensi gagal dikirim.');
       if (!data?.success) throw new Error(data?.error || 'Presensi gagal dikirim.');
@@ -89,6 +90,13 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
               </label>
               <label className="block text-xs font-bold text-slate-700">Nomor HP
                 <input required type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Contoh: 081234567890" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-red-500" />
+              </label>
+              <label className="block text-xs font-bold text-slate-700">Satuan
+                <select required value={satuan} onChange={(event) => setSatuan(event.target.value as 'Putra' | 'Putri' | '')} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-red-500">
+                  <option value="">Pilih satuan</option>
+                  <option value="Putra">Putra</option>
+                  <option value="Putri">Putri</option>
+                </select>
               </label>
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">

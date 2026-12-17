@@ -41,3 +41,4 @@ $$;
 drop trigger if exists attendance_session_close_guest_qr on public.attendance_sessions;
 create trigger attendance_session_close_guest_qr after update of is_open on public.attendance_sessions
 for each row execute function public.close_guest_qr_when_attendance_closes();
+revoke all on function public.close_guest_qr_when_attendance_closes() from public, anon, authenticated;

@@ -14,6 +14,7 @@ create table if not exists public.attendance_guest_records (
   position text not null check (char_length(btrim(position)) between 1 and 100),
   phone text not null check (char_length(btrim(phone)) between 1 and 20),
   phone_normalized text not null,
+  status text not null default 'Hadir' check (status = 'Hadir'),
   created_at timestamptz not null default now(),
   constraint attendance_guest_records_session_phone_unique unique (session_id, phone_normalized)
 );

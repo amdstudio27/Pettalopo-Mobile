@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { UserAccount, ActiveKegiatanSession, KegiatanEvaluation } from '../../types';
 import { recordAttendanceAsPresent, saveKegiatanEvaluation } from '../../services/supabaseService';
+import { supabase } from '../../lib/supabase';
 
 interface PresensiKegiatanModalProps {
   isOpen: boolean;
@@ -47,7 +48,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
     setIsVerifyingCode(true);
     setErrorMessage('');
     try {
-      const { data, error } = await (await import('../../lib/supabase')).supabase.functions.invoke('guest-attendance', {
+      const { data, error } = await supabase.functions.invoke('guest-attendance', {
         body: { action: 'member-verify-code', sessionId: activeKegiatan.kegiatanId, code: attendanceCode.trim() }
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || 'Kode presensi salah.');

@@ -85,12 +85,14 @@ Deno.serve(async (request: Request) => {
     const sessionId = String(body.sessionId || "");
     if (!sessionId || sessionId.length > 200) return json(400, { error: "Sesi presensi tidak valid." });
     const { data: session, error: sessionError } = await adminClient.from("attendance_sessions")
-      .select("id,payload,is_open").eq("id", sessionId).maybeSingle();
+      .select("id,payload,is_open,opened_by").eq("id", sessionId).maybeSingle();
     if (sessionError || !session || !session.is_open) return json(410, { error: "Presensi kegiatan sudah ditutup atau tidak ditemukan." });
     const payload = (session.payload || {}) as Record<string, unknown>;
 
     if (action === "set-code") {
-      if (!["admin", "dewan"].includes(profile.role)) return json(403, { error: "Hanya Admin atau Dewan yang dapat mengatur kode presensi." });
+      if (!["admin", "dewan"].includes(profile.role) || session.opened_by !== caller.id) {
+        return json(403, { error: "Hanya pembuat sesi yang dapat mengatur kode presensi." });
+      }
       const enabled = body.enabled === true;
       if (enabled) {
         const code = String(body.code || "").trim();
@@ -108,6 +110,9 @@ Deno.serve(async (request: Request) => {
       return json(200, { success: true });
     }
 
+    if (action !== "set-code" && !allowSubmission(request, sessionId)) {
+      return json(429, { error: "Terlalu banyak percobaan kode. Silakan tunggu satu menit." });
+    }
     const code = String(body.code || "");
     if (payload.requiresCode === true && !(await verifySessionCode(adminClient, sessionId, code))) {
       return json(403, { error: "Kode presensi salah atau belum diatur." });

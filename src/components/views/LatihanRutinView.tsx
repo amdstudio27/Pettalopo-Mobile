@@ -479,6 +479,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     const activityIdForSession = selectedItem?.id || `rapat-${now.getTime()}`;
 
     setIsCreatingAttendance(true);
+    let sessionActivated = false;
     try {
       if (isOtherActivity) {
         await activateAdhocAttendanceSession({
@@ -492,6 +493,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       } else if (selectedItem) {
         await activateAttendanceSessionForProgramKerja({ ...selectedItem, waktuPelaksanaan: selectedDateStr }, newAttendanceCodeEnabled);
       }
+      sessionActivated = true;
       await setAttendanceSessionCode(activityIdForSession, newAttendanceCodeEnabled ? newAttendanceCode.trim() : null);
       setShowCreateAttendanceForm(false);
       setSelectedCreateActivityId('');
@@ -504,6 +506,10 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       alert('Presensi berhasil dibuat dan diaktifkan.');
     } catch (error) {
       console.error('Gagal membuat presensi baru:', error);
+      if (sessionActivated && newAttendanceCodeEnabled) {
+        try { await toggleAttendanceSession(activityIdForSession, false); }
+        catch (closeError) { console.error('Gagal menutup sesi setelah kode tidak tersimpan:', closeError); }
+      }
       alert(error instanceof Error ? error.message : 'Presensi gagal dibuat. Periksa koneksi dan hak akses.');
     } finally {
       setIsCreatingAttendance(false);

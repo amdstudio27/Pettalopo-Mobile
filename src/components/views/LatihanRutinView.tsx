@@ -155,10 +155,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     let cancelled = false;
     const loadingTask = pdfjsLib.getDocument({ url: attendancePreviewUrl });
     loadingTask.promise.then((pdf) => {
-      if (cancelled) {
-        void pdf.destroy();
-        return;
-      }
+      if (cancelled) return;
       setAttendancePreviewPdf(pdf);
       setAttendancePreviewPageCount(pdf.numPages);
     }).catch((error) => {
@@ -200,6 +197,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         canvas.style.height = 'auto';
 
         const renderTask = page.render({
+          canvas,
           canvasContext: context,
           viewport,
           transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined

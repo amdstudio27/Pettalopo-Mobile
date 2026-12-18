@@ -2,6 +2,7 @@ import React from 'react';
 import { SEJARAH_TOKOH } from '../../data/scoutData';
 import { ShiningAmbalanLogo } from '../common/ShiningAmbalanLogo';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
+import { PdfCanvasPreview } from '../PdfCanvasPreview';
 import { AnggotaAmbalanView } from './AnggotaAmbalanView';
 import { ComingSoonView } from './ComingSoonView';
 import { UserProfile, UserAccount } from '../../types';
@@ -29,6 +30,38 @@ const detailCardClass = 'rounded-2xl border border-slate-200 bg-white p-4 space-
 
 export const ProfilAmbalanView: React.FC<ProfilAmbalanViewProps> = ({ allMembers = [], onBack }) => {
   const [activeSection, setActiveSection] = React.useState<ProfilSection | null>(null);
+  const [adatPdfBytes, setAdatPdfBytes] = React.useState<Uint8Array | null>(null);
+  const [adatPdfError, setAdatPdfError] = React.useState('');
+  const [isLoadingAdatPdf, setIsLoadingAdatPdf] = React.useState(false);
+
+  React.useEffect(() => {
+    if (activeSection !== 'adat') return;
+
+    let cancelled = false;
+    setIsLoadingAdatPdf(true);
+    setAdatPdfError('');
+    setAdatPdfBytes(null);
+
+    fetch(`${import.meta.env.BASE_URL}buku%20adat%20ambalan.pdf`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Gagal memuat PDF (HTTP ${response.status}).`);
+        return response.arrayBuffer();
+      })
+      .then((buffer) => {
+        if (!cancelled) setAdatPdfBytes(new Uint8Array(buffer));
+      })
+      .catch((error) => {
+        if (!cancelled) setAdatPdfError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingAdatPdf(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSection]);
+
   const backToProfile = () => setActiveSection(null);
 
   if (activeSection === 'anggota') {
@@ -87,11 +120,15 @@ export const ProfilAmbalanView: React.FC<ProfilAmbalanViewProps> = ({ allMembers
 
         {activeSection === 'adat' && (
           <section className={detailCardClass}>
-            <iframe
-              title="Buku Adat Ambalan La Surullah Petta Lopo"
-              src={`${import.meta.env.BASE_URL}buku%20adat%20ambalan.pdf`}
-              className="h-[75vh] min-h-[560px] w-full rounded-xl border border-slate-200 bg-slate-50"
-            />
+            {isLoadingAdatPdf && (
+              <p className="py-8 text-center text-sm text-slate-500">Memuat Buku Adat Ambalan...</p>
+            )}
+            {adatPdfError && (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {adatPdfError}
+              </p>
+            )}
+            {adatPdfBytes && <PdfCanvasPreview data={adatPdfBytes} />}
             <a
               href={`${import.meta.env.BASE_URL}buku%20adat%20ambalan.pdf`}
               download="Buku Adat Ambalan.pdf"

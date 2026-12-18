@@ -2,47 +2,54 @@ import React, { useEffect, useRef, useState } from 'react';
 import { LOGO_IMAGE_PATH } from '../data/scoutData';
 
 interface SplashScreenProps {
+  // true bila pemeriksaan sesi login sudah memberi jawaban (atau batas waktu habis).
+  ready: boolean;
   onFinish: () => void;
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = ({ ready, onFinish }) => {
   const [isFading, setIsFading] = useState(false);
   const [showShine, setShowShine] = useState(false);
+  const [minElapsed, setMinElapsed] = useState(false);
   const onFinishRef = useRef(onFinish);
 
   useEffect(() => { onFinishRef.current = onFinish; }, [onFinish]);
 
   useEffect(() => {
-    // Logo tampil selama 3 detik dengan satu sapuan kilau.
+    // Logo tampil minimal sekitar 2,6 detik dengan satu sapuan kilau.
     const shineStartTimeout = setTimeout(() => {
       setShowShine(true);
     }, 600);
 
-    // 2. Kilauan selesai menyapu 1 kali saja sebelum splash berakhir
+    // Kilauan selesai menyapu 1 kali saja sebelum splash berakhir
     const shineStopTimeout = setTimeout(() => {
       setShowShine(false);
     }, 2450);
 
-    // 3. Fading out transisi
-    const fadeTimeout = setTimeout(() => {
-      setIsFading(true);
+    const minTimeout = setTimeout(() => {
+      setMinElapsed(true);
     }, 2600);
-
-    const finishTimeout = setTimeout(() => {
-      onFinishRef.current();
-    }, 3000);
 
     return () => {
       clearTimeout(shineStartTimeout);
       clearTimeout(shineStopTimeout);
-      clearTimeout(fadeTimeout);
-      clearTimeout(finishTimeout);
+      clearTimeout(minTimeout);
     };
   }, []);
 
+  // Fading out setelah durasi minimal terpenuhi DAN pemeriksaan sesi selesai
+  useEffect(() => {
+    if (!minElapsed || !ready) return;
+    setIsFading(true);
+    const finishTimeout = setTimeout(() => {
+      onFinishRef.current();
+    }, 400);
+    return () => clearTimeout(finishTimeout);
+  }, [minElapsed, ready]);
+
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-[#e51c24] select-none transition-opacity duration-350 font-sans ${
+      className={`fixed inset-0 z-[200] flex flex-col items-center justify-center p-6 bg-[#e51c24] select-none transition-opacity duration-350 font-sans ${
         isFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >

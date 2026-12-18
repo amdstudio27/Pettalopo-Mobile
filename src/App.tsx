@@ -39,9 +39,14 @@ import {
   DEFAULT_ADMIN_ACCOUNT
 } from './services/supabaseService';
 
+// Batas tunggu splash untuk pemeriksaan sesi login (jaringan lambat/putus).
+const SESSION_CHECK_TIMEOUT_MS = 6000;
+// Selama menunggu server, ulangi pemeriksaan sesi dengan jeda ini.
+const SESSION_RETRY_INTERVAL_MS = 8000;
+
 function AuthenticatedApp() {
   // Pertahankan tampilan akhir aplikasi saat dibuka kembali
-  const [activeMenu, setActiveMenu] = useState<ActiveMenu>(() => {
+  const [storedMenu, setActiveMenu] = useState<ActiveMenu>(() => {
     try {
       const saved = localStorage.getItem('pettalopo_last_active_menu');
       if (saved) return (saved === 'chat' ? 'home' : saved) as ActiveMenu;
@@ -50,7 +55,7 @@ function AuthenticatedApp() {
   });
 
   const navigationStackRef = useRef<ActiveMenu[]>([]);
-  const activeMenuRef = useRef<ActiveMenu>(activeMenu);
+  const activeMenuRef = useRef<ActiveMenu>(storedMenu);
 
   const navigateToMenu = (menu: ActiveMenu) => {
     const current = activeMenuRef.current;
@@ -108,17 +113,32 @@ function AuthenticatedApp() {
   const [selectedAttendanceActivity, setSelectedAttendanceActivity] = useState<ProgramKerjaItem | null>(null);
   const [selectedDashboardMonthIndex, setSelectedDashboardMonthIndex] = useState<number | undefined>(undefined);
   const [isAccountEditable, setIsAccountEditable] = useState(false);
-  // Splash React singkat; portal login tetap dibuka setelah splash selesai.
+  // Splash tetap tampil sampai pemeriksaan sesi login memberi jawaban (atau batas waktu habis).
   const [showPettalopoSplash, setShowPettalopoSplash] = useState(true);
+  // null: belum diketahui; true: ada sesi tersimpan di perangkat; false: tidak ada sesi.
+  const [hasStoredSession, setHasStoredSession] = useState<boolean | null>(null);
+  // resolved: portal sudah punya jawaban pasti (login/pending); offline: server belum terjangkau.
+  const [sessionStatus, setSessionStatus] = useState<'checking' | 'offline' | 'resolved'>('checking');
+  const [isSessionTimedOut, setIsSessionTimedOut] = useState(false);
+  const [sessionRetryKey, setSessionRetryKey] = useState(0);
+
+  // Baca sesi tersimpan (lokal, tanpa jaringan) dan pasang batas tunggu untuk splash.
+  useEffect(() => {
+    supabase.auth.getSession()
+      .then(({ data }) => setHasStoredSession(!!data.session))
+      .catch(() => setHasStoredSession(false));
+    const timeout = window.setTimeout(() => setIsSessionTimedOut(true), SESSION_CHECK_TIMEOUT_MS);
+    return () => window.clearTimeout(timeout);
+  }, []);
 
   // Simpan tampilan aktif terakhir setiap berpindah menu
   useEffect(() => {
-    if (activeMenu) {
+    if (storedMenu) {
       try {
-        localStorage.setItem('pettalopo_last_active_menu', activeMenu);
+        localStorage.setItem('pettalopo_last_active_menu', storedMenu);
       } catch {}
     }
-  }, [activeMenu]);
+  }, [storedMenu]);
 
   // Live All Members in Ambalan
   const [allMembers, setAllMembers] = useState<UserAccount[]>([]);
@@ -136,6 +156,12 @@ function AuthenticatedApp() {
   // Pertahankan login: jangan buka modal login jika user sudah login / memiliki sesi
   // Wajib validasi sesi Supabase; data akun lokal hanya cache, bukan bukti login.
   const [isAuthPortalOpen, setIsAuthPortalOpen] = useState(true);
+
+  // Ada sesi tersimpan tetapi server belum menjawab (mis. jaringan lambat): tampilkan Home
+  // dengan banner, bukan formulir login. Menu terakhir tetap diingat di storedMenu.
+  const isSessionPending = isAuthPortalOpen && !user.uid && hasStoredSession !== false && sessionStatus !== 'resolved';
+  const activeMenu: ActiveMenu = isSessionPending ? 'home' : storedMenu;
+
   const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
   const [refreshSequence, setRefreshSequence] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -165,9 +191,23 @@ function AuthenticatedApp() {
   const isDewanAccount = isAdmin || user.role === 'dewan' || user.role === 'pembina' || user.isDewan === true || isUserInDewan(user, dewanPositions);
 
   useEffect(() => {
+    // Jangan reset menu terakhir sebelum profil selesai dimuat.
+    if (!user.uid) return;
     if (activeMenu === 'ruang_kerja_dewan' && !isDewanAccount) resetNavigation('home');
     if (activeMenu === 'kelola_aplikasi' && !isAdmin) resetNavigation('home');
-  }, [activeMenu, isDewanAccount, isAdmin]);
+  }, [activeMenu, isDewanAccount, isAdmin, user.uid]);
+
+  // Selama menunggu server, ulangi pemeriksaan sesi secara berkala dan saat koneksi pulih.
+  useEffect(() => {
+    if (!isSessionPending || showPettalopoSplash) return;
+    const retry = () => setSessionRetryKey((current) => current + 1);
+    const interval = window.setInterval(retry, SESSION_RETRY_INTERVAL_MS);
+    window.addEventListener('online', retry);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('online', retry);
+    };
+  }, [isSessionPending, showPettalopoSplash]);
 
   // Logout dari Supabase Auth dan kembali ke halaman login
   const handleLogout = async () => {
@@ -178,6 +218,7 @@ function AuthenticatedApp() {
       console.warn('SignOut error:', e);
     }
     localStorage.removeItem('ambalan_user_account_v3');
+    setHasStoredSession(false);
     setUser({ ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Tamu Ambalan', role: 'anggota' });
     setIsAuthPortalOpen(true);
     resetNavigation('home');
@@ -188,8 +229,11 @@ function AuthenticatedApp() {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) {
+        setHasStoredSession(false);
         setIsAuthPortalOpen(true);
         setUser({ ...DEFAULT_ADMIN_ACCOUNT, uid: '', email: '', nama: 'Tamu Ambalan', role: 'anggota' });
+      } else {
+        setHasStoredSession(true);
       }
     });
     return () => subscription.unsubscribe();
@@ -414,7 +458,10 @@ function AuthenticatedApp() {
   return (
     <div className="h-screen min-h-0 overflow-hidden overscroll-y-none bg-white flex flex-col font-sans antialiased text-slate-800">
       {showPettalopoSplash && (
-        <SplashScreen onFinish={() => setShowPettalopoSplash(false)} />
+        <SplashScreen
+          ready={!!user.uid || hasStoredSession === false || sessionStatus === 'resolved' || isSessionTimedOut}
+          onFinish={() => setShowPettalopoSplash(false)}
+        />
       )}
       
       {/* Main Native App Container */}
@@ -432,7 +479,7 @@ function AuthenticatedApp() {
                 : <span aria-hidden="true">{isSignedIn ? profileName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() : 'M'}</span>}
             </span>
             <span className="pettalopo-member-meta">
-              <strong>{isSignedIn ? profileName : 'Masuk'}</strong>
+              <strong>{isSignedIn ? profileName : isSessionPending ? 'Menghubungkan…' : 'Masuk'}</strong>
               {isSignedIn && <small>{profileRole}</small>}
             </span>
           </button>
@@ -482,6 +529,17 @@ function AuthenticatedApp() {
             </div>
           </div>
         </header>
+        )}
+        {isSessionPending && !showPettalopoSplash && (
+          <div className="flex items-center justify-between gap-3 bg-amber-50 px-3.5 py-2 text-[12px] font-semibold text-amber-800" role="status" aria-live="polite">
+            <span className="flex items-center gap-2">
+              <RefreshCw size={14} className="animate-spin" />
+              Menghubungkan ke server… Data akan muncul saat koneksi pulih.
+            </span>
+            <button type="button" className="shrink-0 rounded-md bg-white px-2.5 py-1 text-[11px] font-bold text-amber-800 shadow-xs" onClick={() => setSessionRetryKey((current) => current + 1)}>
+              Coba lagi
+            </button>
+          </div>
         )}
         <main ref={mainScrollRef} onTouchStart={handlePullStart} onTouchMove={handlePullMove} onTouchEnd={handlePullEnd} style={{ minHeight: 0, height: 0, flex: '1 1 0%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain', touchAction: 'pan-y' }} className={`min-h-0 p-3.5 sm:p-4 pt-3 bg-white pb-28 ${activeMenu === 'home' ? 'pettalopo-main-home' : ''}`}>
           {isPullReady && !isRefreshing && (
@@ -692,9 +750,12 @@ function AuthenticatedApp() {
           notifications={[]}
         />
 
-        {/* Portal Login Supabase dan Pendaftaran Anggota */}
+        {/* Portal Login Supabase: pemeriksaan sesi berjalan di balik splash; formulir hanya tampil bila memang perlu login */}
         <SupabaseAuthPortal
-          open={isAuthPortalOpen && !showPettalopoSplash}
+          open={isAuthPortalOpen}
+          visible={!showPettalopoSplash && !isSessionPending}
+          retryKey={sessionRetryKey}
+          onSessionStatus={setSessionStatus}
           onComplete={(loggedInUser) => {
             setUser(loggedInUser);
             setIsAuthPortalOpen(false);

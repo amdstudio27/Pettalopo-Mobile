@@ -10,6 +10,7 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
   const [session, setSession] = useState<GuestSessionDetails | null>(null);
   const [fullName, setFullName] = useState('');
   const [position, setPosition] = useState('');
+  const positionOptions = ['Pembina', 'Pembantu Pembina', 'Dewan Ambalan', 'Anggota', 'Purna', 'Tamu/Undangan'];
   const [phone, setPhone] = useState('');
   const [satuan, setSatuan] = useState<'Putra' | 'Putri' | ''>('');
   const [submittedAt, setSubmittedAt] = useState('');
@@ -124,7 +125,10 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
                 <input required maxLength={120} autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Masukkan nama lengkap" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-red-500" />
               </label>
               <label className="block text-xs font-bold text-slate-700">Jabatan
-                <input required maxLength={100} value={position} onChange={(event) => setPosition(event.target.value)} placeholder="Masukkan jabatan" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-red-500" />
+                <select required value={position} onChange={(event) => setPosition(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-red-500">
+                  <option value="">Pilih jabatan</option>
+                  {positionOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
               </label>
               <label className="block text-xs font-bold text-slate-700">Nomor HP
                 <input required type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Contoh: 081234567890" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-red-500" />

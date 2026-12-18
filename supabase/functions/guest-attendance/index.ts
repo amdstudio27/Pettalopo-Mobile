@@ -14,10 +14,12 @@ async function hashToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-async function hashCode(code: string): Promise<string> {
-  return hashToken(code.trim().toLocaleLowerCase("id-ID"));
+async function hashCode(code: string, pepper: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(code.trim().toLocaleLowerCase("id-ID")));
+  return Array.from(new Uint8Array(signature)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-async function verifySessionCode(adminClient: any, sessionId: string, code: string): Promise<boolean> {
+async function verifySessionCode(adminClient: any, sessionId: string, code: string, pepper: string): Promise<boolean> {
   const { data: session, error: sessionError } = await adminClient.from("attendance_sessions")
     .select("payload,is_open").eq("id", sessionId).maybeSingle();
   if (sessionError || !session || !session.is_open) return false;
@@ -27,7 +29,7 @@ async function verifySessionCode(adminClient: any, sessionId: string, code: stri
   const { data: saved, error } = await adminClient.from("attendance_session_codes")
     .select("code_hash").eq("session_id", sessionId).maybeSingle();
   if (error || !saved?.code_hash) return false;
-  return (await hashCode(code)) === saved.code_hash;
+  return (await hashCode(code, pepper)) === saved.code_hash;
 }
 function createToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -100,7 +102,7 @@ Deno.serve(async (request: Request) => {
           return json(400, { error: "Kode wajib minimal 4 karakter dan pengaturan sesi harus aktif." });
         }
         const { error } = await adminClient.from("attendance_session_codes").upsert({
-          session_id: sessionId, code_hash: await hashCode(code), created_by: caller.id, updated_at: new Date().toISOString()
+          session_id: sessionId, code_hash: await hashCode(code, serviceRoleKey), created_by: caller.id, updated_at: new Date().toISOString()
         }, { onConflict: "session_id" });
         if (error) return json(500, { error: "Kode presensi gagal disimpan." });
       } else {
@@ -114,7 +116,7 @@ Deno.serve(async (request: Request) => {
       return json(429, { error: "Terlalu banyak percobaan kode. Silakan tunggu satu menit." });
     }
     const code = String(body.code || "");
-    if (payload.requiresCode === true && !(await verifySessionCode(adminClient, sessionId, code))) {
+    if (payload.requiresCode === true && !(await verifySessionCode(adminClient, sessionId, code, serviceRoleKey))) {
       return json(403, { error: "Kode presensi salah atau belum diatur." });
     }
     if (action === "member-verify-code") return json(200, { success: true });
@@ -199,7 +201,7 @@ Deno.serve(async (request: Request) => {
   }
   if (!allowSubmission(request, session.id)) return json(429, { error: "Terlalu banyak percobaan kode. Silakan tunggu satu menit." });
   const guestCode = String(body.code || "");
-  if (payload.requiresCode === true && !(await verifySessionCode(adminClient, session.id, guestCode))) {
+  if (payload.requiresCode === true && !(await verifySessionCode(adminClient, session.id, guestCode, serviceRoleKey))) {
     return json(403, { error: "Kode presensi salah atau belum diatur." });
   }
   if (action === "verify") return json(200, { success: true });

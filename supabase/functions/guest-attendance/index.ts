@@ -109,7 +109,7 @@ Deno.serve(async (request: Request) => {
     const caller = callerData.user;
     if (callerError || !caller) return json(401, { error: "Sesi akun tidak valid." });
     const { data: profile, error: profileError } = await adminClient.from("member_profiles")
-      .select("id,role,member_status,profile_data,full_name").eq("id", caller.id).maybeSingle();
+      .select("id,role,member_status,member_type,profile_data,full_name").eq("id", caller.id).maybeSingle();
     if (profileError || !profile || profile.member_status !== "active") {
       return json(403, { error: "Akun anggota belum aktif." });
     }
@@ -174,9 +174,14 @@ Deno.serve(async (request: Request) => {
     if (!memberName || !gudep || !sangga) return json(409, { error: "Lengkapi profil anggota sebelum mengisi presensi." });
     const id = sessionId + "_" + caller.id;
     const timestamp = new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit" });
+    const dewanJabatan = String(memberData.dewanJabatan || memberData.jabatan || "").trim();
+    const memberPosition = profile.role === "admin" ? "Admin Pettalopo Mobile"
+      : profile.role === "pembina" ? "Pembina"
+      : profile.role === "dewan" ? (dewanJabatan || "Dewan Ambalan")
+      : profile.member_type === "purna_ambalan" ? "Purna" : "Anggota";
     const attendancePayload = {
       id, sessionId, userId: caller.id, date: String(payload.date || "-"),
-      sangga, gudep, memberName, status: "Hadir", metode: "manual",
+      sangga, gudep, memberName, jabatan: memberPosition, status: "Hadir", metode: "manual",
       submittedBy: "self", timestamp
     };
     const { error: insertError } = await adminClient.from("attendance_records").insert({
@@ -257,8 +262,9 @@ Deno.serve(async (request: Request) => {
   const phone = String(body.phone || "").trim();
   const satuan = String(body.satuan || "");
   const normalizedPhone = normalizePhone(phone);
-  if (!fullName || fullName.length > 120 || !position || position.length > 100) {
-    return json(400, { error: "Nama lengkap dan jabatan wajib diisi dengan benar." });
+  const allowedPositions = ["Pembina", "Pembantu Pembina", "Dewan Ambalan", "Anggota", "Purna", "Tamu/Undangan"];
+  if (!fullName || fullName.length > 120 || !allowedPositions.includes(position)) {
+    return json(400, { error: "Nama lengkap dan jabatan wajib dipilih dengan benar." });
   }
   if (satuan !== "Putra" && satuan !== "Putri") return json(400, { error: "Pilih satuan Putra atau Putri." });
   if (!/^\d{9,15}$/.test(phone.replace(/\D/g, "")) || !/^\d{9,15}$/.test(normalizedPhone)) {

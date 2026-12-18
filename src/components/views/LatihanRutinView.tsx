@@ -49,7 +49,8 @@ import {
   activateAdhocAttendanceSession,
   updateAttendanceSession,
   deleteAttendanceSession,
-  setAttendanceSessionCode
+  setAttendanceSessionCode,
+  getAttendanceSessionCode
 } from '../../services/supabaseService';
 import { supabase } from '../../lib/supabase';
 import { createActivityReportPdf } from '../../services/activityReportPdfGenerator';
@@ -703,6 +704,15 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   };
 
   const canManageAttendance = currentUser.role === 'admin' || currentUser.role === 'dewan';
+  const handleViewSessionCode = async (session: AttendanceSession) => {
+    setOpenSessionMenuId(null);
+    try {
+      const code = await getAttendanceSessionCode(session.id);
+      window.alert(`Kode Presensi\n${session.title}\n\n${code}`);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Kode presensi gagal ditampilkan.');
+    }
+  };
   const beginViewAttendance = async (session: AttendanceSession) => {
     setViewingAttendanceSession(session);
     setOpenSessionMenuId(null);
@@ -986,6 +996,11 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                   <button type="button" onClick={() => beginViewAttendance(session)} className="flex w-full flex-nowrap items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">
                     <Eye className="h-3.5 w-3.5" /> Lihat
                   </button>
+                  {session.requiresCode === true && (
+                    <button type="button" onClick={() => void handleViewSessionCode(session)} className="flex w-full flex-nowrap items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                      <Lock className="h-3.5 w-3.5" /> Lihat Kode
+                    </button>
+                  )}
                   {canManageAttendance && (
                     <>
                       <button type="button" onClick={() => beginEditSession(session)} className="flex w-full flex-nowrap items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">

@@ -22,6 +22,7 @@ import {
   Filter,
   UserPlus,
   Printer,
+  Eye,
   MoreVertical,
   Pencil,
   Trash2,
@@ -125,6 +126,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
   // Firebase Real-time Session & Records
   const [activeSession, setActiveSession] = useState<AttendanceSession | null>(null);
+  const [viewingAttendanceSession, setViewingAttendanceSession] = useState<AttendanceSession | null>(null);
+  const attendanceDataSession = viewingAttendanceSession || activeSession;
   const [attendanceSessions, setAttendanceSessions] = useState<AttendanceSession[]>([]);
   const [myAttendanceRecords, setMyAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [myEvaluations, setMyEvaluations] = useState<KegiatanEvaluation[]>([]);
@@ -204,13 +207,13 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
   // 2. Subscribe to Records when active session exists
   useEffect(() => {
-    if (!activeSession || !['admin', 'dewan', 'pembina'].includes(currentUser.role)) {
+    if (!attendanceDataSession || !['admin', 'dewan', 'pembina'].includes(currentUser.role)) {
       setRecords([]);
       return;
     }
 
     setRecords([]);
-    const localRecordsKey = `ambalan_records_${activeSession.id}`;
+    const localRecordsKey = `ambalan_records_${attendanceDataSession.id}`;
     const savedRecords = localStorage.getItem(localRecordsKey);
     if (savedRecords) {
       try {
@@ -218,7 +221,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       } catch {}
     }
 
-    const unsubscribe = subscribeToSessionRecords(activeSession.id, (loadedRecords) => {
+    const unsubscribe = subscribeToSessionRecords(attendanceDataSession.id, (loadedRecords) => {
       setRecords(loadedRecords);
       localStorage.setItem(localRecordsKey, JSON.stringify(loadedRecords));
     });
@@ -226,10 +229,10 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, [activeSession?.id, currentUser.role, refreshSequence]);
+  }, [attendanceDataSession?.id, currentUser.role, refreshSequence]);
 
   useEffect(() => {
-    if (!activeSession || !['admin', 'dewan', 'pembina'].includes(currentUser.role)) {
+    if (!attendanceDataSession || !['admin', 'dewan', 'pembina'].includes(currentUser.role)) {
       setGuestRecords([]);
       return;
     }
@@ -238,25 +241,25 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     const loadGuestRecords = async () => {
       const { data, error } = await supabase.from('attendance_guest_records')
         .select('id,full_name,position,phone,satuan,created_at')
-        .eq('session_id', activeSession.id)
+        .eq('session_id', attendanceDataSession.id)
         .order('created_at', { ascending: true });
       if (!active) return;
       if (error) { console.error('Gagal memuat presensi tamu:', error); return; }
       setGuestRecords((data || []) as typeof guestRecords);
     };
-    const channel = supabase.channel(`attendance-guests-${activeSession.id}-${Date.now()}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'attendance_guest_records', filter: `session_id=eq.${activeSession.id}` }, () => { void loadGuestRecords(); })
+    const channel = supabase.channel(`attendance-guests-${attendanceDataSession.id}-${Date.now()}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'attendance_guest_records', filter: `session_id=eq.${attendanceDataSession.id}` }, () => { void loadGuestRecords(); })
       .subscribe();
     void loadGuestRecords();
     return () => { active = false; void supabase.removeChannel(channel); };
-  }, [activeSession?.id, currentUser.role, refreshSequence]);
+  }, [attendanceDataSession?.id, currentUser.role, refreshSequence]);
 
   useEffect(() => {
     let active = true;
     const userIds = [...new Set(records
       .filter((record) => record.status === 'Hadir' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(record.userId || ''))
       .map((record) => record.userId as string))];
-    if (!activeSession || !['admin', 'dewan', 'pembina'].includes(currentUser.role) || userIds.length === 0) {
+    if (!attendanceDataSession || !['admin', 'dewan', 'pembina'].includes(currentUser.role) || userIds.length === 0) {
       setMemberDetails({});
       setMemberDetailsLoading(false);
       return;
@@ -275,7 +278,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       setMemberDetailsLoading(false);
     });
     return () => { active = false; };
-  }, [activeSession?.id, records, currentUser.role, refreshSequence]);
+  }, [attendanceDataSession?.id, records, currentUser.role, refreshSequence]);
 
   // Load evaluations and check this account's one-time submission for the active activity.
   useEffect(() => {
@@ -306,11 +309,14 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       } else if (showAdminManualModal) {
         setShowAdminManualModal(false);
         event.preventDefault();
+      } else if (viewingAttendanceSession) {
+        setViewingAttendanceSession(null);
+        event.preventDefault();
       }
     };
     window.addEventListener('pettalopo:back', handleNestedBack);
     return () => window.removeEventListener('pettalopo:back', handleNestedBack);
-  }, [showEvaluationModal, showAdminManualModal]);
+  }, [showEvaluationModal, showAdminManualModal, viewingAttendanceSession]);
 
   // Catatan presensi yang sudah tersimpan adalah sumber kebenaran status selesai.
   // Evaluasi tetap ditampilkan bila tersedia, tetapi kegagalan memuat evaluasi tidak
@@ -590,6 +596,10 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   };
 
   const canManageAttendance = currentUser.role === 'admin' || currentUser.role === 'dewan';
+  const beginViewAttendance = (session: AttendanceSession) => {
+    setViewingAttendanceSession(session);
+    setOpenSessionMenuId(null);
+  };
   const beginEditSession = (session: AttendanceSession) => {
     setEditingSession(session);
     setEditSessionTitle(session.title);
@@ -631,6 +641,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       await deleteAttendanceSession(session.id);
       setAttendanceSessions((previous) => previous.filter((item) => item.id !== session.id));
       setSelectedPrintSessionIds((previous) => previous.filter((id) => id !== session.id));
+      if (viewingAttendanceSession?.id === session.id) setViewingAttendanceSession(null);
       if (activeSession?.id === session.id) {
         setActiveSession(null);
         setRecords([]);
@@ -745,7 +756,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
     ...records.filter((record) => record.status === 'Hadir').flatMap((record) => {
       const detail = memberDetails[record.userId || ''];
       if (!detail || (detail.satuan !== 'Putra' && detail.satuan !== 'Putri')) return [];
-      return [{ id: record.id, nama: detail.full_name || record.memberName, jabatan: detail.jabatan || '-', nomorHp: detail.nomor_hp || '-', satuan: detail.satuan, createdAt: record.createdAt || '', waktu: record.createdAt ? new Date(record.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) : [record.date || activeSession?.date || '', record.timestamp || ''].filter(Boolean).join(', ') }];
+      return [{ id: record.id, nama: detail.full_name || record.memberName, jabatan: detail.jabatan || '-', nomorHp: detail.nomor_hp || '-', satuan: detail.satuan, createdAt: record.createdAt || '', waktu: record.createdAt ? new Date(record.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) : [record.date || attendanceDataSession?.date || '', record.timestamp || ''].filter(Boolean).join(', ') }];
     }),
     ...guestRecords.flatMap((guest) => {
       if (guest.satuan !== 'Putra' && guest.satuan !== 'Putri') return [];
@@ -769,19 +780,26 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               </button>
             )}
           </div>
-          {canManageAttendance && (
+          {canPrintHistory && (
             <div className="relative shrink-0">
               <button type="button" onClick={() => setOpenSessionMenuId((current) => current === session.id ? null : session.id)} aria-label={`Menu presensi ${session.title}`} className="grid h-8 w-8 place-items-center rounded-full text-slate-600 hover:bg-slate-100">
                 <MoreVertical className="h-5 w-5" />
               </button>
               {openSessionMenuId === session.id && (
                 <div className="absolute right-0 top-9 z-20 min-w-32 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
-                  <button type="button" onClick={() => beginEditSession(session)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                    <Pencil className="h-3.5 w-3.5" /> Edit
+                  <button type="button" onClick={() => beginViewAttendance(session)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    <Eye className="h-3.5 w-3.5" /> Lihat
                   </button>
-                  <button type="button" onClick={() => void handleDeleteSession(session)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50">
-                    <Trash2 className="h-3.5 w-3.5" /> Hapus
-                  </button>
+                  {canManageAttendance && (
+                    <>
+                      <button type="button" onClick={() => beginEditSession(session)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </button>
+                      <button type="button" onClick={() => void handleDeleteSession(session)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50">
+                        <Trash2 className="h-3.5 w-3.5" /> Hapus
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -927,11 +945,16 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         </section>
       </div>
 
-      {activeSession && canPrintHistory && (
+      {viewingAttendanceSession && canPrintHistory && (
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div>
-            <h3 className="text-sm font-black text-slate-900">DAFTAR HADIR</h3>
-            <p className="mt-1 text-[11px] text-slate-500">{activeSession.title} • {activeSession.date}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">DAFTAR HADIR</h3>
+              <p className="mt-1 text-[11px] text-slate-500">{viewingAttendanceSession.title} • {viewingAttendanceSession.date}</p>
+            </div>
+            <button type="button" onClick={() => setViewingAttendanceSession(null)} aria-label="Tutup daftar hadir" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
+              <XCircle className="h-5 w-5" />
+            </button>
           </div>
           {memberDetailsLoading && <p className="text-xs text-slate-500">Memuat data profil anggota...</p>}
           {(['Putra', 'Putri'] as const).map((unit) => {

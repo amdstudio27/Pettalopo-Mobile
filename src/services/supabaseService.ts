@@ -621,3 +621,14 @@ export async function setAttendanceSessionCode(sessionId: string, code: string |
   });
   if (error || !data?.success) throw new Error(data?.error || error?.message || 'Kode presensi gagal disimpan.');
 }
+
+
+export async function getAttendanceSessionCode(sessionId: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('guest-attendance', {
+    body: { action: 'get-code', sessionId }
+  });
+  if (error || !data?.success || typeof data.code !== 'string') {
+    throw new Error(data?.error || error?.message || 'Kode presensi gagal ditampilkan.');
+  }
+  return data.code;
+}

@@ -59,14 +59,21 @@ interface IuranRecord {
   bulan: string;
 }
 
-const attendancePositionPriority = (position: string, member?: UserAccount) => {
-  const role = member?.role;
+type AttendanceMemberSortDetails = {
+  role?: string;
+  member_type?: string;
+  dewan_jabatan?: string;
+};
+
+const attendancePositionPriority = (position: string, member?: UserAccount, details?: AttendanceMemberSortDetails) => {
+  const role = details?.role || member?.role;
+  const dewanJabatan = details?.dewan_jabatan || member?.dewanJabatan || "";
   const normalizedPosition = String(position || "").toLocaleLowerCase("id");
-  const memberStatus = String((member as any)?.statusKeanggotaan || (member as any)?.memberType || (member as any)?.member_type || "").toLocaleLowerCase("id");
+  const memberStatus = String(details?.member_type || (member as any)?.statusKeanggotaan || (member as any)?.memberType || (member as any)?.member_type || "").toLocaleLowerCase("id");
   if (role === "admin" || normalizedPosition.includes("admin pettalopo")) return 0;
   if (role === "pembina" || normalizedPosition === "pembina" || normalizedPosition === "pembantu pembina") return 1;
   if (role === "dewan" || member?.isDewan) {
-    return normalizedPosition.includes("bidang") || String(member?.dewanJabatan || "").toLocaleLowerCase("id").includes("bidang") ? 3 : 2;
+    return dewanJabatan.toLocaleLowerCase("id").includes("bidang") || normalizedPosition.includes("bidang") ? 3 : 2;
   }
   if (memberStatus.includes("purna") || normalizedPosition === "purna") return 5;
   if (normalizedPosition.includes("tamu") || normalizedPosition.includes("undangan")) return 6;
@@ -75,13 +82,15 @@ const attendancePositionPriority = (position: string, member?: UserAccount) => {
   return 4;
 };
 
-const attendanceMemberPosition = (member?: UserAccount, fallback = "") => {
-  if (!member) return fallback || "Anggota";
-  if (member.role === "admin") return "Admin Pettalopo Mobile";
-  if (member.role === "pembina") return "Pembina";
-  if (member.role === "dewan" || member.isDewan) return member.dewanJabatan || "Dewan Ambalan";
-  const memberStatus = String((member as any).statusKeanggotaan || (member as any).memberType || (member as any).member_type || "").toLocaleLowerCase("id");
+const attendanceMemberPosition = (member?: UserAccount, fallback = "", details?: AttendanceMemberSortDetails) => {
+  const role = details?.role || member?.role;
+  const dewanJabatan = details?.dewan_jabatan || member?.dewanJabatan || "";
+  const memberStatus = String(details?.member_type || (member as any)?.statusKeanggotaan || (member as any)?.memberType || (member as any)?.member_type || "").toLocaleLowerCase("id");
+  if (role === "admin") return "Admin Pettalopo Mobile";
+  if (role === "pembina") return "Pembina";
+  if (role === "dewan" || member?.isDewan) return dewanJabatan || "Dewan Ambalan";
   if (memberStatus.includes("purna")) return "Purna";
+  if (!member) return fallback || "Anggota";
   return member.jabatan && member.jabatan !== "-" ? member.jabatan : "Anggota";
 };
 
@@ -224,6 +233,14 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
           .select('full_name,position,phone,satuan,created_at')
           .eq('session_id', selectedMonthlyProker.id);
         if (guestError) throw guestError;
+        const attendanceUserIds = [...new Set((data || []).map((row: any) => row.user_id).filter(Boolean))];
+        const { data: memberSortRows, error: memberSortError } = attendanceUserIds.length
+          ? await supabase.rpc('get_attendance_member_sort_details', { p_user_ids: attendanceUserIds })
+          : { data: [], error: null };
+        if (memberSortError) throw memberSortError;
+        const memberSortDetails = new Map<string, AttendanceMemberSortDetails>(
+          (memberSortRows || []).map((item: any) => [item.user_id, item])
+        );
         sourceCount = (data?.length || 0) + (guestData?.length || 0);
         attendanceRows = (data || []).flatMap((row: any) => {
           const record = row.payload || {};
@@ -244,14 +261,15 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
                 minute: '2-digit'
               }) + ' WITA'
             : `${selectedMonthlyProker.waktuPelaksanaan} ${record.timestamp || '-'}`;
-          const jabatan = attendanceMemberPosition(member, record.jabatan || '');
+          const details = memberSortDetails.get(row.user_id);
+          const jabatan = attendanceMemberPosition(member, record.jabatan || '', details);
           return [{
             memberName: record.memberName || member?.nama || 'Anggota',
             jabatan,
             sangga: record.sangga || member?.sangga || '-',
             attendanceDateTime,
             satuan,
-            sortPriority: attendancePositionPriority(jabatan, member)
+            sortPriority: attendancePositionPriority(jabatan, member, details)
           }];
         });
         attendanceRows.push(...(guestData || []).flatMap((guest: any) => {
@@ -341,13 +359,22 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
         ]);
         if (error) throw error;
         if (guestError) throw guestError;
+        const attendanceUserIds = [...new Set((data || []).map((row: any) => row.user_id).filter(Boolean))];
+        const { data: memberSortRows, error: memberSortError } = attendanceUserIds.length
+          ? await supabase.rpc('get_attendance_member_sort_details', { p_user_ids: attendanceUserIds })
+          : { data: [], error: null };
+        if (memberSortError) throw memberSortError;
+        const memberSortDetails = new Map<string, AttendanceMemberSortDetails>(
+          (memberSortRows || []).map((item: any) => [item.user_id, item])
+        );
         const attendanceItems = [
           ...(data || []).map((row: any) => {
             const record = row.payload || {};
             const member = findMember(row.user_id, record.memberName);
-            const position = attendanceMemberPosition(member, record.jabatan || '');
+            const details = memberSortDetails.get(row.user_id);
+            const position = attendanceMemberPosition(member, record.jabatan || '', details);
             return {
-              priority: attendancePositionPriority(position, member),
+              priority: attendancePositionPriority(position, member, details),
               name: record.memberName || member?.nama || 'Anggota',
               position,
               detail: record.sangga || member?.sangga || '-'

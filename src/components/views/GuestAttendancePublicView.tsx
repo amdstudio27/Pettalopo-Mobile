@@ -8,17 +8,41 @@ type PageState = 'loading' | 'code' | 'ready' | 'invalid' | 'success';
 export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }) => {
   const [pageState, setPageState] = useState<PageState>('loading');
   const [session, setSession] = useState<GuestSessionDetails | null>(null);
-  const [fullName, setFullName] = useState('');
-  const [position, setPosition] = useState('');
-  const [customPosition, setCustomPosition] = useState('');
+  const [draft] = useState(() => {
+    try {
+      const stored = window.sessionStorage.getItem(`guest-attendance-draft:${token}`);
+      return stored ? JSON.parse(stored) as {
+        fullName?: string;
+        position?: string;
+        customPosition?: string;
+        phone?: string;
+        satuan?: 'Putra' | 'Putri' | '';
+      } : null;
+    } catch {
+      return null;
+    }
+  });
+  const [fullName, setFullName] = useState(draft?.fullName ?? '');
+  const [position, setPosition] = useState(draft?.position ?? '');
+  const [customPosition, setCustomPosition] = useState(draft?.customPosition ?? '');
   const positionOptions = ['Pembina', 'Pembantu Pembina', 'Dewan Ambalan', 'Anggota', 'Purna', 'Tamu/Undangan', 'Lainnya'];
-  const [phone, setPhone] = useState('');
-  const [satuan, setSatuan] = useState<'Putra' | 'Putri' | ''>('');
+  const [phone, setPhone] = useState(draft?.phone ?? '');
+  const [satuan, setSatuan] = useState<'Putra' | 'Putri' | ''>(draft?.satuan ?? '');
   const [submittedAt, setSubmittedAt] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [attendanceCode, setAttendanceCode] = useState('');
   const [isVerifyingCode, setIsVerifyingCode] = useState(false);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(`guest-attendance-draft:${token}`, JSON.stringify({
+        fullName, position, customPosition, phone, satuan
+      }));
+    } catch (error) {
+      console.warn('Could not save guest attendance draft:', error);
+    }
+  }, [token, fullName, position, customPosition, phone, satuan]);
 
   useEffect(() => {
     let active = true;
@@ -69,6 +93,7 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
       });
       if (error) throw new Error(data?.error || error.message || 'Presensi gagal dikirim.');
       if (!data?.success) throw new Error(data?.error || 'Presensi gagal dikirim.');
+      window.sessionStorage.removeItem(`guest-attendance-draft:${token}`);
       setSubmittedAt(String(data.createdAt || ''));
       setPageState('success');
     } catch (error) {
@@ -83,7 +108,10 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
     : 'Waktu server tercatat';
 
   return (
-    <main className="min-h-screen bg-slate-100 px-4 py-6 font-sans">
+    <main
+      className="h-dvh min-h-0 overflow-y-auto overscroll-y-auto bg-slate-100 px-4 py-6 font-sans"
+      style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
+    >
       <section className="mx-auto w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-lg">
         <header className="bg-[#E51C24] px-5 py-5 text-center text-white">
           <h1 className="text-lg font-black tracking-wide">PETTALOPO MOBILE</h1>

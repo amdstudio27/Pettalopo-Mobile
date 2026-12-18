@@ -160,7 +160,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
             <p className="text-xs text-slate-600">{collectEvaluation ? 'Rating dan evaluasi tersimpan.' : collectRating ? 'Rating tersimpan.' : 'Kehadiran berhasil dicatat.'}</p>
           </div>
         ) : (
-          {!isCodeVerified ? (
+          !isCodeVerified ? (
             <form onSubmit={handleVerifyCode} className="space-y-4 text-xs">
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">
                 Presensi ini menggunakan kode. Masukkan kode dari pembuat presensi untuk membuka formulir.
@@ -204,7 +204,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
               <span>{isSubmitting ? 'Menyimpan...' : 'Kirim Presensi'}</span>
             </button>
           </form>
-          )}
+          )
         )}
       </div>
     </div>

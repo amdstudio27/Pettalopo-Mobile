@@ -197,6 +197,7 @@ Deno.serve(async (request: Request) => {
   if (action === "details") {
     return json(200, { session: { title: String(payload.title || "Kegiatan Ambalan"), date: String(payload.date || "-"), requiresCode: payload.requiresCode === true } });
   }
+  if (!allowSubmission(request, session.id)) return json(429, { error: "Terlalu banyak percobaan kode. Silakan tunggu satu menit." });
   const guestCode = String(body.code || "");
   if (payload.requiresCode === true && !(await verifySessionCode(adminClient, session.id, guestCode))) {
     return json(403, { error: "Kode presensi salah atau belum diatur." });
@@ -215,7 +216,6 @@ Deno.serve(async (request: Request) => {
   if (!/^\d{9,15}$/.test(phone.replace(/\D/g, "")) || !/^\d{9,15}$/.test(normalizedPhone)) {
     return json(400, { error: "Nomor HP tidak valid." });
   }
-  if (!allowSubmission(request, session.id)) return json(429, { error: "Terlalu banyak percobaan. Silakan tunggu satu menit." });
   const { data: saved, error: insertError } = await adminClient.from("attendance_guest_records").insert({
     session_id: session.id, full_name: fullName, position, phone, phone_normalized: normalizedPhone, satuan,
   }).select("created_at").single();

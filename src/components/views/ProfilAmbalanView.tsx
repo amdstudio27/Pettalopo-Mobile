@@ -15,13 +15,7 @@ interface ProfilAmbalanViewProps {
 
 type ProfilSection = 'identitas' | 'sejarah' | 'adat' | 'anggota' | 'purna';
 
-const adatAmbalanRules = [
-  'Menjunjung tinggi kehormatan Ambalan, bangsa, dan agama dengan senantiasa berpegang teguh pada prinsip "Siri’ na Pacce".',
-  'Setiap warga ambalan wajib saling menghormati, mengutamakan tabayyun dan musyawarah mufakat dalam menyelesaikan permasalahan.',
-  'Pusaka Ambalan berupa Badik dan Panji hanya diarak serta dihunus pada upacara resmi pembukaan dan penutupan kegiatan sakral ambalan.',
-  'Menjaga kebersihan sanggar, kerapian atribut, dan mengenakan seragam Pramuka lengkap sesuai petunjuk penyelenggaraan Kwartir Nasional.',
-  'Selalu menjaga ibadah tepat waktu serta bersikap ramah dan sopan santun kepada masyarakat sekitar.'
-];
+
 
 const sectionTitles: Record<ProfilSection, string> = {
   identitas: 'Identitas',
@@ -93,16 +87,18 @@ export const ProfilAmbalanView: React.FC<ProfilAmbalanViewProps> = ({ allMembers
 
         {activeSection === 'adat' && (
           <section className={detailCardClass}>
-            <ol className="space-y-3">
-              {adatAmbalanRules.map((rule, index) => (
-                <li key={index} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-50 text-xs font-extrabold text-[#E51C24]">
-                    {index + 1}
-                  </span>
-                  <span>{rule}</span>
-                </li>
-              ))}
-            </ol>
+            <iframe
+              title="Buku Adat Ambalan La Surullah Petta Lopo"
+              src={`${import.meta.env.BASE_URL}buku%20adat%20ambalan.pdf`}
+              className="h-[75vh] min-h-[560px] w-full rounded-xl border border-slate-200 bg-slate-50"
+            />
+            <a
+              href={`${import.meta.env.BASE_URL}buku%20adat%20ambalan.pdf`}
+              download="Buku Adat Ambalan.pdf"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#E51C24] px-4 text-sm font-bold text-white"
+            >
+              Unduh Buku Adat Ambalan
+            </a>
           </section>
         )}
       </div>

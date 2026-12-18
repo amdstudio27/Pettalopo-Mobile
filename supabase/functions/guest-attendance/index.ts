@@ -262,9 +262,8 @@ Deno.serve(async (request: Request) => {
   const phone = String(body.phone || "").trim();
   const satuan = String(body.satuan || "");
   const normalizedPhone = normalizePhone(phone);
-  const allowedPositions = ["Pembina", "Pembantu Pembina", "Dewan Ambalan", "Anggota", "Purna", "Tamu/Undangan"];
-  if (!fullName || fullName.length > 120 || !allowedPositions.includes(position)) {
-    return json(400, { error: "Nama lengkap dan jabatan wajib dipilih dengan benar." });
+  if (!fullName || fullName.length > 120 || !position || position.length > 80 || /[\\r\\n\\t]/.test(position)) {
+    return json(400, { error: "Nama lengkap dan jabatan wajib diisi dengan benar (maksimal 80 karakter)." });
   }
   if (satuan !== "Putra" && satuan !== "Putri") return json(400, { error: "Pilih satuan Putra atau Putri." });
   if (!/^\d{9,15}$/.test(phone.replace(/\D/g, "")) || !/^\d{9,15}$/.test(normalizedPhone)) {

@@ -201,49 +201,43 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
 
   // --- BAGIAN 1: IDENTITAS (Google Form style dengan toggle lingkaran di samping) ---
   const [includeNomor, setIncludeNomor] = useState(true);
-  const [nomorUrut, setNomorUrut] = useState('024');
+  const [nomorUrut, setNomorUrut] = useState('');
   const [gudepPilihan, setGudepPilihan] = useState<'10.035' | '10.036' | '10.035-10.036'>('10.035-10.036');
   const [ceklisDuaDua, setCeklisDuaDua] = useState(false); // Mode generate 2 surat terpisah
 
   const [includeTanggal, setIncludeTanggal] = useState(true);
-  const [tanggalSurat, setTanggalSurat] = useState(() => {
-    const today = new Date();
-    return today.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-  });
+  const [tanggalSurat, setTanggalSurat] = useState('');
 
   const [includePerihal, setIncludePerihal] = useState(true);
-  const [perihal, setPerihal] = useState('Permohonan Izin Kegiatan & Bantuan');
+  const [perihal, setPerihal] = useState('');
+  const PERIHAL_OPTIONS = ['Undangan Menghadiri Musyawarah Ambalan', 'Undangan Menghadiri Penerimaan Tamu Ambalan', 'Undangan Menghadiri Pelantikan Dewan Ambalan', 'Permohonan Izin Penggunaan Kelas'] as const;
 
   const [includeLampiran, setIncludeLampiran] = useState(true);
-  const [lampiran, setLampiran] = useState('1 (Satu) Berkas Proposal');
+  const [lampiran, setLampiran] = useState('');
 
   const [includeKeteranganIdentitas, setIncludeKeteranganIdentitas] = useState(false);
-  const [keteranganIdentitas, setKeteranganIdentitas] = useState('Penting / Segera');
+  const [keteranganIdentitas, setKeteranganIdentitas] = useState('');
 
   const [includeKepadaYth, setIncludeKepadaYth] = useState(true);
-  const [penerimaPilihan, setPenerimaPilihan] = useState<(typeof YTH_PRESET_OPTIONS)[number] | 'Lainnya'>(YTH_PRESET_OPTIONS[0]);
+  const [penerimaPilihan, setPenerimaPilihan] = useState<(typeof YTH_PRESET_OPTIONS)[number] | 'Lainnya' | ''>('');
   const [penerimaNama, setPenerimaNama] = useState('');
   const penerimaNamaFinal = penerimaPilihan === 'Lainnya' ? penerimaNama.trim() : penerimaPilihan;
-  const [penerimaTempat, setPenerimaTempat] = useState('Tempat');
+  const [penerimaTempat, setPenerimaTempat] = useState('');
 
   // --- BAGIAN 2: ISI SURAT ---
-  const [isiParagraf, setIsiParagraf] = useState(
-    'Sehubungan dengan pelaksanaan program kerja Gerakan Pramuka Ambalan La Surullah Petta Lopo Pangkalan SMA Negeri 9 Maros masa bakti 2026/2027, dengan ini kami sampaikan bahwa akan diselenggarakan kegiatan pembinaan dengan rincian sebagai berikut:'
-  );
+  const [isiParagraf, setIsiParagraf] = useState('');
 
   const [bulletStyle, setBulletStyle] = useState<'titik' | 'nomor' | 'abcd' | 'strip'>('titik');
-  const [rincianHariTanggal, setRincianHariTanggal] = useState('Sabtu s.d. Minggu, 21 - 22 November 2026');
-  const [rincianWaktu, setRincianWaktu] = useState('08.00 WITA s.d. Selesai');
-  const [includeTempat, setIncludeTempat] = useState(true);
-  const [rincianTempat, setRincianTempat] = useState('Sanggar Bakti Pramuka SMA Negeri 9 Maros');
-  const [includeKeteranganAcara, setIncludeKeteranganAcara] = useState(true);
-  const [rincianKeteranganAcara, setRincianKeteranganAcara] = useState('Latihan Gabungan & Pemantapan Tata Adat Ambalan');
+  const [rincianHariTanggal, setRincianHariTanggal] = useState('');
+  const [rincianWaktu, setRincianWaktu] = useState('');
+  const [includeTempat, setIncludeTempat] = useState(false);
+  const [rincianTempat, setRincianTempat] = useState('');
+  const [includeKeteranganAcara, setIncludeKeteranganAcara] = useState(false);
+  const [rincianKeteranganAcara, setRincianKeteranganAcara] = useState('');
   const [includeKeteranganDetail, setIncludeKeteranganDetail] = useState(false);
   const [rincianKeteranganDetail, setRincianKeteranganDetail] = useState('');
 
-  const [penutupParagraf, setPenutupParagraf] = useState(
-    'Demikian surat ini kami sampaikan, atas perhatian, dukungan, dan kerja sama Kakak kami ucapkan terima kasih.'
-  );
+  const [penutupParagraf, setPenutupParagraf] = useState('');
 
   // --- BAGIAN 3: PENGESAHAN & PENANDATANGAN ---
   // Dewan Ambalan (OPSIONAL: jika diceklis, WAJIB pilih nama via dropdown)
@@ -258,20 +252,20 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
   const [includePembantuPutri, setIncludePembantuPutri] = useState(false);
   const [selectedPembinaRole, setSelectedPembinaRole] = useState<'pembina_pa' | 'pembina_pi' | 'pembantu_pa' | 'pembantu_pi'>('pembina_pa');
   const [includeKetuaGudep, setIncludeKetuaGudep] = useState(false);
-  const [approvalType, setApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('Mengetahui');
-  const [dewanApprovalType, setDewanApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('Mengetahui');
-  const [pembinaApprovalType, setPembinaApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('Mengetahui');
-  const [pembinaTambahanApprovalType, setPembinaTambahanApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('Mengetahui');
-  const [pembantuPutraApprovalType, setPembantuPutraApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('Mengetahui');
-  const [pembantuPutriApprovalType, setPembantuPutriApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('Mengetahui');
-  const [ketuaGudepApprovalType, setKetuaGudepApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('Mengetahui');
-  const [kotaPengesahan, setKotaPengesahan] = useState('Maros');
+  const [approvalType, setApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('');
+  const [dewanApprovalType, setDewanApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('');
+  const [pembinaApprovalType, setPembinaApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('');
+  const [pembinaTambahanApprovalType, setPembinaTambahanApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('');
+  const [pembantuPutraApprovalType, setPembantuPutraApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('');
+  const [pembantuPutriApprovalType, setPembantuPutriApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('');
+  const [ketuaGudepApprovalType, setKetuaGudepApprovalType] = useState<'Mengetahui' | 'Menyetujui' | ''>('');
+  const [kotaPengesahan, setKotaPengesahan] = useState('');
   const [signatureGapCm, setSignatureGapCm] = useState(0);
 
   // Metode Pengesahan
   const [metodeTtd, setMetodeTtd] = useState<'biasa' | 'digital' >('digital');
   const [digitalSigner, setDigitalSigner] = useState<DigitalSignerType>('pembina_putra');
-  const [digitalSignerIds, setDigitalSignerIds] = useState<string[]>(['pembina_putra']);
+  const [digitalSignerIds, setDigitalSignerIds] = useState<string[]>([]);
   const toggleDigitalSigner = (id: string, checked: boolean) => setDigitalSignerIds((current) => checked ? [...new Set([...current, id])] : current.filter((item) => item !== id));
   const selectedDigitalSignerIds = digitalSignerIds.filter((id) => ({ dewan: includeDewan, pembantu_putra: includePembantuPutra, pembantu_putri: includePembantuPutri, pembina_putra: includePembina, pembina_putri: includePembinaPutri, kepala_sekolah: includeKetuaGudep } as Record<string, boolean>)[id]);
   const isiTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -297,13 +291,11 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
   };
 
   // Tembusan
-  const [includeTembusan, setIncludeTembusan] = useState(true);
+  const [includeTembusan, setIncludeTembusan] = useState(false);
+  const TEMBUSAN_OPTIONS = ['Kepala UPT SMA Negeri 9 Maros (selaku Kamabigus)', 'Kwartir Ranting Gerakan Pramuka Marusu', 'Arsip Ambalan'] as const;
+  const [tembusanPilihan, setTembusanPilihan] = useState<string>('');
   const [tembusanInput, setTembusanInput] = useState('');
-  const [tembusanList, setTembusanList] = useState<string[]>([
-    'Kepala UPT SMA Negeri 9 Maros (selaku Kamabigus)',
-    'Kwartir Ranting Gerakan Pramuka Marusu',
-    'Arsip Ambalan'
-  ]);
+  const [tembusanList, setTembusanList] = useState<string[]>([]);
 
   // Preview & Printing state
   const [previewSuratList, setPreviewSuratList] = useState<GeneratedSurat[]>([]);
@@ -336,13 +328,33 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
 
   // Add Tembusan item
   const handleAddTembusan = () => {
-    if (!tembusanInput.trim()) return;
-    setTembusanList([...tembusanList, tembusanInput.trim()]);
+    const value = tembusanPilihan === 'Lainnya' ? tembusanInput.trim() : tembusanPilihan;
+    if (!value || (tembusanPilihan === 'Lainnya' && !value)) return;
+    setTembusanList((current) => current.includes(value) ? current : [...current, value]);
+    setTembusanPilihan('');
     setTembusanInput('');
   };
 
   const handleRemoveTembusan = (idx: number) => {
     setTembusanList(tembusanList.filter((_, i) => i !== idx));
+  };
+
+  const startNewSurat = () => {
+    setEditingDraftId(null);
+    setIncludeNomor(true); setNomorUrut(''); setGudepPilihan('10.035-10.036'); setCeklisDuaDua(false);
+    setIncludeTanggal(true); setTanggalSurat('');
+    setIncludePerihal(true); setPerihal('');
+    setIncludeLampiran(true); setLampiran('');
+    setIncludeKeteranganIdentitas(false); setKeteranganIdentitas('');
+    setIncludeKepadaYth(true); setPenerimaPilihan(''); setPenerimaNama(''); setPenerimaTempat('');
+    setIsiParagraf(''); setRincianHariTanggal(''); setRincianWaktu(''); setIncludeTempat(false); setRincianTempat('');
+    setIncludeKeteranganAcara(false); setRincianKeteranganAcara(''); setIncludeKeteranganDetail(false); setRincianKeteranganDetail(''); setPenutupParagraf('');
+    setIncludeDewan(false); setSelectedDewanId('pradana_pa'); setCustomSignerName('');
+    setIncludePembina(false); setIncludePembinaPutri(false); setIncludePembantuPutra(false); setIncludePembantuPutri(false); setIncludeKetuaGudep(false);
+    setApprovalType(''); setDewanApprovalType(''); setPembinaApprovalType(''); setPembinaTambahanApprovalType(''); setPembantuPutraApprovalType(''); setPembantuPutriApprovalType(''); setKetuaGudepApprovalType('');
+    setKotaPengesahan(''); setSignatureGapCm(0); setMetodeTtd('biasa'); setDigitalSignerIds([]);
+    setIncludeTembusan(false); setTembusanPilihan(''); setTembusanInput(''); setTembusanList([]);
+    setWizardStep(1); setViewMode('form');
   };
 
   // AI paragraph assist dengan visual progress bar 0 - 100%
@@ -709,16 +721,16 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
     const matchedPenerimaPreset = YTH_PRESET_OPTIONS.find((option) => option === savedPenerimaPilihan)
       ?? (savedPenerimaPilihan ? undefined : YTH_PRESET_OPTIONS.find((option) => option === savedPenerimaValue));
     setIncludeKepadaYth(d.includeKepadaYth ?? true);
-    setPenerimaPilihan(matchedPenerimaPreset ?? 'Lainnya');
+    setPenerimaPilihan(matchedPenerimaPreset ?? (savedPenerimaPilihan === 'Lainnya' || savedPenerimaValue ? 'Lainnya' : ''));
     setPenerimaNama(matchedPenerimaPreset ? '' : savedPenerimaValue);
     setPenerimaTempat(d.penerimaTempat ?? '');
     setIsiParagraf(String(d.isiParagraf ?? '')); setBulletStyle(d.bulletStyle ?? 'titik');
-    setRincianHariTanggal(d.rincianHariTanggal ?? ''); setRincianWaktu(d.rincianWaktu ?? ''); setIncludeTempat(d.includeTempat ?? true); setRincianTempat(d.rincianTempat ?? '');
-    setIncludeKeteranganAcara(d.includeKeteranganAcara ?? true); setRincianKeteranganAcara(d.rincianKeteranganAcara ?? ''); setIncludeKeteranganDetail(d.includeKeteranganDetail ?? false); setRincianKeteranganDetail(d.rincianKeteranganDetail ?? ''); setPenutupParagraf(d.penutupParagraf ?? '');
+    setRincianHariTanggal(d.rincianHariTanggal ?? ''); setRincianWaktu(d.rincianWaktu ?? ''); setIncludeTempat(d.includeTempat ?? false); setRincianTempat(d.rincianTempat ?? '');
+    setIncludeKeteranganAcara(d.includeKeteranganAcara ?? false); setRincianKeteranganAcara(d.rincianKeteranganAcara ?? ''); setIncludeKeteranganDetail(d.includeKeteranganDetail ?? false); setRincianKeteranganDetail(d.rincianKeteranganDetail ?? ''); setPenutupParagraf(d.penutupParagraf ?? '');
     setIncludeDewan(d.includeDewan ?? false); setSelectedDewanId(d.selectedDewanId ?? 'pradana_pa'); setCustomSignerName(d.customSignerName ?? '');
     setIncludePembina(d.includePembina ?? false); setIncludePembinaPutri(d.includePembinaPutri ?? false); setIncludePembantuPutra(d.includePembantuPutra ?? false); setIncludePembantuPutri(d.includePembantuPutri ?? false); setIncludeKetuaGudep(d.includeKetuaGudep ?? false);
-    setApprovalType(d.approvalType ?? 'Mengetahui'); setDewanApprovalType(d.dewanApprovalType ?? d.approvalType ?? 'Mengetahui'); setPembinaApprovalType(d.pembinaApprovalType ?? d.approvalType ?? 'Mengetahui'); setPembinaTambahanApprovalType(d.pembinaTambahanApprovalType ?? d.approvalType ?? 'Mengetahui'); setPembantuPutraApprovalType(d.pembantuPutraApprovalType ?? 'Mengetahui'); setPembantuPutriApprovalType(d.pembantuPutriApprovalType ?? 'Mengetahui'); setKetuaGudepApprovalType(d.ketuaGudepApprovalType ?? d.approvalType ?? 'Mengetahui'); setKotaPengesahan(d.kotaPengesahan ?? 'Maros'); setSignatureGapCm(d.signatureGapCm ?? 0); setMetodeTtd(d.metodeTtd ?? 'digital'); setDigitalSigner(d.digitalSigner ?? 'pembina_putra'); setDigitalSignerIds(d.digitalSignerIds ?? ['pembina_putra']);
-    setIncludeTembusan(d.includeTembusan ?? true); setTembusanList(d.tembusanList ?? []);
+    setApprovalType(d.approvalType ?? ''); setDewanApprovalType(d.dewanApprovalType ?? d.approvalType ?? ''); setPembinaApprovalType(d.pembinaApprovalType ?? d.approvalType ?? ''); setPembinaTambahanApprovalType(d.pembinaTambahanApprovalType ?? d.approvalType ?? ''); setPembantuPutraApprovalType(d.pembantuPutraApprovalType ?? ''); setPembantuPutriApprovalType(d.pembantuPutriApprovalType ?? ''); setKetuaGudepApprovalType(d.ketuaGudepApprovalType ?? d.approvalType ?? ''); setKotaPengesahan(d.kotaPengesahan ?? ''); setSignatureGapCm(d.signatureGapCm ?? 0); setMetodeTtd(d.metodeTtd ?? 'digital'); setDigitalSigner(d.digitalSigner ?? 'pembina_putra'); setDigitalSignerIds(d.digitalSignerIds ?? ['pembina_putra']);
+    setIncludeTembusan(d.includeTembusan ?? false); setTembusanList(d.tembusanList ?? []); setTembusanPilihan(''); setTembusanInput('');
     setEditingDraftId(draft.id); setWizardStep(1); setViewMode('form');
   };
   const handleDeleteDraft = (id: string) => {
@@ -816,7 +828,7 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
       <div className="flex items-center justify-center py-2"><h1 className="text-lg font-extrabold text-slate-900 text-center">Kelola Surat Ambalan</h1></div>
       {viewMode === 'dashboard' && (
         <div className="grid grid-cols-1 gap-3">
-          <button type="button" onClick={() => { setEditingDraftId(null); setWizardStep(1); setViewMode('form'); }} className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left flex items-center gap-4"><span className="w-12 h-12 rounded-xl bg-red-50 text-[#b71922] flex items-center justify-center text-2xl">＋</span><span className="min-w-0"><strong className="block text-sm text-slate-900">Buat Surat Baru</strong><span className="block text-xs text-slate-500 mt-1">Isi, generate, dan simpan surat ke bundel keluar</span></span><span className="ml-auto text-slate-400">›</span></button>
+          <button type="button" onClick={startNewSurat} className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left flex items-center gap-4"><span className="w-12 h-12 rounded-xl bg-red-50 text-[#b71922] flex items-center justify-center text-2xl">＋</span><span className="min-w-0"><strong className="block text-sm text-slate-900">Buat Surat Baru</strong><span className="block text-xs text-slate-500 mt-1">Isi, generate, dan simpan surat ke bundel keluar</span></span><span className="ml-auto text-slate-400">›</span></button>
           <button type="button" onClick={() => setViewMode('drafts')} className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left flex items-center gap-4"><span className="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-2xl">▤</span><span className="min-w-0"><strong className="block text-sm text-slate-900">Draf Surat</strong><span className="block text-xs text-slate-500 mt-1">{draftSurat.length} draf tersimpan</span></span><span className="ml-auto text-slate-400">›</span></button>
           <button type="button" onClick={() => setViewMode('list')} className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left flex items-center gap-4"><span className="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-2xl">▣</span><span className="min-w-0"><strong className="block text-sm text-slate-900">Bundel Surat Keluar</strong><span className="block text-xs text-slate-500 mt-1">{arsipSurat.length} surat tersimpan</span></span><span className="ml-auto text-slate-400">›</span></button>
           <button type="button" onClick={() => setViewMode('settings')} className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left flex items-center gap-4"><span className="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-2xl">⚙</span><span className="min-w-0"><strong className="block text-sm text-slate-900">Pengaturan Surat</strong><span className="block text-xs text-slate-500 mt-1">Atur kalimat jabatan pada pengesahan</span></span><span className="ml-auto text-slate-400">›</span></button>
@@ -876,7 +888,7 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
             <div className="space-y-1 pt-2"><label className="text-xs font-bold text-slate-800">Tanggal Surat <span className="text-[#c81e28]">*</span></label><input type="text" value={tanggalSurat} onChange={(e) => setTanggalSurat(e.target.value)} placeholder="Contoh: 10 November 2026" required className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]" /></div>
             <div className="space-y-1"><label className="text-xs font-bold text-slate-800">Nomor Surat <span className="text-[#c81e28]">*</span></label><div className="flex items-center gap-2"><input type="text" value={nomorUrut} onChange={(e) => setNomorUrut(e.target.value)} placeholder="Contoh: 015" required className="w-24 text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 font-mono focus:border-[#c81e28]" /><span className="text-xs font-mono text-slate-500">/{gudepPilihan}/C/2026</span></div></div>
             <div className="space-y-1"><label className="text-xs font-bold text-slate-800">Lampiran <span className="text-[#c81e28]">*</span></label><input type="text" value={lampiran} onChange={(e) => setLampiran(e.target.value)} placeholder="Isi jumlah lampiran atau tanda -" required className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]" /></div>
-            <div className="space-y-1"><label className="text-xs font-bold text-slate-800">Perihal <span className="text-[#c81e28]">*</span></label><input type="text" value={perihal} onChange={(e) => setPerihal(e.target.value)} placeholder="Contoh: Undangan Kegiatan Latihan Gabungan" required className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]" /></div>
+            <div className="space-y-2"><label className="text-xs font-bold text-slate-800">Perihal <span className="text-[#c81e28]">*</span></label><select value={PERIHAL_OPTIONS.includes(perihal as (typeof PERIHAL_OPTIONS)[number]) ? perihal : perihal ? 'Lainnya' : ''} onChange={(e) => setPerihal(e.target.value === 'Lainnya' ? 'Lainnya' : e.target.value)} required className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]"><option value="">Pilih perihal surat</option>{PERIHAL_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}<option value="Lainnya">Lainnya</option></select>{(!PERIHAL_OPTIONS.includes(perihal as (typeof PERIHAL_OPTIONS)[number]) && perihal !== '') && <input type="text" value={perihal === 'Lainnya' ? '' : perihal} onChange={(e) => setPerihal(e.target.value)} placeholder="Tulis perihal lainnya" required className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]" />}</div>
 
             <div className="space-y-1"><label className="text-xs font-bold text-slate-800">Keterangan <span className="text-[10px] text-slate-400 font-normal">(Opsional)</span></label><input type="text" value={keteranganIdentitas} onChange={(e) => setKeteranganIdentitas(e.target.value)} placeholder="Contoh: Penting / Segera" className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]" /></div>
 
@@ -891,6 +903,7 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
                 }}
                 className="w-full text-xs p-3 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]"
               >
+                <option value="">Pilih penerima</option>
                 {YTH_PRESET_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
                 <option value="Lainnya">Lainnya</option>
               </select>
@@ -1063,18 +1076,18 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
 
             {/* Semua pilihan penandatangan bersifat opsional dan independen */}
             <div className="space-y-3">
-              <div className="space-y-2">
+              <div className="p-3 rounded-xl border border-slate-200 bg-white shadow-xs space-y-2">
                 <label className="text-xs font-bold">1. Dewan / Sangga Kerja (opsional)</label>
                 <label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includeDewan} onChange={e=>setIncludeDewan(e.target.checked)}/> Sertakan penandatangan</label>
                 {includeDewan && <><select value={selectedDewanId} onChange={e=>setSelectedDewanId(e.target.value)} className="w-full text-xs p-2.5 rounded-xl border">
                   <option value="pradana_pa">Pradana</option><option value="pemangku_adat">Pemangku Adat</option><option value="kerani">Kerani</option><option value="bendahara">Bendahara</option><option value="ketua_sangga_kerja_pa">Ketua Sangga Kerja Putra</option><option value="sekretaris_sangga_kerja_pa">Sekretaris Sangga Kerja Putra</option><option value="ketua_sangga_kerja_pi">Ketua Sangga Kerja Putri</option><option value="sekretaris_sangga_kerja_pi">Sekretaris Sangga Kerja Putri</option><option value="ketua_panitia">Ketua Panitia</option><option value="sekretaris_panitia">Sekretaris Panitia</option>
                 </select><input value={customSignerName} onChange={e=>setCustomSignerName(e.target.value)} placeholder={dewanList.find(d=>d.id===selectedDewanId)?.memberName || 'Nama penandatangan'} className="w-full text-xs p-2.5 rounded-xl border"/><p className="text-xs font-semibold text-slate-600">Hormat kami</p><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('dewan')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('dewan',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}
               </div>
-              <div className="border-t pt-3 space-y-2"><label className="text-xs font-bold">2. Pembantu Pembina Gugus Depan 10.035 (Putra)</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includePembantuPutra} onChange={e=>setIncludePembantuPutra(e.target.checked)}/> Sertakan (opsional)</label>{includePembantuPutra && <><p className="text-xs">{officials.pembantuPembinaPutra}</p><select value={pembantuPutraApprovalType} onChange={e=>setPembantuPutraApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('pembantu_putra')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('pembantu_putra',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
-              <div className="border-t pt-3 space-y-2"><label className="text-xs font-bold">3. Pembantu Pembina Gugus Depan 10.036 (Putri)</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includePembantuPutri} onChange={e=>setIncludePembantuPutri(e.target.checked)}/> Sertakan (opsional)</label>{includePembantuPutri && <><p className="text-xs">{officials.pembantuPembinaPutri}</p><select value={pembantuPutriApprovalType} onChange={e=>setPembantuPutriApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('pembantu_putri')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('pembantu_putri',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
-              <div className="border-t pt-3 space-y-2"><label className="text-xs font-bold">4. Pembina Gugus Depan 10.035 (Putra)</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includePembina} onChange={e=>setIncludePembina(e.target.checked)}/> Sertakan (opsional)</label>{includePembina && <><p className="text-xs">{officials.pembinaPutra}</p><select value={pembinaApprovalType} onChange={e=>setPembinaApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('pembina_putra')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('pembina_putra',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
-              <div className="border-t pt-3 space-y-2"><label className="text-xs font-bold">5. Pembina Gugus Depan 10.036 (Putri)</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includePembinaPutri} onChange={e=>setIncludePembinaPutri(e.target.checked)}/> Sertakan (opsional)</label>{includePembinaPutri && <><p className="text-xs">{officials.pembinaPutri}</p><select value={pembinaTambahanApprovalType} onChange={e=>setPembinaTambahanApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('pembina_putri')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('pembina_putri',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
-              <div className="border-t pt-3 space-y-2"><label className="text-xs font-bold">6. Ketua Mabigus UPT SMA Negeri 9 Maros</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includeKetuaGudep} onChange={e=>setIncludeKetuaGudep(e.target.checked)}/> Sertakan (opsional)</label>{includeKetuaGudep && <><p className="text-xs">{officials.ketuaGudep}</p><select value={ketuaGudepApprovalType} onChange={e=>setKetuaGudepApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('kepala_sekolah')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('kepala_sekolah',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-white shadow-xs space-y-2"><label className="text-xs font-bold">2. Pembantu Pembina Gugus Depan 10.035 (Putra)</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includePembantuPutra} onChange={e=>setIncludePembantuPutra(e.target.checked)}/> Sertakan (opsional)</label>{includePembantuPutra && <><p className="text-xs">{officials.pembantuPembinaPutra}</p><select value={pembantuPutraApprovalType} onChange={e=>setPembantuPutraApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('pembantu_putra')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('pembantu_putra',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-white shadow-xs space-y-2"><label className="text-xs font-bold">3. Pembantu Pembina Gugus Depan 10.036 (Putri)</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includePembantuPutri} onChange={e=>setIncludePembantuPutri(e.target.checked)}/> Sertakan (opsional)</label>{includePembantuPutri && <><p className="text-xs">{officials.pembantuPembinaPutri}</p><select value={pembantuPutriApprovalType} onChange={e=>setPembantuPutriApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('pembantu_putri')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('pembantu_putri',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-white shadow-xs space-y-2"><label className="text-xs font-bold">4. Pembina Gugus Depan 10.035 (Putra)</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includePembina} onChange={e=>setIncludePembina(e.target.checked)}/> Sertakan (opsional)</label>{includePembina && <><p className="text-xs">{officials.pembinaPutra}</p><select value={pembinaApprovalType} onChange={e=>setPembinaApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('pembina_putra')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('pembina_putra',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-white shadow-xs space-y-2"><label className="text-xs font-bold">5. Pembina Gugus Depan 10.036 (Putri)</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includePembinaPutri} onChange={e=>setIncludePembinaPutri(e.target.checked)}/> Sertakan (opsional)</label>{includePembinaPutri && <><p className="text-xs">{officials.pembinaPutri}</p><select value={pembinaTambahanApprovalType} onChange={e=>setPembinaTambahanApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('pembina_putri')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('pembina_putri',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
+              <div className="p-3 rounded-xl border border-slate-200 bg-white shadow-xs space-y-2"><label className="text-xs font-bold">6. Ketua Mabigus UPT SMA Negeri 9 Maros</label><label className="text-[10px] flex items-center gap-2"><input type="checkbox" className="h-3.5 w-3.5 shrink-0 appearance-none rounded-full border border-[#c81e28] checked:bg-[#c81e28] checked:ring-2 checked:ring-red-100" checked={includeKetuaGudep} onChange={e=>setIncludeKetuaGudep(e.target.checked)}/> Sertakan (opsional)</label>{includeKetuaGudep && <><p className="text-xs">{officials.ketuaGudep}</p><select value={ketuaGudepApprovalType} onChange={e=>setKetuaGudepApprovalType(e.target.value as any)} className="w-full text-xs p-2 border rounded"><option value="">Tanpa keterangan</option><option>Mengetahui</option><option>Menyetujui</option></select><label className="block text-[10px] font-semibold text-slate-600">Format TTD</label><select value={digitalSignerIds.includes('kepala_sekolah')?'digital':'biasa'} onChange={e=>toggleDigitalSigner('kepala_sekolah',e.target.value==='digital')} className="w-full text-xs p-2 border border-slate-200 rounded-lg bg-white"><option value="biasa">Biasa (tanda tangan basah)</option><option value="digital">Digital (QR)</option></select></>}</div>
             </div>
 
             <p className="text-[10px] text-slate-500">Tentukan format tanda tangan masing-masing penandatangan.</p>
@@ -1085,27 +1098,14 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
 
               {includeTembusan && (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={tembusanInput}
-                      onChange={(e) => setTembusanInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddTembusan();
-                        }
-                      }}
-                      placeholder="Ketik tembusan lalu tekan (+)..."
-                      className="flex-1 text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 focus:border-[#c81e28]"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddTembusan}
-                      className="px-4 py-2.5 rounded-xl bg-[#c81e28] text-white font-black text-sm hover:bg-[#a91b24] transition-all cursor-pointer"
-                    >
-                      +
-                    </button>
+                  <div className="space-y-2">
+                    <select value={tembusanPilihan} onChange={(e) => setTembusanPilihan(e.target.value)} className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900">
+                      <option value="">Pilih tembusan</option>
+                      {TEMBUSAN_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+                      <option value="Lainnya">Lainnya</option>
+                    </select>
+                    {tembusanPilihan === 'Lainnya' && <input type="text" value={tembusanInput} onChange={(e) => setTembusanInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddTembusan(); } }} placeholder="Tulis tembusan lainnya" className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white text-slate-900" />}
+                    <button type="button" onClick={handleAddTembusan} disabled={!tembusanPilihan || (tembusanPilihan === 'Lainnya' && !tembusanInput.trim())} className="w-full px-4 py-2.5 rounded-xl bg-[#c81e28] text-white font-bold text-xs disabled:opacity-40">Tambah Tembusan</button>
                   </div>
 
                   {tembusanList.length > 0 && (
@@ -1201,7 +1201,7 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
       {/* ======================================================== */}
       {/* 3. TAMPILAN ARSIP SURAT KELUAR                           */}
       {/* ======================================================== */}
-      {viewMode === 'drafts' && (<div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"><div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-slate-900">Draf Surat</h3><button type="button" onClick={() => { setEditingDraftId(null); setViewMode('form'); }} className="text-xs font-bold text-[#b71922]">+ Draf Baru</button></div>{draftSurat.length ? draftSurat.map((draft) => <div key={draft.id} className="flex items-center gap-3 border-t border-slate-100 pt-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold text-slate-900 truncate">{draft.perihal}</p><p className="text-[10px] text-slate-500">Nomor urut {draft.nomorUrut} · {new Date(draft.savedAt).toLocaleDateString('id-ID')}</p></div><button type="button" onClick={() => handleOpenDraft(draft)} className="px-3 py-2 rounded-lg bg-slate-100 text-xs font-bold">Buka</button><button type="button" onClick={() => handleDeleteDraft(draft.id)} className="px-2 py-2 rounded-lg text-red-600 text-xs font-bold">Hapus</button></div>) : <p className="py-8 text-center text-xs text-slate-500">Belum ada draf surat.</p>}</div>)}
+      {viewMode === 'drafts' && (<div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"><div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-slate-900">Draf Surat</h3><button type="button" onClick={startNewSurat} className="text-xs font-bold text-[#b71922]">+ Draf Baru</button></div>{draftSurat.length ? draftSurat.map((draft) => <div key={draft.id} className="flex items-center gap-3 border-t border-slate-100 pt-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold text-slate-900 truncate">{draft.perihal}</p><p className="text-[10px] text-slate-500">Nomor urut {draft.nomorUrut} · {new Date(draft.savedAt).toLocaleDateString('id-ID')}</p></div><button type="button" onClick={() => handleOpenDraft(draft)} className="px-3 py-2 rounded-lg bg-slate-100 text-xs font-bold">Buka</button><button type="button" onClick={() => handleDeleteDraft(draft.id)} className="px-2 py-2 rounded-lg text-red-600 text-xs font-bold">Hapus</button></div>) : <p className="py-8 text-center text-xs text-slate-500">Belum ada draf surat.</p>}</div>)}
 
       {viewMode === 'list' && (
         <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-3">
@@ -1212,7 +1212,7 @@ export const PersuratanAmbalanView: React.FC<PersuratanAmbalanViewProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setViewMode('form')}
+              onClick={startNewSurat}
               className="py-2 px-3 rounded-xl bg-[#c81e28] text-white font-bold text-xs transition-all cursor-pointer"
             >
               + Buat Surat Baru

@@ -437,21 +437,23 @@ function AuthenticatedApp() {
             </span>
           </button>
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              className="pettalopo-menu-button"
-              onClick={() => { setIsQuickMenuOpen(false); setIsNotificationsOpen(true); }}
-              aria-label="Buka notifikasi"
-              style={{ background: 'transparent' }}
-            >
-              <img
-                src={`${import.meta.env.BASE_URL}assets/20261218_112216_0000.png`}
-                alt=""
-                width={26}
-                height={26}
-                style={{ width: 26, height: 26, objectFit: 'contain', background: 'transparent', display: 'block' }}
-              />
-            </button>
+            {isDewanAccount && (
+              <button
+                type="button"
+                className="pettalopo-menu-button"
+                onClick={() => { setIsQuickMenuOpen(false); navigateToMenu('ruang_kerja_dewan'); }}
+                aria-label="Buka Ruang Kerja Dewan Ambalan"
+                style={{ background: 'transparent' }}
+              >
+                <img
+                  src={`${import.meta.env.BASE_URL}assets/20261218_112216_0000.png`}
+                  alt=""
+                  width={26}
+                  height={26}
+                  style={{ width: 26, height: 26, objectFit: 'contain', background: 'transparent', display: 'block' }}
+                />
+              </button>
+            )}
             <div className="pettalopo-overflow-wrap" ref={quickMenuRef}>
               <button type="button" className="pettalopo-menu-button" onClick={() => setIsQuickMenuOpen((open) => !open)} aria-label="Buka menu lainnya" aria-expanded={isQuickMenuOpen}>
                 <MoreVertical size={21} />
@@ -502,7 +504,6 @@ function AuthenticatedApp() {
           {activeMenu === 'home' && (
             <HomeView
               user={user}
-              showDewanWorkspace={isDewanAccount}
               onNavigateMenu={(m) => navigateToMenu(m)}
               onOpenMonthDetails={(monthIndex) => {
                 setSelectedDashboardMonthIndex(monthIndex);

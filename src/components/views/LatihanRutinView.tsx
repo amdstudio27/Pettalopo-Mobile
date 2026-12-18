@@ -677,7 +677,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         attendanceRows,
         unclassifiedCount
       });
-      const blob = new Blob([pdf], { type: 'application/pdf' });
+      const pdfBuffer = new Uint8Array(pdf.byteLength);
+      pdfBuffer.set(pdf);
+      const blob = new Blob([pdfBuffer.buffer], { type: 'application/pdf' });
       setAttendancePreviewUrl(URL.createObjectURL(blob));
     } catch (error) {
       console.error('Gagal menyiapkan pratinjau daftar hadir:', error);
@@ -1059,7 +1061,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => { setViewingAttendanceSession(null); setAttendancePreviewError(''); }}
+                onClick={() => { setViewingAttendanceSession(null); setAttendancePreviewUrl(null); setAttendancePreviewError(''); }}
                 aria-label="Tutup pratinjau"
                 className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
               >

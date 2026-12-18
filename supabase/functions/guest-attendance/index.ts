@@ -19,6 +19,35 @@ async function hashCode(code: string, pepper: string): Promise<string> {
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(code.trim().toLocaleLowerCase("id-ID")));
   return Array.from(new Uint8Array(signature)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary);
+}
+function fromBase64(value: string): Uint8Array {
+  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+}
+async function getCodeEncryptionKey(secret: string, usage: KeyUsage[]): Promise<CryptoKey> {
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({
+    name: "HKDF", hash: "SHA-256",
+    salt: new TextEncoder().encode("pettalopo-attendance-code-v1"),
+    info: new TextEncoder().encode("attendance-session-code"),
+  }, material, { name: "AES-GCM", length: 256 }, false, usage);
+}
+async function encryptCode(code: string, secret: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await getCodeEncryptionKey(secret, ["encrypt"]);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(code));
+  return `${toBase64(iv)}.${toBase64(new Uint8Array(ciphertext))}`;
+}
+async function decryptCode(value: string, secret: string): Promise<string> {
+  const [ivValue, ciphertextValue] = value.split(".");
+  if (!ivValue || !ciphertextValue) throw new Error("Encrypted attendance code is malformed.");
+  const key = await getCodeEncryptionKey(secret, ["decrypt"]);
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64(ivValue) }, key, fromBase64(ciphertextValue));
+  return new TextDecoder().decode(plaintext);
+}
 async function verifySessionCode(adminClient: any, sessionId: string, code: string, pepper: string): Promise<boolean> {
   const { data: session, error: sessionError } = await adminClient.from("attendance_sessions")
     .select("payload,is_open").eq("id", sessionId).maybeSingle();
@@ -69,7 +98,7 @@ Deno.serve(async (request: Request) => {
   const action = String(body.action || "");
   const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  if (action === "set-code" || action === "member-verify-code" || action === "member-submit") {
+  if (action === "set-code" || action === "get-code" || action === "member-verify-code" || action === "member-submit") {
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) return json(401, { error: "Silakan masuk terlebih dahulu." });
     const callerClient = createClient(supabaseUrl, anonKey, {
@@ -88,8 +117,25 @@ Deno.serve(async (request: Request) => {
     if (!sessionId || sessionId.length > 200) return json(400, { error: "Sesi presensi tidak valid." });
     const { data: session, error: sessionError } = await adminClient.from("attendance_sessions")
       .select("id,payload,is_open,opened_by").eq("id", sessionId).maybeSingle();
-    if (sessionError || !session || !session.is_open) return json(410, { error: "Presensi kegiatan sudah ditutup atau tidak ditemukan." });
+    if (sessionError || !session || (action !== "get-code" && !session.is_open)) return json(410, { error: "Presensi kegiatan sudah ditutup atau tidak ditemukan." });
     const payload = (session.payload || {}) as Record<string, unknown>;
+
+    if (action === "get-code") {
+      if (!["admin", "dewan", "pembina"].includes(profile.role)) {
+        return json(403, { error: "Hanya Admin, Dewan, atau Pembina aktif yang dapat melihat kode presensi." });
+      }
+      if (payload.requiresCode !== true) return json(404, { error: "Sesi ini tidak menggunakan kode presensi." });
+      const { data: savedCode, error: codeError } = await adminClient.from("attendance_session_codes")
+        .select("code_ciphertext").eq("session_id", sessionId).maybeSingle();
+      if (codeError) return json(500, { error: "Kode presensi gagal dimuat." });
+      if (!savedCode?.code_ciphertext) return json(409, { error: "Kode sesi lama tidak dapat ditampilkan. Atur ulang kode presensi untuk sesi ini." });
+      try {
+        return json(200, { success: true, code: await decryptCode(savedCode.code_ciphertext, serviceRoleKey) });
+      } catch (error) {
+        console.error("Gagal mendekripsi kode presensi:", error);
+        return json(500, { error: "Kode presensi tidak dapat dibuka. Hubungi administrator aplikasi." });
+      }
+    }
 
     if (action === "set-code") {
       if (!["admin", "dewan"].includes(profile.role) || session.opened_by !== caller.id) {
@@ -102,7 +148,7 @@ Deno.serve(async (request: Request) => {
           return json(400, { error: "Kode wajib minimal 4 karakter dan pengaturan sesi harus aktif." });
         }
         const { error } = await adminClient.from("attendance_session_codes").upsert({
-          session_id: sessionId, code_hash: await hashCode(code, serviceRoleKey), created_by: caller.id, updated_at: new Date().toISOString()
+          session_id: sessionId, code_hash: await hashCode(code, serviceRoleKey), code_ciphertext: await encryptCode(code, serviceRoleKey), created_by: caller.id, updated_at: new Date().toISOString()
         }, { onConflict: "session_id" });
         if (error) return json(500, { error: "Kode presensi gagal disimpan." });
       } else {

@@ -127,13 +127,10 @@ export async function createActivityReportPdf(
   const heading = input.kind === 'attendance' ? 'DAFTAR HADIR' : 'EVALUASI KEGIATAN';
   const reportItems = input.activities?.length ? input.activities.map((activity) => ({ ...input, ...activity })) : [input];
   const reportUnits = reportItems.map(() => ['Putra', 'Putri'] as const);
-  const totalPages = reportUnits.reduce((total, units) => total + units.length, 0);
-  let pageNumber = 0;
 
   for (let reportIndex = 0; reportIndex < reportItems.length; reportIndex += 1) {
   const report = reportItems[reportIndex];
   for (const satuan of reportUnits[reportIndex]) {
-    pageNumber += 1;
     const page = output.addPage([width, height]);
     page.drawPage(letterhead, {
       x: (width - letterheadWidth) / 2,
@@ -267,13 +264,6 @@ export async function createActivityReportPdf(
         { x: SIDE_MARGIN, y: BOTTOM_MARGIN - 12, size: 6.5, font: regular, color: BLACK },
       );
     }
-    page.drawText(`Halaman ${pageNumber} dari ${totalPages}`, {
-      x: width - SIDE_MARGIN - 58,
-      y: 20,
-      size: 7,
-      font: regular,
-      color: BLACK,
-    });
   }
   }
 

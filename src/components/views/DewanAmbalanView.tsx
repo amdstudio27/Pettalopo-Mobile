@@ -203,6 +203,7 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
         sangga: string;
         attendanceDateTime: string;
         satuan: 'Putra' | 'Putri';
+        sortPriority: number;
       }> = [];
       let evaluationRows: Array<{
         memberName: string;

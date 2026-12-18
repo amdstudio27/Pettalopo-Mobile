@@ -10,7 +10,8 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
   const [session, setSession] = useState<GuestSessionDetails | null>(null);
   const [fullName, setFullName] = useState('');
   const [position, setPosition] = useState('');
-  const positionOptions = ['Pembina', 'Pembantu Pembina', 'Dewan Ambalan', 'Anggota', 'Purna', 'Tamu/Undangan'];
+  const [customPosition, setCustomPosition] = useState('');
+  const positionOptions = ['Pembina', 'Pembantu Pembina', 'Dewan Ambalan', 'Anggota', 'Purna', 'Tamu/Undangan', 'Lainnya'];
   const [phone, setPhone] = useState('');
   const [satuan, setSatuan] = useState<'Putra' | 'Putri' | ''>('');
   const [submittedAt, setSubmittedAt] = useState('');
@@ -55,7 +56,8 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!fullName.trim() || !position.trim() || !phone.trim() || !satuan) {
+    const finalPosition = position === 'Lainnya' ? customPosition.trim() : position.trim();
+    if (!fullName.trim() || !finalPosition || !phone.trim() || !satuan) {
       setErrorMessage('Lengkapi nama, jabatan, nomor HP, dan satuan.');
       return;
     }
@@ -63,7 +65,7 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
     setErrorMessage('');
     try {
       const { data, error } = await supabase.functions.invoke('guest-attendance', {
-        body: { action: 'submit', token, code: attendanceCode.trim(), fullName: fullName.trim(), position: position.trim(), phone: phone.trim(), satuan }
+        body: { action: 'submit', token, code: attendanceCode.trim(), fullName: fullName.trim(), position: finalPosition, phone: phone.trim(), satuan }
       });
       if (error) throw new Error(data?.error || error.message || 'Presensi gagal dikirim.');
       if (!data?.success) throw new Error(data?.error || 'Presensi gagal dikirim.');
@@ -130,6 +132,11 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
                   {positionOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                 </select>
               </label>
+              {position === 'Lainnya' && (
+                <label className="block text-xs font-bold text-slate-700">Tuliskan jabatan
+                  <input required maxLength={80} value={customPosition} onChange={(event) => setCustomPosition(event.target.value)} placeholder="Masukkan jabatan lainnya" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-red-500" />
+                </label>
+              )}
               <label className="block text-xs font-bold text-slate-700">Nomor HP
                 <input required type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Contoh: 081234567890" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-red-500" />
               </label>

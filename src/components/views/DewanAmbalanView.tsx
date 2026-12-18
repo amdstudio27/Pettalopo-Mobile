@@ -4,6 +4,7 @@ import { MenuHeaderCard } from '../common/MenuHeaderCard';
 import { ProgramKerjaView } from './ProgramKerjaView';
 import { CalendarDays, Dumbbell, ChevronRight, Crown, Users, Settings, RotateCcw, Check, Plus, Pencil, Save, X } from 'lucide-react';
 import { PersuratanAmbalanView } from './PersuratanAmbalanView';
+import { KelolaInventarisView } from './KelolaInventarisView';
 import { ComingSoonView } from './ComingSoonView';
 import { activateAttendanceSessionForProgramKerja, deleteProgramKerjaItem, subscribeToAttendanceSessions } from '../../services/supabaseService';
 import { createActivityReportPdf } from '../../services/activityReportPdfGenerator';
@@ -27,7 +28,7 @@ interface DewanAmbalanViewProps {
   onListScreenChange?: (isListScreen: boolean) => void;
 }
 
-type DewanMenuId = 'proker' | 'anggota_sangga' | 'persuratan' | 'keuangan' | 'laporan';
+type DewanMenuId = 'proker' | 'anggota_sangga' | 'persuratan' | 'inventaris' | 'keuangan' | 'laporan';
 
 interface SuratKeluarItem {
   id: string;
@@ -677,9 +678,10 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
               { id: 'proker', num: 1, title: 'Kelola Program Kerja', desc: 'Rencana, pelaksanaan, dan evaluasi program' },
               { id: 'anggota_sangga', num: 2, title: 'Kelola Anggota dan Sangga', desc: 'Data anggota, tingkatan, SKU, dan sangga' },
               { id: 'persuratan', num: 3, title: 'Kelola Persuratan', desc: 'Surat resmi dan arsip ambalan' },
-              { id: 'keuangan', num: 4, title: 'Kelola Keuangan', desc: 'Kas dan iuran anggota' },
-              { id: 'laporan', num: 5, title: 'Kelola Laporan', desc: 'Rekap kegiatan dan laporan masa bakti' },
-              { id: 'akhiri_masa_bakti', num: 6, title: 'Akhiri Masa Bakti', desc: 'Arsipkan seluruh data kegiatan periode ini' },
+              { id: 'inventaris', num: 4, title: 'Kelola Inventaris', desc: 'Pendataan perlengkapan Ambalan' },
+              { id: 'keuangan', num: 5, title: 'Kelola Keuangan', desc: 'Kas dan iuran anggota' },
+              { id: 'laporan', num: 6, title: 'Kelola Laporan', desc: 'Rekap kegiatan dan laporan masa bakti' },
+              { id: 'akhiri_masa_bakti', num: 7, title: 'Akhiri Masa Bakti', desc: 'Arsipkan seluruh data kegiatan periode ini' },
             ].map((item) => (
               <button
                 key={item.id}
@@ -1098,6 +1100,10 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
       {/* ========================================================
           5. HALAMAN KELOLA LAPORAN (REKAP 4 MENU)
           ======================================================== */}
+
+      {activeMenu === 'inventaris' && (
+        <KelolaInventarisView onBack={() => setActiveMenu('menu')} />
+      )}
 
       {activeMenu === 'laporan' && (
         <ComingSoonView title="Kelola Laporan" subtitle="Rekap kegiatan dan laporan masa bakti sedang disiapkan." icon="📊" onBackToDashboard={() => setActiveMenu('menu')} />

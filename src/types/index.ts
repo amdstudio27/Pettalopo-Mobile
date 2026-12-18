@@ -56,6 +56,7 @@ export interface ActiveKegiatanSession {
   tempat?: string;
   isRunning: boolean;
   isPresensiOpen: boolean;
+  requiresCode?: boolean;
   sharedAt?: string;
   startedAt?: string;
 }
@@ -188,6 +189,7 @@ export interface AttendanceSession {
   tipe: 'Latihan Rutin' | 'Kegiatan';
   collectRating?: boolean;
   collectEvaluation?: boolean;
+  requiresCode?: boolean;
   qrToken?: string;
   lokasiPangkalan?: string;
 }

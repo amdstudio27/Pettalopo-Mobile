@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UserAccount, ActiveKegiatanSession, KegiatanEvaluation } from '../../types';
 import { recordAttendanceAsPresent, saveKegiatanEvaluation } from '../../services/supabaseService';
+import { supabase } from '../../lib/supabase';
 
 interface PresensiKegiatanModalProps {
   isOpen: boolean;
@@ -26,8 +27,38 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [attendanceCode, setAttendanceCode] = useState('');
+  const [isCodeVerified, setIsCodeVerified] = useState(!activeKegiatan.requiresCode);
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
+
+  useEffect(() => {
+    setAttendanceCode('');
+    setIsCodeVerified(!activeKegiatan.requiresCode);
+    setErrorMessage('');
+  }, [isOpen, activeKegiatan.kegiatanId, activeKegiatan.requiresCode]);
 
   if (!isOpen) return null;
+
+  const handleVerifyCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (attendanceCode.trim().length < 4) {
+      setErrorMessage('Masukkan kode presensi minimal 4 karakter.');
+      return;
+    }
+    setIsVerifyingCode(true);
+    setErrorMessage('');
+    try {
+      const { data, error } = await supabase.functions.invoke('guest-attendance', {
+        body: { action: 'member-verify-code', sessionId: activeKegiatan.kegiatanId, code: attendanceCode.trim() }
+      });
+      if (error || !data?.success) throw new Error(data?.error || error?.message || 'Kode presensi salah.');
+      setIsCodeVerified(true);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Kode presensi tidak valid.');
+    } finally {
+      setIsVerifyingCode(false);
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -56,7 +87,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
         metode: 'manual',
         timestamp: nowTime,
         submittedBy: 'self'
-      });
+      }, attendanceCode.trim());
 
       let evaluationRecord: KegiatanEvaluation | undefined;
       if (collectRating) {
@@ -129,6 +160,20 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
             <p className="text-xs text-slate-600">{collectEvaluation ? 'Rating dan evaluasi tersimpan.' : collectRating ? 'Rating tersimpan.' : 'Kehadiran berhasil dicatat.'}</p>
           </div>
         ) : (
+          !isCodeVerified ? (
+            <form onSubmit={handleVerifyCode} className="space-y-4 text-xs">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">
+                Presensi ini menggunakan kode. Masukkan kode dari pembuat presensi untuk membuka formulir.
+              </div>
+              <label className="block text-[11px] font-bold text-slate-700">Kode Presensi
+                <input required minLength={4} maxLength={80} autoComplete="off" value={attendanceCode} onChange={(event) => setAttendanceCode(event.target.value)} placeholder="Masukkan kode presensi" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm font-normal outline-none focus:border-red-500" />
+              </label>
+              {errorMessage && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-red-700">{errorMessage}</div>}
+              <button type="submit" disabled={isVerifyingCode || attendanceCode.trim().length < 4} className="w-full rounded-xl bg-[#e51c24] px-4 py-3 text-xs font-black text-white disabled:opacity-50">
+                {isVerifyingCode ? 'Memeriksa...' : 'Periksa Kode'}
+              </button>
+            </form>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto pr-1 text-xs">
             {errorMessage && <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 font-medium">⚠️ {errorMessage}</div>}
 
@@ -159,6 +204,7 @@ export const PresensiKegiatanModal: React.FC<PresensiKegiatanModalProps> = ({
               <span>{isSubmitting ? 'Menyimpan...' : 'Kirim Presensi'}</span>
             </button>
           </form>
+          )
         )}
       </div>
     </div>

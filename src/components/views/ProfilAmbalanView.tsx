@@ -129,13 +129,6 @@ export const ProfilAmbalanView: React.FC<ProfilAmbalanViewProps> = ({ allMembers
               </p>
             )}
             {adatPdfBytes && <PdfCanvasPreview data={adatPdfBytes} />}
-            <a
-              href={`${import.meta.env.BASE_URL}buku%20adat%20ambalan.pdf`}
-              download="Buku Adat Ambalan.pdf"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#E51C24] px-4 text-sm font-bold text-white"
-            >
-              Unduh Buku Adat Ambalan
-            </a>
           </section>
         )}
       </div>

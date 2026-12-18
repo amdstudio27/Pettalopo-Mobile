@@ -59,6 +59,35 @@ interface IuranRecord {
   bulan: string;
 }
 
+const attendancePositionPriority = (position: string, member?: UserAccount) => {
+  const role = member?.role;
+  const normalizedPosition = String(position || "").toLocaleLowerCase("id");
+  const memberStatus = String((member as any)?.statusKeanggotaan || (member as any)?.memberType || (member as any)?.member_type || "").toLocaleLowerCase("id");
+  if (role === "admin" || normalizedPosition.includes("admin pettalopo")) return 0;
+  if (role === "pembina" || normalizedPosition === "pembina" || normalizedPosition === "pembantu pembina") return 1;
+  if (role === "dewan" || member?.isDewan) {
+    return normalizedPosition.includes("bidang") || String(member?.dewanJabatan || "").toLocaleLowerCase("id").includes("bidang") ? 3 : 2;
+  }
+  if (memberStatus.includes("purna") || normalizedPosition === "purna") return 5;
+  if (normalizedPosition.includes("tamu") || normalizedPosition.includes("undangan")) return 6;
+  if (normalizedPosition.includes("bidang")) return 3;
+  if (normalizedPosition.includes("dewan")) return 2;
+  return 4;
+};
+
+const attendanceMemberPosition = (member?: UserAccount, fallback = "") => {
+  if (!member) return fallback || "Anggota";
+  if (member.role === "admin") return "Admin Pettalopo Mobile";
+  if (member.role === "pembina") return "Pembina";
+  if (member.role === "dewan" || member.isDewan) return member.dewanJabatan || "Dewan Ambalan";
+  const memberStatus = String((member as any).statusKeanggotaan || (member as any).memberType || (member as any).member_type || "").toLocaleLowerCase("id");
+  if (memberStatus.includes("purna")) return "Purna";
+  return member.jabatan && member.jabatan !== "-" ? member.jabatan : "Anggota";
+};
+
+const attendanceGuestPositionLabel = (position: string) =>
+  position === "Tamu/Undangan" ? "Tamu Undangan" : position;
+
 export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
   currentUser,
   allMembers = [],
@@ -189,7 +218,12 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
           .select('user_id,payload,created_at')
           .eq('session_id', selectedMonthlyProker.id);
         if (error) throw error;
-        sourceCount = data?.length || 0;
+        const { data: guestData, error: guestError } = await supabase
+          .from('attendance_guest_records')
+          .select('full_name,position,phone,satuan,created_at')
+          .eq('session_id', selectedMonthlyProker.id);
+        if (guestError) throw guestError;
+        sourceCount = (data?.length || 0) + (guestData?.length || 0);
         attendanceRows = (data || []).flatMap((row: any) => {
           const record = row.payload || {};
           const member = findMember(row.user_id, record.memberName);
@@ -209,15 +243,43 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
                 minute: '2-digit'
               }) + ' WITA'
             : `${selectedMonthlyProker.waktuPelaksanaan} ${record.timestamp || '-'}`;
+          const jabatan = attendanceMemberPosition(member, record.jabatan || '');
           return [{
             memberName: record.memberName || member?.nama || 'Anggota',
-            jabatan: record.jabatan || member?.dewanJabatan || member?.jabatan || '-',
+            jabatan,
             sangga: record.sangga || member?.sangga || '-',
             attendanceDateTime,
-            satuan
+            satuan,
+            sortPriority: attendancePositionPriority(jabatan, member)
           }];
         });
-        attendanceRows.sort((a, b) => a.memberName.localeCompare(b.memberName, 'id'));
+        attendanceRows.push(...(guestData || []).flatMap((guest: any) => {
+          if (guest.satuan !== 'Putra' && guest.satuan !== 'Putri') {
+            unclassifiedCount += 1;
+            return [];
+          }
+          const createdAt = guest.created_at ? new Date(guest.created_at) : null;
+          const attendanceDateTime = createdAt && !Number.isNaN(createdAt.getTime())
+            ? createdAt.toLocaleString('id-ID', {
+                timeZone: 'Asia/Makassar',
+                day: '2-digit',
+                month: 'long',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+              }) + ' WITA'
+            : '-';
+          const jabatan = attendanceGuestPositionLabel(guest.position);
+          return [{
+            memberName: guest.full_name,
+            jabatan,
+            sangga: '-',
+            attendanceDateTime,
+            satuan: guest.satuan,
+            sortPriority: attendancePositionPriority(jabatan)
+          }];
+        }));
+        attendanceRows.sort((a, b) => a.sortPriority - b.sortPriority || a.memberName.localeCompare(b.memberName, 'id'));
       } else {
         const { data, error } = await supabase
           .from('kegiatan_evaluations')
@@ -272,9 +334,32 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
     try {
       let rows: string[] = [];
       if (kind === 'attendance') {
-        const { data, error } = await supabase.from('attendance_records').select('payload').eq('session_id', selectedMonthlyProker.id);
+        const [{ data, error }, { data: guestData, error: guestError }] = await Promise.all([
+          supabase.from('attendance_records').select('user_id,payload').eq('session_id', selectedMonthlyProker.id),
+          supabase.from('attendance_guest_records').select('full_name,position,satuan').eq('session_id', selectedMonthlyProker.id)
+        ]);
         if (error) throw error;
-        rows = (data || []).map((row: any) => `${row.payload?.memberName || 'Anggota'} — ${row.payload?.sangga || '-'} — ${row.payload?.status || '-'}`);
+        if (guestError) throw guestError;
+        const attendanceItems = [
+          ...(data || []).map((row: any) => {
+            const record = row.payload || {};
+            const member = findMember(row.user_id, record.memberName);
+            const position = attendanceMemberPosition(member, record.jabatan || '');
+            return {
+              priority: attendancePositionPriority(position, member),
+              name: record.memberName || member?.nama || 'Anggota',
+              position,
+              detail: record.sangga || member?.sangga || '-'
+            };
+          }),
+          ...(guestData || []).map((guest: any) => ({
+            priority: attendancePositionPriority(attendanceGuestPositionLabel(guest.position)),
+            name: guest.full_name,
+            position: attendanceGuestPositionLabel(guest.position),
+            detail: guest.satuan || '-'
+          }))
+        ].sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name, 'id'));
+        rows = attendanceItems.map((item, index) => `${index + 1}. ${item.name} — ${item.position} — ${item.detail}`);
       } else {
         const { data, error } = await supabase.from('kegiatan_evaluations').select('payload').filter('payload->>kegiatanId', 'eq', selectedMonthlyProker.id);
         if (error) throw error;

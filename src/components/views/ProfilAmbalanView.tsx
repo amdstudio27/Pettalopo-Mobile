@@ -94,11 +94,10 @@ export const ProfilAmbalanView: React.FC<ProfilAmbalanViewProps> = ({ allMembers
             />
             <a
               href={`${import.meta.env.BASE_URL}buku%20adat%20ambalan.pdf`}
-              target="_blank"
-              rel="noopener noreferrer"
+              download="Buku Adat Ambalan.pdf"
               className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#E51C24] px-4 text-sm font-bold text-white"
             >
-              Buka Buku Adat Ambalan
+              Unduh Buku Adat Ambalan
             </a>
           </section>
         )}

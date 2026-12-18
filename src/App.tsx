@@ -436,31 +436,48 @@ function AuthenticatedApp() {
               {isSignedIn && <small>{profileRole}</small>}
             </span>
           </button>
-          <div className="pettalopo-overflow-wrap" ref={quickMenuRef}>
-            <button type="button" className="pettalopo-menu-button" onClick={() => setIsQuickMenuOpen((open) => !open)} aria-label="Buka menu lainnya" aria-expanded={isQuickMenuOpen}>
-              <MoreVertical size={21} />
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              className="pettalopo-menu-button"
+              onClick={() => { setIsQuickMenuOpen(false); setIsNotificationsOpen(true); }}
+              aria-label="Buka notifikasi"
+              style={{ background: 'transparent' }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}assets/20261218_112216_0000.png`}
+                alt=""
+                width={26}
+                height={26}
+                style={{ width: 26, height: 26, objectFit: 'contain', background: 'transparent', display: 'block' }}
+              />
             </button>
-            {isQuickMenuOpen && (
-              <div className="pettalopo-overflow-menu" role="menu" aria-label="Pengaturan aplikasi">
-                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsAccountEditable(false); navigateToMenu('akun'); }}>
-                  <UserRound size={17} /><span>Profil</span>
-                </button>
-                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsNotificationsOpen(true); }}>
-                  <Bell size={17} /><span>Notifikasi</span>
-                </button>
-                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsUserManagementMode(false); navigateToMenu('keamanan_akun'); }}>
-                  <ShieldCheck size={17} /><span>Keamanan dan Akun</span>
-                </button>
-                {isAdmin && (
-                  <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsUserManagementMode(true); navigateToMenu('keamanan_akun'); }}>
-                    <Users size={17} /><span>Kelola User</span>
+            <div className="pettalopo-overflow-wrap" ref={quickMenuRef}>
+              <button type="button" className="pettalopo-menu-button" onClick={() => setIsQuickMenuOpen((open) => !open)} aria-label="Buka menu lainnya" aria-expanded={isQuickMenuOpen}>
+                <MoreVertical size={21} />
+              </button>
+              {isQuickMenuOpen && (
+                <div className="pettalopo-overflow-menu" role="menu" aria-label="Pengaturan aplikasi">
+                  <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsAccountEditable(false); navigateToMenu('akun'); }}>
+                    <UserRound size={17} /><span>Profil</span>
                   </button>
-                )}
-                <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); navigateToMenu('pengaturan'); }}>
-                  <CircleHelp size={17} /><span>Pusat Bantuan</span>
-                </button>
-               </div>
-            )}
+                  <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsNotificationsOpen(true); }}>
+                    <Bell size={17} /><span>Notifikasi</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsUserManagementMode(false); navigateToMenu('keamanan_akun'); }}>
+                    <ShieldCheck size={17} /><span>Keamanan dan Akun</span>
+                  </button>
+                  {isAdmin && (
+                    <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsUserManagementMode(true); navigateToMenu('keamanan_akun'); }}>
+                      <Users size={17} /><span>Kelola User</span>
+                    </button>
+                  )}
+                  <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); navigateToMenu('pengaturan'); }}>
+                    <CircleHelp size={17} /><span>Pusat Bantuan</span>
+                  </button>
+                 </div>
+              )}
+            </div>
           </div>
         </header>
         )}

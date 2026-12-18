@@ -238,9 +238,8 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
           ? await supabase.rpc('get_attendance_member_sort_details', { p_user_ids: attendanceUserIds })
           : { data: [], error: null };
         if (memberSortError) throw memberSortError;
-        const memberSortDetails = new Map<string, AttendanceMemberSortDetails>(
-          (memberSortRows || []).map((item: any) => [item.user_id, item])
-        );
+        const memberSortDetails = new Map<string, AttendanceMemberSortDetails>();
+        (memberSortRows || []).forEach((item: any) => memberSortDetails.set(item.user_id, item));
         sourceCount = (data?.length || 0) + (guestData?.length || 0);
         attendanceRows = (data || []).flatMap((row: any) => {
           const record = row.payload || {};
@@ -364,9 +363,8 @@ export const DewanAmbalanView: React.FC<DewanAmbalanViewProps> = ({
           ? await supabase.rpc('get_attendance_member_sort_details', { p_user_ids: attendanceUserIds })
           : { data: [], error: null };
         if (memberSortError) throw memberSortError;
-        const memberSortDetails = new Map<string, AttendanceMemberSortDetails>(
-          (memberSortRows || []).map((item: any) => [item.user_id, item])
-        );
+        const memberSortDetails = new Map<string, AttendanceMemberSortDetails>();
+        (memberSortRows || []).forEach((item: any) => memberSortDetails.set(item.user_id, item));
         const attendanceItems = [
           ...(data || []).map((row: any) => {
             const record = row.payload || {};

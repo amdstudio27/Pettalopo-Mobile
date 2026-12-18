@@ -14,6 +14,21 @@ async function hashToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+async function hashCode(code: string): Promise<string> {
+  return hashToken(code.trim().toLocaleLowerCase("id-ID"));
+}
+async function verifySessionCode(adminClient: any, sessionId: string, code: string): Promise<boolean> {
+  const { data: session, error: sessionError } = await adminClient.from("attendance_sessions")
+    .select("payload,is_open").eq("id", sessionId).maybeSingle();
+  if (sessionError || !session || !session.is_open) return false;
+  const payload = (session.payload || {}) as Record<string, unknown>;
+  if (payload.requiresCode !== true) return true;
+  if (code.trim().length < 4) return false;
+  const { data: saved, error } = await adminClient.from("attendance_session_codes")
+    .select("code_hash").eq("session_id", sessionId).maybeSingle();
+  if (error || !saved?.code_hash) return false;
+  return (await hashCode(code)) === saved.code_hash;
+}
 function createToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   let binary = "";
@@ -52,6 +67,77 @@ Deno.serve(async (request: Request) => {
   const action = String(body.action || "");
   const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
+  if (action === "set-code" || action === "member-verify-code" || action === "member-submit") {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) return json(401, { error: "Silakan masuk terlebih dahulu." });
+    const callerClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: callerData, error: callerError } = await callerClient.auth.getUser();
+    const caller = callerData.user;
+    if (callerError || !caller) return json(401, { error: "Sesi akun tidak valid." });
+    const { data: profile, error: profileError } = await adminClient.from("member_profiles")
+      .select("id,role,member_status,profile_data,full_name").eq("id", caller.id).maybeSingle();
+    if (profileError || !profile || profile.member_status !== "active") {
+      return json(403, { error: "Akun anggota belum aktif." });
+    }
+    const sessionId = String(body.sessionId || "");
+    if (!sessionId || sessionId.length > 200) return json(400, { error: "Sesi presensi tidak valid." });
+    const { data: session, error: sessionError } = await adminClient.from("attendance_sessions")
+      .select("id,payload,is_open").eq("id", sessionId).maybeSingle();
+    if (sessionError || !session || !session.is_open) return json(410, { error: "Presensi kegiatan sudah ditutup atau tidak ditemukan." });
+    const payload = (session.payload || {}) as Record<string, unknown>;
+
+    if (action === "set-code") {
+      if (!["admin", "dewan"].includes(profile.role)) return json(403, { error: "Hanya Admin atau Dewan yang dapat mengatur kode presensi." });
+      const enabled = body.enabled === true;
+      if (enabled) {
+        const code = String(body.code || "").trim();
+        if (code.length < 4 || code.length > 80 || payload.requiresCode !== true) {
+          return json(400, { error: "Kode wajib minimal 4 karakter dan pengaturan sesi harus aktif." });
+        }
+        const { error } = await adminClient.from("attendance_session_codes").upsert({
+          session_id: sessionId, code_hash: await hashCode(code), created_by: caller.id, updated_at: new Date().toISOString()
+        }, { onConflict: "session_id" });
+        if (error) return json(500, { error: "Kode presensi gagal disimpan." });
+      } else {
+        const { error } = await adminClient.from("attendance_session_codes").delete().eq("session_id", sessionId);
+        if (error) return json(500, { error: "Pengaturan kode presensi gagal diperbarui." });
+      }
+      return json(200, { success: true });
+    }
+
+    const code = String(body.code || "");
+    if (payload.requiresCode === true && !(await verifySessionCode(adminClient, sessionId, code))) {
+      return json(403, { error: "Kode presensi salah atau belum diatur." });
+    }
+    if (action === "member-verify-code") return json(200, { success: true });
+
+    const memberData = (profile.profile_data || {}) as Record<string, unknown>;
+    const memberName = String(memberData.nama || profile.full_name || "").trim();
+    const gudep = String(memberData.gudep || "").trim();
+    const sangga = String(memberData.sangga || "").trim();
+    if (!memberName || !gudep || !sangga) return json(409, { error: "Lengkapi profil anggota sebelum mengisi presensi." });
+    const id = sessionId + "_" + caller.id;
+    const timestamp = new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit" });
+    const attendancePayload = {
+      id, sessionId, userId: caller.id, date: String(payload.date || "-"),
+      sangga, gudep, memberName, status: "Hadir", metode: "manual",
+      submittedBy: "self", timestamp
+    };
+    const { error: insertError } = await adminClient.from("attendance_records").insert({
+      id, session_id: sessionId, user_id: caller.id, payload: attendancePayload
+    });
+    if (insertError?.code === "23505") {
+      const { data: existing, error: lookupError } = await adminClient.from("attendance_records")
+        .select("id").eq("id", id).eq("user_id", caller.id).maybeSingle();
+      if (!lookupError && existing) return json(200, { success: true, id });
+    }
+    if (insertError) return json(500, { error: "Presensi gagal disimpan. Silakan coba kembali." });
+    return json(200, { success: true, id });
+  }
+
   if (action === "create" || action === "close") {
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) return json(401, { error: "Silakan masuk sebagai pengelola." });
@@ -89,7 +175,7 @@ Deno.serve(async (request: Request) => {
     return json(200, { success: true, token });
   }
 
-  if (action !== "details" && action !== "submit") return json(400, { error: "Aksi tidak dikenal." });
+  if (action !== "details" && action !== "submit" && action !== "verify") return json(400, { error: "Aksi tidak dikenal." });
   const token = String(body.token || "");
   if (token.length < 32 || token.length > 100) return json(400, { error: "QR Code tidak valid." });
   const tokenHash = await hashToken(token);
@@ -104,8 +190,13 @@ Deno.serve(async (request: Request) => {
   }
   const payload = (session.payload || {}) as Record<string, unknown>;
   if (action === "details") {
-    return json(200, { session: { title: String(payload.title || "Kegiatan Ambalan"), date: String(payload.date || "-") } });
+    return json(200, { session: { title: String(payload.title || "Kegiatan Ambalan"), date: String(payload.date || "-"), requiresCode: payload.requiresCode === true } });
   }
+  const guestCode = String(body.code || "");
+  if (payload.requiresCode === true && !(await verifySessionCode(adminClient, session.id, guestCode))) {
+    return json(403, { error: "Kode presensi salah atau belum diatur." });
+  }
+  if (action === "verify") return json(200, { success: true });
 
   const fullName = String(body.fullName || "").trim();
   const position = String(body.position || "").trim();

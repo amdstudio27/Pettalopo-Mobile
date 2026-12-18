@@ -48,7 +48,8 @@ import {
   activateAttendanceSessionForProgramKerja,
   activateAdhocAttendanceSession,
   updateAttendanceSession,
-  deleteAttendanceSession
+  deleteAttendanceSession,
+  setAttendanceSessionCode
 } from '../../services/supabaseService';
 import { supabase } from '../../lib/supabase';
 import { createActivityReportPdf } from '../../services/activityReportPdfGenerator';
@@ -228,6 +229,8 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [showCreateAttendanceForm, setShowCreateAttendanceForm] = useState(false);
   const [selectedCreateActivityId, setSelectedCreateActivityId] = useState('');
   const [newAttendanceActivityName, setNewAttendanceActivityName] = useState('');
+  const [newAttendanceCodeEnabled, setNewAttendanceCodeEnabled] = useState(false);
+  const [newAttendanceCode, setNewAttendanceCode] = useState('');
   const [newAttendanceDate, setNewAttendanceDate] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -448,6 +451,10 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       alert('Tanggal pelaksanaan wajib dipilih.');
       return;
     }
+    if (newAttendanceCodeEnabled && newAttendanceCode.trim().length < 4) {
+      alert('Kode presensi harus terdiri dari minimal 4 karakter.');
+      return;
+    }
     const selectedDateStr = selectedDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     const selectedItem = isOtherActivity
       ? null
@@ -479,16 +486,20 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
           title: otherName,
           date: selectedDateStr,
           collectRating: newAttendanceCollectRating,
-          collectEvaluation: newAttendanceCollectRating && newAttendanceCollectEvaluation
+          collectEvaluation: newAttendanceCollectRating && newAttendanceCollectEvaluation,
+          requiresCode: newAttendanceCodeEnabled
         });
       } else if (selectedItem) {
-        await activateAttendanceSessionForProgramKerja({ ...selectedItem, waktuPelaksanaan: selectedDateStr });
+        await activateAttendanceSessionForProgramKerja({ ...selectedItem, waktuPelaksanaan: selectedDateStr }, newAttendanceCodeEnabled);
       }
+      await setAttendanceSessionCode(activityIdForSession, newAttendanceCodeEnabled ? newAttendanceCode.trim() : null);
       setShowCreateAttendanceForm(false);
       setSelectedCreateActivityId('');
       setNewAttendanceActivityName('');
       setNewAttendanceCollectRating(true);
       setNewAttendanceCollectEvaluation(true);
+      setNewAttendanceCodeEnabled(false);
+      setNewAttendanceCode('');
       setNewAttendanceDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`);
       alert('Presensi berhasil dibuat dan diaktifkan.');
     } catch (error) {
@@ -1058,6 +1069,33 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold text-slate-800"
                 />
               </div>
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <label className="mb-1 block text-[11px] font-bold text-slate-700">Kode Presensi</label>
+                <select
+                  value={newAttendanceCodeEnabled ? 'on' : 'off'}
+                  onChange={(event) => {
+                    const enabled = event.target.value === 'on';
+                    setNewAttendanceCodeEnabled(enabled);
+                    if (!enabled) setNewAttendanceCode('');
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-800"
+                >
+                  <option value="off">OFF — Tanpa kode</option>
+                  <option value="on">ON — Gunakan kode</option>
+                </select>
+                {newAttendanceCodeEnabled && (
+                  <input
+                    required
+                    minLength={4}
+                    maxLength={80}
+                    value={newAttendanceCode}
+                    onChange={(event) => setNewAttendanceCode(event.target.value)}
+                    placeholder="Buat kode sendiri (minimal 4 karakter)"
+                    autoComplete="off"
+                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-semibold text-slate-800"
+                  />
+                )}
+              </div>
               {selectedCreateActivityId === 'lainnya' && (
                 <>
                   <div>
@@ -1089,7 +1127,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
               )}
               <button
                 type="submit"
-                disabled={isCreatingAttendance || !selectedCreateActivityId || !newAttendanceDate || (selectedCreateActivityId === 'lainnya' && !newAttendanceActivityName.trim()) || attendanceSessions.some((session) => session.id === selectedCreateActivityId && session.isOpen)}
+                disabled={isCreatingAttendance || !selectedCreateActivityId || !newAttendanceDate || (newAttendanceCodeEnabled && newAttendanceCode.trim().length < 4) || (selectedCreateActivityId === 'lainnya' && !newAttendanceActivityName.trim()) || attendanceSessions.some((session) => session.id === selectedCreateActivityId && session.isOpen)}
                 className="w-full rounded-xl bg-[#c81e28] px-4 py-3 text-xs font-black text-white disabled:opacity-50"
               >
                 {isCreatingAttendance ? 'Membuat...' : 'Buat'}
@@ -1280,7 +1318,7 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
         <PresensiKegiatanModal
           isOpen={showEvaluationModal}
           onClose={() => setShowEvaluationModal(false)}
-          activeKegiatan={{ kegiatanId: activeSession.id, kegiatanNama: activeSession.title, tipe: activeSession.tipe, waktuPelaksanaan: activeSession.date, isRunning: true, isPresensiOpen: true }}
+          activeKegiatan={{ kegiatanId: activeSession.id, kegiatanNama: activeSession.title, tipe: activeSession.tipe, waktuPelaksanaan: activeSession.date, isRunning: true, isPresensiOpen: true, requiresCode: activeSession.requiresCode === true }}
           currentUser={currentUser}
           collectRating={activeSession.collectRating !== false}
           collectEvaluation={activeSession.collectRating !== false && activeSession.collectEvaluation !== false}

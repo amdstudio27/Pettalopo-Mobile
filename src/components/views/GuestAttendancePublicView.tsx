@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock3, ShieldAlert } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
-interface GuestSessionDetails { title: string; date: string; }
-type PageState = 'loading' | 'ready' | 'invalid' | 'success';
+interface GuestSessionDetails { title: string; date: string; requiresCode?: boolean; }
+type PageState = 'loading' | 'code' | 'ready' | 'invalid' | 'success';
 
 export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }) => {
   const [pageState, setPageState] = useState<PageState>('loading');
@@ -15,6 +15,8 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
   const [submittedAt, setSubmittedAt] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [attendanceCode, setAttendanceCode] = useState('');
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -22,11 +24,33 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
       .then(({ data, error }) => {
         if (!active) return;
         if (error || !data?.session) { setPageState('invalid'); return; }
-        setSession(data.session as GuestSessionDetails);
-        setPageState('ready');
+        const details = data.session as GuestSessionDetails;
+        setSession(details);
+        setPageState(details.requiresCode ? 'code' : 'ready');
       }).catch(() => { if (active) setPageState('invalid'); });
     return () => { active = false; };
   }, [token]);
+
+  const handleVerifyCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (attendanceCode.trim().length < 4) {
+      setErrorMessage('Masukkan kode presensi minimal 4 karakter.');
+      return;
+    }
+    setIsVerifyingCode(true);
+    setErrorMessage('');
+    try {
+      const { data, error } = await supabase.functions.invoke('guest-attendance', {
+        body: { action: 'verify', token, code: attendanceCode.trim() }
+      });
+      if (error || !data?.success) throw new Error(data?.error || error?.message || 'Kode presensi salah.');
+      setPageState('ready');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Kode presensi tidak valid.');
+    } finally {
+      setIsVerifyingCode(false);
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -38,7 +62,7 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
     setErrorMessage('');
     try {
       const { data, error } = await supabase.functions.invoke('guest-attendance', {
-        body: { action: 'submit', token, fullName: fullName.trim(), position: position.trim(), phone: phone.trim(), satuan }
+        body: { action: 'submit', token, code: attendanceCode.trim(), fullName: fullName.trim(), position: position.trim(), phone: phone.trim(), satuan }
       });
       if (error) throw new Error(data?.error || error.message || 'Presensi gagal dikirim.');
       if (!data?.success) throw new Error(data?.error || 'Presensi gagal dikirim.');
@@ -69,6 +93,20 @@ export const GuestAttendancePublicView: React.FC<{ token: string }> = ({ token }
             <h2 className="text-base font-black text-slate-900">Presensi tidak tersedia</h2>
             <p className="text-sm text-slate-500">QR Code tidak valid, sudah ditutup, atau sesi presensi telah berakhir.</p>
           </div>
+        )}
+        {pageState === 'code' && session && (
+          <form onSubmit={handleVerifyCode} className="space-y-4 p-5">
+            <div className="text-center">
+              <h2 className="text-lg font-black text-slate-900">Kode Presensi</h2>
+              <p className="mt-1 text-xs text-slate-500">{session.title}</p>
+              <p className="mt-2 text-sm text-slate-600">Masukkan kode dari pembuat presensi sebelum mengisi data kehadiran.</p>
+            </div>
+            <input required minLength={4} maxLength={80} autoComplete="off" value={attendanceCode} onChange={(event) => setAttendanceCode(event.target.value)} placeholder="Masukkan kode presensi" className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none focus:border-red-500" />
+            {errorMessage && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{errorMessage}</p>}
+            <button type="submit" disabled={isVerifyingCode || attendanceCode.trim().length < 4} className="w-full rounded-xl bg-[#E51C24] px-4 py-3.5 text-sm font-black text-white disabled:opacity-50">
+              {isVerifyingCode ? 'Memeriksa...' : 'Lanjutkan'}
+            </button>
+          </form>
         )}
         {pageState === 'ready' && session && (
           <form onSubmit={handleSubmit} className="space-y-4 p-5">

@@ -108,38 +108,17 @@ export async function recordAttendance(record: Omit<AttendanceRecord, 'id'>, cus
   return id;
 }
 
-export async function recordAttendanceAsPresent(record: Omit<AttendanceRecord, 'id'>): Promise<string> {
-  const authUser = await supabase.auth.getUser();
-  const userId = authUser.data.user?.id;
-  if (!record.sessionId || !userId) throw new Error('Sesi presensi dan akun anggota wajib tersedia.');
-  const id = record.sessionId + '_' + userId;
-  const payload: AttendanceRecord = {
-    ...record,
-    id,
-    userId,
-    status: record.status,
-    metode: 'manual',
-    notes: undefined,
-    timestamp: record.timestamp || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-  };
-  const { error } = await supabase.from('attendance_records').insert(
-    { id, session_id: record.sessionId, user_id: userId, payload }
-  );
-  if (error) {
-    // Pengiriman ulang tidak boleh menimpa status/waktu presensi yang sudah tercatat.
-    // Jika request sebelumnya sukses tetapi responsnya terputus, perlakukan sebagai sukses.
-    if (error.code === '23505') {
-      const { data: existing, error: lookupError } = await supabase
-        .from('attendance_records')
-        .select('id')
-        .eq('id', id)
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (!lookupError && existing) return id;
+export async function recordAttendanceAsPresent(record: Omit<AttendanceRecord, 'id'>, attendanceCode = ''): Promise<string> {
+  if (!record.sessionId) throw new Error('Sesi presensi wajib tersedia.');
+  const { data, error } = await supabase.functions.invoke('guest-attendance', {
+    body: {
+      action: 'member-submit',
+      sessionId: record.sessionId,
+      code: attendanceCode
     }
-    throw error;
-  }
-  return id;
+  });
+  if (error || !data?.success) throw new Error(data?.error || error?.message || 'Presensi gagal dikirim.');
+  return String(data.id || (record.sessionId + '_' + record.userId));
 }
 
 export async function seedDefaultProgramKerja(items: ProgramKerjaItem[]): Promise<void> {
@@ -544,7 +523,7 @@ export function subscribeToMyKegiatanEvaluations(userId: string, callback: (eval
   return () => { active = false; if (channel) void supabase.removeChannel(channel); };
 }
 
-export async function activateAdhocAttendanceSession(input: { id: string; title: string; date: string; collectRating?: boolean; collectEvaluation?: boolean }): Promise<AttendanceSession> {
+export async function activateAdhocAttendanceSession(input: { id: string; title: string; date: string; collectRating?: boolean; collectEvaluation?: boolean; requiresCode?: boolean }): Promise<AttendanceSession> {
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError) throw authError;
   const userId = authData.user?.id;
@@ -558,7 +537,8 @@ export async function activateAdhocAttendanceSession(input: { id: string; title:
     openedBy: userId,
     tipe: 'Kegiatan',
     collectRating: input.collectRating !== false,
-    collectEvaluation: input.collectRating !== false && input.collectEvaluation !== false
+    collectEvaluation: input.collectRating !== false && input.collectEvaluation !== false,
+    requiresCode: input.requiresCode === true
   };
   const { error } = await supabase.from('attendance_sessions').upsert({
     id: session.id,
@@ -590,7 +570,7 @@ export async function deleteAttendanceSession(sessionId: string): Promise<void> 
   if (!data) throw new Error('Presensi tidak ditemukan atau hak akses tidak mencukupi.');
 }
 
-export async function activateAttendanceSessionForProgramKerja(item: ProgramKerjaItem): Promise<AttendanceSession> {
+export async function activateAttendanceSessionForProgramKerja(item: ProgramKerjaItem, requiresCode = false): Promise<AttendanceSession> {
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError) throw authError;
   const userId = authData.user?.id;
@@ -621,7 +601,8 @@ export async function activateAttendanceSessionForProgramKerja(item: ProgramKerj
     openedAt: now,
     openedBy: userId,
     tipe: item.tipe === 'Latihan Rutin' ? 'Latihan Rutin' : 'Kegiatan',
-    lokasiPangkalan: item.tempat || ''
+    lokasiPangkalan: item.tempat || '',
+    requiresCode
   };
   const { error } = await supabase.from('attendance_sessions').upsert({
     id: item.id,
@@ -631,4 +612,12 @@ export async function activateAttendanceSessionForProgramKerja(item: ProgramKerj
   });
   if (error) throw error;
   return session;
+}
+
+
+export async function setAttendanceSessionCode(sessionId: string, code: string | null): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('guest-attendance', {
+    body: { action: 'set-code', sessionId, enabled: Boolean(code), code: code || '' }
+  });
+  if (error || !data?.success) throw new Error(data?.error || error?.message || 'Kode presensi gagal disimpan.');
 }

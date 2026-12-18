@@ -160,14 +160,16 @@ export async function createActivityReportPdf(
       ['Hari/Tanggal', report.activityDate],
       ['Satuan', satuan],
     ];
+    const metadataLabelWidth = 82;
+    const metadataValueX = SIDE_MARGIN + metadataLabelWidth + 8;
     for (const [label, value] of metadata) {
       const safeValue = safePdfText(value);
-      page.drawText(`${label} :`, { x: SIDE_MARGIN, y, size: 9, font: bold, color: BLACK });
-      const labelWidth = bold.widthOfTextAtSize(`${label} :`, 9);
-      const valueLines = wrapText(safeValue, regular, 9, contentWidth - labelWidth - 8);
+      page.drawText(label, { x: SIDE_MARGIN, y, size: 9, font: bold, color: BLACK });
+      page.drawText(':', { x: SIDE_MARGIN + metadataLabelWidth, y, size: 9, font: bold, color: BLACK });
+      const valueLines = wrapText(safeValue, regular, 9, contentWidth - metadataLabelWidth - 8);
       valueLines.forEach((line, index) => {
         page.drawText(line, {
-          x: SIDE_MARGIN + labelWidth + 8,
+          x: metadataValueX,
           y: y - index * 11,
           size: 9,
           font: regular,

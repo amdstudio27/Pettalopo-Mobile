@@ -9,6 +9,12 @@ type PortalProps = {
   open: boolean;
   onComplete: (user: UserAccount) => void;
   onLogout?: () => void;
+  // false: pemeriksaan sesi tetap berjalan di belakang layar, formulir tidak ditampilkan.
+  visible?: boolean;
+  // Ubah nilainya untuk mengulang pemeriksaan sesi (mis. saat koneksi pulih).
+  retryKey?: number;
+  // resolved: ada jawaban pasti (login/pending). offline: server belum terjangkau.
+  onSessionStatus?: (status: 'resolved' | 'offline') => void;
 };
 
 type PortalMode = 'login' | 'register' | 'reset';
@@ -68,7 +74,7 @@ export function computeScoutAge(birthDateStr: string) {
   };
 }
 
-export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, onLogout }) => {
+export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, onLogout, visible = true, retryKey = 0, onSessionStatus }) => {
   const [mode, setMode] = useState<PortalMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -89,10 +95,14 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
   const [registrationUncertain, setRegistrationUncertain] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const pullStartY = useRef<number | null>(null);
+  const statusRef = useRef(onSessionStatus);
+  statusRef.current = onSessionStatus;
 
   const loadProfile = async () => {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) return;
+    // Gangguan jaringan bukan bukti sesi tidak valid: lempar agar pemanggil tahu server belum terjangkau.
+    if (authError && isNetworkFailure(authError)) throw authError;
+    if (authError || !user) { statusRef.current?.('resolved'); return; }
     const { data: profile, error: profileError } = await supabase
       .from('member_profiles').select('*').eq('id', user.id).maybeSingle();
     if (profileError) throw profileError;
@@ -100,6 +110,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
 
     if (profile.member_status !== 'active') {
       setPendingStatus(profile.member_status);
+      statusRef.current?.('resolved');
       return;
     }
 
@@ -133,7 +144,12 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
     let mounted = true;
     const run = async () => {
       try { await loadProfile(); }
-      catch (reason: any) { if (mounted) setError(reason?.message || 'Gagal memuat profil anggota.'); }
+      catch (reason: any) {
+        if (!mounted) return;
+        if (isNetworkFailure(reason)) { statusRef.current?.('offline'); return; }
+        setError(reason?.message || 'Gagal memuat profil anggota.');
+        statusRef.current?.('resolved');
+      }
     };
     void run();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
@@ -144,7 +160,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
       if (event === 'PASSWORD_RECOVERY' && mounted) setRecoveryMode(true);
     });
     return () => { mounted = false; subscription.unsubscribe(); };
-  }, [open]);
+  }, [open, retryKey]);
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault(); setLoading(true); setError(''); setMessage('');
@@ -308,7 +324,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
     } finally { setRefreshing(false); }
   };
 
-  if (!open) return null;
+  if (!open || !visible) return null;
 
   const statusMessage = pendingStatus === 'pending'
     ? 'Pendaftaran Anda sedang menunggu persetujuan Admin Utama.'

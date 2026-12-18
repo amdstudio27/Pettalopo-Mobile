@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import QRCode from 'qrcode';
 import { 
   Flame, 
@@ -66,6 +68,8 @@ interface LatihanRutinViewProps {
 }
 
 // Koordinat Pangkalan Sanggar Gudep 10-035 & 10-036 (Maros, Sulawesi Selatan)
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
+
 const PANGKALAN_COORDS = {
   lat: -5.0069,
   lng: 119.5746,
@@ -130,6 +134,9 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
   const [attendancePreviewUrl, setAttendancePreviewUrl] = useState<string | null>(null);
   const [isPreparingAttendancePreview, setIsPreparingAttendancePreview] = useState(false);
   const [attendancePreviewError, setAttendancePreviewError] = useState('');
+  const [attendancePreviewPdf, setAttendancePreviewPdf] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
+  const [attendancePreviewPageCount, setAttendancePreviewPageCount] = useState(0);
+  const attendancePreviewCanvasRefs = useRef<Array<HTMLCanvasElement | null>>([]);
   const attendanceDataSession = viewingAttendanceSession || activeSession;
 
   useEffect(() => {
@@ -137,6 +144,82 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
       if (attendancePreviewUrl) URL.revokeObjectURL(attendancePreviewUrl);
     };
   }, [attendancePreviewUrl]);
+
+  useEffect(() => {
+    if (!attendancePreviewUrl) {
+      setAttendancePreviewPdf(null);
+      setAttendancePreviewPageCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    const loadingTask = pdfjsLib.getDocument({ url: attendancePreviewUrl });
+    loadingTask.promise.then((pdf) => {
+      if (cancelled) {
+        void pdf.destroy();
+        return;
+      }
+      setAttendancePreviewPdf(pdf);
+      setAttendancePreviewPageCount(pdf.numPages);
+    }).catch((error) => {
+      if (cancelled) return;
+      console.error('Gagal membaca PDF daftar hadir:', error);
+      setAttendancePreviewError(error instanceof Error ? error.message : 'PDF gagal dibaca untuk pratinjau.');
+    });
+
+    return () => {
+      cancelled = true;
+      void loadingTask.destroy();
+    };
+  }, [attendancePreviewUrl]);
+
+  useEffect(() => {
+    if (!attendancePreviewPdf || attendancePreviewPageCount === 0) return;
+
+    let cancelled = false;
+    const renderTasks: Array<{ cancel: () => void }> = [];
+    const renderPages = async () => {
+      for (let pageNumber = 1; pageNumber <= attendancePreviewPageCount; pageNumber += 1) {
+        if (cancelled) return;
+        const canvas = attendancePreviewCanvasRefs.current[pageNumber - 1];
+        if (!canvas) continue;
+
+        const page = await attendancePreviewPdf.getPage(pageNumber);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const availableWidth = Math.max(280, window.innerWidth - 48);
+        const scale = Math.min(1.5, availableWidth / baseViewport.width);
+        const viewport = page.getViewport({ scale });
+        const outputScale = window.devicePixelRatio || 1;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Canvas pratinjau PDF tidak tersedia.');
+
+        canvas.width = Math.floor(viewport.width * outputScale);
+        canvas.height = Math.floor(viewport.height * outputScale);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.maxWidth = '100%';
+        canvas.style.height = 'auto';
+
+        const renderTask = page.render({
+          canvasContext: context,
+          viewport,
+          transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined
+        });
+        renderTasks.push(renderTask);
+        await renderTask.promise;
+      }
+    };
+
+    renderPages().catch((error) => {
+      if (cancelled || error?.name === 'RenderingCancelledException') return;
+      console.error('Gagal merender halaman PDF daftar hadir:', error);
+      setAttendancePreviewError(error instanceof Error ? error.message : 'Halaman PDF gagal ditampilkan.');
+    });
+
+    return () => {
+      cancelled = true;
+      renderTasks.forEach((task) => task.cancel());
+    };
+  }, [attendancePreviewPdf, attendancePreviewPageCount]);
   const [attendanceSessions, setAttendanceSessions] = useState<AttendanceSession[]>([]);
   const [myAttendanceRecords, setMyAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [myEvaluations, setMyEvaluations] = useState<KegiatanEvaluation[]>([]);
@@ -1075,7 +1158,18 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
             ) : attendancePreviewError ? (
               <div role="alert" className="flex h-full items-center justify-center px-6 text-center text-sm text-red-700">{attendancePreviewError}</div>
             ) : attendancePreviewUrl ? (
-              <iframe title="Pratinjau dokumen daftar hadir" src={attendancePreviewUrl} className="h-full w-full border-0 bg-white" />
+              <div className="h-full overflow-y-auto px-3 py-4">
+                <div className="mx-auto flex w-full max-w-[900px] flex-col items-center gap-4">
+                  {Array.from({ length: attendancePreviewPageCount }, (_, index) => (
+                    <canvas
+                      key={index + 1}
+                      ref={(canvas) => { attendancePreviewCanvasRefs.current[index] = canvas; }}
+                      aria-label={`Halaman ${index + 1} dari ${attendancePreviewPageCount}`}
+                      className="h-auto max-w-full bg-white shadow-md"
+                    />
+                  ))}
+                </div>
+              </div>
             ) : (
               <div className="flex h-full items-center justify-center text-sm text-slate-500">Dokumen belum tersedia.</div>
             )}

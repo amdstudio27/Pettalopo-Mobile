@@ -6,6 +6,7 @@ import { NotificationsModal } from './components/NotificationsModal';
 
 // Views
 import { HomeView } from './components/views/HomeView';
+import { RuangBelajarMenuView } from './components/views/RuangBelajarMenuView';
 import { ProfilAmbalanView } from './components/views/ProfilAmbalanView';
 import { DashboardView } from './components/views/DashboardView';
 import { ProgramKerjaView } from './components/views/ProgramKerjaView';
@@ -614,7 +615,7 @@ function AuthenticatedApp() {
           )}
 
           {activeMenu === 'ruang_belajar' && (
-            <ComingSoonView title="Ruang Belajar" subtitle="Materi, panduan, dan pengetahuan kepramukaan sedang disiapkan." icon="📚" onBackToDashboard={navigateBack} />
+            <RuangBelajarMenuView onBack={navigateBack} />
           )}
 
           {activeMenu === 'quiz' && (

@@ -18,6 +18,7 @@ import { AnggotaAmbalanView } from './components/views/AnggotaAmbalanView';
 import { DewanAmbalanRosterView } from './components/views/DewanAmbalanRosterView';
 import { SanggaView } from './components/views/SanggaView';
 import { SkuSkkView } from './components/views/SkuSkkView';
+import { RuangBelajarView } from './components/views/RuangBelajarView';
 import { QuizPramukaView } from './components/views/QuizPramukaView';
 import { ChatAmbalanView } from './components/views/ChatAmbalanView';
 
@@ -626,7 +627,7 @@ function AuthenticatedApp() {
           )}
 
           {activeMenu === 'ruang_belajar' && (
-            <ComingSoonView title="Ruang Belajar" subtitle="Materi, panduan, dan pengetahuan kepramukaan sedang disiapkan." icon="📚" onBackToDashboard={navigateBack} />
+            <RuangBelajarView isAdmin={isAdmin} onOpenQuiz={() => navigateToMenu('quiz')} />
           )}
 
           {activeMenu === 'quiz' && (

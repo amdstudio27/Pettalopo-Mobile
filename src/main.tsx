@@ -2,6 +2,8 @@ import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 import {createRoot} from 'react-dom/client';
 import { Capacitor, SystemBars, SystemBarType, SystemBarsStyle } from '@capacitor/core';
 import { StatusBar } from '@capacitor/status-bar';
+import './lib/customAlert'; // ganti alert() bawaan browser dengan modal kustom (harus sebelum App)
+import './lib/nativeControls'; // ganti select, input tanggal, dan checkbox bawaan dengan komponen bertema
 import App from './App.tsx';
 import './index.css';
 

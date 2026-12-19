@@ -7,6 +7,7 @@ interface NotificationsModalProps {
   activeKegiatan?: ActiveKegiatanSession | null;
   notifications?: AmbalanNotificationItem[];
   onOpenPresensi?: (kegiatanId?: string) => void;
+  onMarkRead?: (notificationId: string) => void;
 }
 
 export const NotificationsModal: React.FC<NotificationsModalProps> = ({
@@ -14,38 +15,12 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   onClose,
   activeKegiatan,
   notifications = [],
-  onOpenPresensi
+  onOpenPresensi,
+  onMarkRead
 }) => {
   if (!isOpen) return null;
 
-  const defaultNotifications: AmbalanNotificationItem[] = [
-    {
-      id: 'default_1',
-      title: 'Latihan Rutin Sabtu Ini',
-      time: 'Hari Ini',
-      desc: 'Materi Sandi Morse dan P3K Lapangan. Pukul 15:30 WITA di Sanggar Ambalan. Kenakan seragam pramuka lengkap.',
-      unread: true,
-      type: 'general'
-    },
-    {
-      id: 'default_2',
-      title: 'Pendaftaran Ujian SKU Bantara',
-      time: 'Kemarin',
-      desc: 'Bagi calon penegak yang telah menyelesaikan butir SKU agar mendaftar ke Pradana untuk jadwal pelantikan.',
-      unread: false,
-      type: 'general'
-    },
-    {
-      id: 'default_3',
-      title: 'Pemberitahuan Adat Ambalan',
-      time: '3 hari lalu',
-      desc: 'Selamat datang adik-adik Tamu Ambalan! Pelajari kiasan dasar dan filosofi La Surullah Petta Lopo di aplikasi.',
-      unread: false,
-      type: 'general'
-    }
-  ];
-
-  const displayList = notifications.length > 0 ? notifications : defaultNotifications;
+  const displayList = notifications;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs font-sans">
@@ -100,6 +75,9 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
           )}
 
           {/* List Notifications */}
+          {displayList.length === 0 && (
+            <p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">Belum ada pemberitahuan.</p>
+          )}
           {displayList.map((n) => {
             const isPresensi = n.type === 'presensi';
 
@@ -107,6 +85,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               <div
                 key={n.id}
                 onClick={() => {
+                  if (n.unread) onMarkRead?.(n.id);
                   if (isPresensi && onOpenPresensi) {
                     onOpenPresensi(n.kegiatanId);
                     onClose();

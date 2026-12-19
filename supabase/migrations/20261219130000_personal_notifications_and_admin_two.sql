@@ -19,7 +19,9 @@ create table if not exists public.ambalan_admin_control (
 alter table public.ambalan_admin_control enable row level security;
 revoke all on public.ambalan_admin_control from anon, authenticated;
 
-do $$
+alter table public.member_profiles disable trigger protect_member_profile_fields_trigger;
+
+do $
 declare
   v_primary_id uuid;
   v_count integer;
@@ -51,7 +53,9 @@ begin
   set admin_level = null, admin_previous_role = null
   where id <> v_primary_id and admin_level = 'utama';
 end;
-$$;
+$;
+
+alter table public.member_profiles enable trigger protect_member_profile_fields_trigger;
 
 create unique index if not exists member_profiles_one_primary_admin
   on public.member_profiles(admin_level) where admin_level = 'utama';
@@ -90,10 +94,14 @@ as $$
 begin
   if tg_op = 'INSERT' then
     if new.role <> 'member'
-      and new.id is distinct from (select primary_admin_id from public.ambalan_admin_control where singleton = true) then
+      and (new.id is distinct from (select primary_admin_id from public.ambalan_admin_control where singleton = true)
+        or new.admin_level <> 'utama') then
       raise exception 'Only the configured primary administrator can create an administrator account.';
     end if;
   elsif new.role is distinct from old.role then
+    if new.role = 'admin' and new.admin_level not in ('utama', 'kedua') then
+      raise exception 'An administrator role must be assigned through Admin Utama controls.';
+    end if
     if new.role = 'admin' or old.role = 'admin' then
       if not private.is_primary_admin() then
         raise exception 'Only Admin Utama can appoint, replace, or revoke Admin 2.';
@@ -117,6 +125,21 @@ begin
       or new.admin_previous_role is distinct from old.admin_previous_role)
       and not private.is_primary_admin() then
     raise exception 'Only Admin Utama can change administrator assignment.';
+  end if;
+
+  if new.role = 'admin' and new.admin_level is null then
+    raise exception 'An administrator account must be Admin Utama or Admin 2.';
+  end if;
+  if new.admin_level = 'kedua' and new.role <> 'admin' then
+    raise exception 'Admin 2 must retain the administrator role.';
+  end if;
+  if new.admin_level = 'utama'
+    and new.id is distinct from (select primary_admin_id from public.ambalan_admin_control where singleton = true) then
+    raise exception 'Only the configured primary administrator can hold Admin Utama.';
+  end if;
+  if old.admin_level = 'utama'
+    and (new.role <> 'admin' or new.admin_level <> 'utama' or new.member_status <> 'active') then
+    raise exception 'The primary administrator identity cannot be changed or suspended.';
   end if;
 
   if old.admin_level is not null and not private.is_primary_admin() then

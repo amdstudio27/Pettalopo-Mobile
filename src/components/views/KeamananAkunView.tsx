@@ -347,7 +347,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPr
                             {' • '}
                             {member.member_status === 'active' ? 'Aktif' : member.member_status === 'pending' ? 'Menunggu persetujuan' : member.member_status === 'rejected' ? 'Ditolak' : member.member_status === 'suspended' ? 'Ditangguhkan' : 'Tidak aktif'}
                           </p>
-                          {isPrimaryAdmin && member.role !== 'admin' && member.id !== userId && (
+                          {isAdmin && member.role !== 'admin' && member.id !== userId && (
                             <label className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-slate-600">
                               Peran akun
                               <select

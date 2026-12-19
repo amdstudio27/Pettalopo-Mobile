@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, ShieldCheck, Mail, KeyRound, LogOut, LoaderCircle, CheckCircle2, AlertCircle, Trash2, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Mail, KeyRound, LogOut, LoaderCircle, CheckCircle2, AlertCircle, Trash2, RefreshCw, Search } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 type ManagedMember = {
@@ -33,6 +33,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPr
   const [error, setError] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
   const [managedUsers, setManagedUsers] = useState<ManagedMember[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [usersLoading, setUsersLoading] = useState(false);
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const [approvingMemberId, setApprovingMemberId] = useState<string | null>(null);
@@ -65,6 +66,10 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPr
   useEffect(() => {
     if (mode === 'users' && isAdmin) void loadManagedUsers();
   }, [mode, isAdmin]);
+
+  const filteredManagedUsers = managedUsers.filter((member) =>
+    String(member.full_name || '').toLocaleLowerCase('id').includes(searchQuery.trim().toLocaleLowerCase('id'))
+  );
 
   const handleSetAdminTwo = async () => {
     if (!isPrimaryAdmin || !selectedAdminTwoId) return;
@@ -272,6 +277,23 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPr
         </div>
       </header>
 
+      {mode === 'users' && isAdmin && (
+        <div className="-mt-2 w-full px-1">
+          <label htmlFor="managed-user-search" className="sr-only">Cari nama anggota</label>
+          <div className="relative w-full">
+            <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              id="managed-user-search"
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Cari nama anggota..."
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-800 outline-none transition focus:border-red-400 focus:ring-2 focus:ring-red-100"
+            />
+          </div>
+        </div>
+      )}
+
       {mode === 'security' && (
       <section className="space-y-3">
         <div className="flex items-center gap-3 border-b border-slate-100 py-3">
@@ -334,9 +356,11 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPr
                 <p className="py-5 text-center text-xs text-slate-500">Memuat daftar akun...</p>
               ) : managedUsers.length === 0 ? (
                 <p className="py-5 text-center text-xs text-slate-500">Belum ada akun yang dapat ditampilkan.</p>
+              ) : filteredManagedUsers.length === 0 ? (
+                <p className="py-5 text-center text-xs text-slate-500">Nama anggota tidak ditemukan.</p>
               ) : (
                 <div className="space-y-2">
-                  {managedUsers.map((member) => (
+                  {filteredManagedUsers.map((member) => (
                     <article key={member.id} className="rounded-xl border border-slate-200 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">

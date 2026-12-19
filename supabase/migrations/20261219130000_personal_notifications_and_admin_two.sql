@@ -57,6 +57,14 @@ $;
 
 alter table public.member_profiles enable trigger protect_member_profile_fields_trigger;
 
+alter table public.member_profiles
+  drop constraint if exists member_profiles_admin_level_role_check,
+  add constraint member_profiles_admin_level_role_check
+    check (
+      (role = 'admin' and admin_level in ('utama', 'kedua'))
+      or (role <> 'admin' and admin_level is null)
+    );
+
 create unique index if not exists member_profiles_one_primary_admin
   on public.member_profiles(admin_level) where admin_level = 'utama';
 create unique index if not exists member_profiles_one_secondary_admin

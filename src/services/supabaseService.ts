@@ -179,6 +179,7 @@ export async function fetchUserProfile(uid: string): Promise<UserAccount | null>
   return { ...mapMember({ ...(directory || {}), uid, email: profile.email, nia: profile.nia, created_at: profile.created_at }),
     ...(profile.profile_data || {}), uid, email: profile.email, nama: directory?.nama || profile.full_name,
     role: profile.role === 'admin' ? 'admin' : profile.role === 'dewan' ? 'dewan' : profile.role === 'pembina' ? 'pembina' : 'anggota',
+    adminLevel: profile.admin_level === 'utama' || profile.admin_level === 'kedua' ? profile.admin_level : null,
     nomorKta: profile.nia || ''
   };
 }
@@ -389,15 +390,41 @@ export function subscribeToKegiatanEvaluations(callback: (evals: KegiatanEvaluat
   return () => { active = false; void supabase.removeChannel(channel); };
 }
 
-export function subscribeToAmbalanNotifications(callback: (items: AmbalanNotificationItem[]) => void) {
+export function subscribeToAmbalanNotifications(userId: string, callback: (items: AmbalanNotificationItem[]) => void) {
+  if (!userId) { callback([]); return () => undefined; }
   const load = async () => {
-    const { data, error } = await supabase.from('ambalan_notifications').select('payload').order('created_at_number', { ascending: false });
+    const { data, error } = await supabase
+      .from('ambalan_notifications')
+      .select('id,payload,created_at_number,read_at')
+      .eq('recipient_id', userId)
+      .order('created_at_number', { ascending: false });
     if (error) { callback([]); return; }
-    callback((data || []).map(row => row.payload as AmbalanNotificationItem));
+    callback((data || []).map((row) => {
+      const payload = row.payload as AmbalanNotificationItem;
+      return {
+        ...payload,
+        id: row.id,
+        unread: !row.read_at,
+        createdAtNumber: row.created_at_number,
+        time: row.created_at_number
+          ? new Date(Number(row.created_at_number)).toLocaleString('id-ID', { timeZone: 'Asia/Makassar', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' WITA'
+          : payload.time
+      };
+    }));
   };
   void load();
-  const channel = liveChannel('ambalan-notifications').on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_notifications' }, load).subscribe();
+  const channel = liveChannel('ambalan-notifications-' + userId)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'ambalan_notifications', filter: 'recipient_id=eq.' + userId }, load)
+    .subscribe();
   return () => { void supabase.removeChannel(channel); };
+}
+
+export async function markAmbalanNotificationsRead(userId: string, notificationId?: string): Promise<void> {
+  if (!userId) return;
+  let query = supabase.from('ambalan_notifications').update({ read_at: new Date().toISOString() }).eq('recipient_id', userId).is('read_at', null);
+  if (notificationId) query = query.eq('id', notificationId);
+  const { error } = await query;
+  if (error) throw error;
 }
 
 export function subscribeToAttendanceSessions(callback: (sessions: AttendanceSession[]) => void) {

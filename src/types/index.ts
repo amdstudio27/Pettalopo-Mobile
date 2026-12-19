@@ -158,6 +158,7 @@ export interface UserAccount {
   email?: string;
   nama: string;
   role: UserRole;
+  adminLevel?: 'utama' | 'kedua' | null;
   isDewan?: boolean; // Tanda keanggotaan Dewan Ambalan
   dewanJabatan?: string; // Jabatan spesifik Dewan Ambalan (e.g. Pradana, Kerani, Hartaka, Pemangku Adat)
   gudep: '10-035' | '10-036';

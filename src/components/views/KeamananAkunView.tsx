@@ -8,6 +8,7 @@ type ManagedMember = {
   full_name: string;
   member_status: string;
   role: string;
+  admin_level?: 'utama' | 'kedua' | null;
   created_at: string;
   member_type?: string;
   profile_data?: Record<string, any>;
@@ -17,12 +18,13 @@ type Props = {
   email: string;
   userId: string;
   isAdmin: boolean;
+  isPrimaryAdmin: boolean;
   mode?: 'security' | 'users';
   onBack: () => void;
   onLogout: () => void | Promise<void>;
 };
 
-export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode = 'security', onBack, onLogout }) => {
+export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPrimaryAdmin, mode = 'security', onBack, onLogout }) => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -36,6 +38,8 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
   const [approvingMemberId, setApprovingMemberId] = useState<string | null>(null);
   const [usersError, setUsersError] = useState('');
   const [usersMessage, setUsersMessage] = useState('');
+  const [selectedAdminTwoId, setSelectedAdminTwoId] = useState('');
+  const [adminTwoLoading, setAdminTwoLoading] = useState(false);
 
   const loadManagedUsers = async () => {
     if (!isAdmin) return;
@@ -45,10 +49,12 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
     try {
       const { data, error: queryError } = await supabase
         .from('member_profiles')
-        .select('id,email,full_name,member_status,role,member_type,profile_data,created_at')
+        .select('id,email,full_name,member_status,role,admin_level,member_type,profile_data,created_at')
         .order('created_at', { ascending: false });
       if (queryError) throw queryError;
       setManagedUsers((data || []) as ManagedMember[]);
+      const currentAdminTwo = (data || []).find((item: any) => item.admin_level === 'kedua');
+      setSelectedAdminTwoId(currentAdminTwo?.id || '');
     } catch (reason: any) {
       setUsersError(reason?.message || 'Daftar akun gagal dimuat.');
     } finally {
@@ -59,6 +65,42 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
   useEffect(() => {
     if (mode === 'users' && isAdmin) void loadManagedUsers();
   }, [mode, isAdmin]);
+
+  const handleSetAdminTwo = async () => {
+    if (!isPrimaryAdmin || !selectedAdminTwoId) return;
+    setAdminTwoLoading(true);
+    setUsersError('');
+    setUsersMessage('');
+    try {
+      const { error: rpcError } = await supabase.rpc('set_admin_two', { p_user_id: selectedAdminTwoId });
+      if (rpcError) throw rpcError;
+      await loadManagedUsers();
+      setUsersMessage('Admin 2 berhasil ditetapkan.');
+    } catch (reason: any) {
+      setUsersError(reason?.message || 'Penetapan Admin 2 gagal.');
+    } finally {
+      setAdminTwoLoading(false);
+    }
+  };
+
+  const handleRevokeAdminTwo = async () => {
+    if (!isPrimaryAdmin) return;
+    if (!window.confirm('Cabut jabatan Admin 2? Akun akan kembali ke peran sebelum ditetapkan sebagai Admin 2.')) return;
+    setAdminTwoLoading(true);
+    setUsersError('');
+    setUsersMessage('');
+    try {
+      const { error: rpcError } = await supabase.rpc('revoke_admin_two');
+      if (rpcError) throw rpcError;
+      setSelectedAdminTwoId('');
+      await loadManagedUsers();
+      setUsersMessage('Jabatan Admin 2 berhasil dicabut.');
+    } catch (reason: any) {
+      setUsersError(reason?.message || 'Pencabutan Admin 2 gagal.');
+    } finally {
+      setAdminTwoLoading(false);
+    }
+  };
 
   const handleApproveManagedUser = async (member: ManagedMember) => {
     if (!isAdmin || member.member_status !== 'pending') return;
@@ -117,7 +159,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
   };
 
   const handleDeleteManagedUser = async (member: ManagedMember) => {
-    if (!isAdmin || member.id === userId || member.role === 'admin') return;
+    if (!isPrimaryAdmin || member.id === userId || member.role === 'admin') return;
     const confirmed = window.confirm(
       `Hapus akun ${member.email}? Akun tidak dapat digunakan lagi, tetapi riwayat presensi, evaluasi, dan chat tetap dipertahankan. Email yang sama dapat mendaftar kembali.`
     );
@@ -261,6 +303,33 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
               </div>
               {usersError && <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">{usersError}</p>}
               {usersMessage && <p role="status" className="rounded-lg bg-green-50 p-2.5 text-xs text-green-700">{usersMessage}</p>}
+              {isPrimaryAdmin && (
+                <div className="rounded-xl border border-red-200 bg-red-50/50 p-3 space-y-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">Pengaturan Admin 2</p>
+                    <p className="mt-0.5 text-[10px] leading-relaxed text-slate-600">Admin Utama dapat memilih satu akun aktif. Penetapan baru otomatis menggantikan Admin 2 sebelumnya.</p>
+                  </div>
+                  <select
+                    value={selectedAdminTwoId}
+                    onChange={(event) => setSelectedAdminTwoId(event.target.value)}
+                    disabled={usersLoading || adminTwoLoading}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                  >
+                    <option value="">Pilih anggota aktif</option>
+                    {managedUsers.filter((member) => member.member_status === 'active' && (member.role !== 'admin' || member.admin_level === 'kedua')).map((member) => (
+                      <option key={member.id} value={member.id}>{member.full_name || member.email} {member.admin_level === 'kedua' ? '(Admin 2 saat ini)' : ''}</option>
+                    ))}
+                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => void handleSetAdminTwo()} disabled={!selectedAdminTwoId || adminTwoLoading} className="rounded-lg bg-[#e51c24] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">
+                      {adminTwoLoading ? 'Menyimpan...' : 'Tetapkan Admin 2'}
+                    </button>
+                    <button type="button" onClick={() => void handleRevokeAdminTwo()} disabled={!managedUsers.some((member) => member.admin_level === 'kedua') || adminTwoLoading} className="rounded-lg border border-red-300 bg-white px-3 py-2 text-[11px] font-bold text-red-700 disabled:opacity-50">
+                      Cabut Admin 2
+                    </button>
+                  </div>
+                </div>
+              )}
               {usersLoading ? (
                 <p className="py-5 text-center text-xs text-slate-500">Memuat daftar akun...</p>
               ) : managedUsers.length === 0 ? (
@@ -274,11 +343,11 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, mode
                           <p className="truncate text-xs font-bold text-slate-900">{member.full_name || 'Nama belum diisi'}</p>
                           <p className="mt-0.5 break-all text-[11px] text-slate-500">{member.email}</p>
                           <p className="mt-1 text-[10px] text-slate-500">
-                            {member.role === 'admin' ? 'Admin' : member.role === 'dewan' ? 'Dewan' : member.role === 'pembina' ? 'Pembina' : 'Anggota'}
+                            {member.role === 'admin' ? (member.admin_level === 'utama' ? 'Admin Utama' : member.admin_level === 'kedua' ? 'Admin 2' : 'Admin') : member.role === 'dewan' ? 'Dewan' : member.role === 'pembina' ? 'Pembina' : 'Anggota'}
                             {' • '}
                             {member.member_status === 'active' ? 'Aktif' : member.member_status === 'pending' ? 'Menunggu persetujuan' : member.member_status === 'rejected' ? 'Ditolak' : member.member_status === 'suspended' ? 'Ditangguhkan' : 'Tidak aktif'}
                           </p>
-                          {member.role !== 'admin' && member.id !== userId && (
+                          {isPrimaryAdmin && member.role !== 'admin' && member.id !== userId && (
                             <label className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-slate-600">
                               Peran akun
                               <select

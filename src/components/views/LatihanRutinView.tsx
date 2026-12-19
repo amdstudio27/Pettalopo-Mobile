@@ -56,6 +56,7 @@ import { supabase } from '../../lib/supabase';
 import { createActivityReportPdf } from '../../services/activityReportPdfGenerator';
 import { deliverPdfFile } from '../../services/pdfFileDelivery';
 import { MenuHeaderCard } from '../common/MenuHeaderCard';
+import { confirmDialog } from '../../lib/confirmDialog';
 
 interface LatihanRutinViewProps {
   programKerjaList?: ProgramKerjaItem[];
@@ -841,7 +842,13 @@ export const LatihanRutinView: React.FC<LatihanRutinViewProps> = ({
 
   const handleDeleteSession = async (session: AttendanceSession) => {
     setOpenSessionMenuId(null);
-    const confirmed = window.confirm(`Hapus presensi "${session.title}"? Seluruh daftar hadir yang terkait dengan presensi ini juga akan dihapus permanen.`);
+    const confirmed = await confirmDialog({
+      title: 'Hapus presensi?',
+      message: `"${session.title}" beserta seluruh daftar hadir yang terkait akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.`,
+      confirmText: 'Hapus',
+      cancelText: 'Batal',
+      destructive: true
+    });
     if (!confirmed) return;
     try {
       await deleteAttendanceSession(session.id);

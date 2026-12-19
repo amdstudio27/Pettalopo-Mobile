@@ -21,7 +21,7 @@ revoke all on public.ambalan_admin_control from anon, authenticated;
 
 alter table public.member_profiles disable trigger protect_member_profile_fields_trigger;
 
-do $
+do $block$
 declare
   v_primary_id uuid;
   v_count integer;
@@ -53,7 +53,7 @@ begin
   set admin_level = null, admin_previous_role = null
   where id <> v_primary_id and admin_level = 'utama';
 end;
-$;
+$block$;
 
 alter table public.member_profiles enable trigger protect_member_profile_fields_trigger;
 
@@ -107,9 +107,9 @@ begin
       raise exception 'Only the configured primary administrator can create an administrator account.';
     end if;
   elsif new.role is distinct from old.role then
-    if new.role = 'admin' and new.admin_level not in ('utama', 'kedua') then
+    if new.role = 'admin' and (new.admin_level is null or new.admin_level not in ('utama', 'kedua')) then
       raise exception 'An administrator role must be assigned through Admin Utama controls.';
-    end if
+    end if;
     if new.role = 'admin' or old.role = 'admin' then
       if not private.is_primary_admin() then
         raise exception 'Only Admin Utama can appoint, replace, or revoke Admin 2.';

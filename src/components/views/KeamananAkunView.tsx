@@ -74,8 +74,8 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPr
     try {
       const { error: rpcError } = await supabase.rpc('set_admin_two', { p_user_id: selectedAdminTwoId });
       if (rpcError) throw rpcError;
-      setUsersMessage('Admin 2 berhasil ditetapkan.');
       await loadManagedUsers();
+      setUsersMessage('Admin 2 berhasil ditetapkan.');
     } catch (reason: any) {
       setUsersError(reason?.message || 'Penetapan Admin 2 gagal.');
     } finally {
@@ -93,8 +93,8 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPr
       const { error: rpcError } = await supabase.rpc('revoke_admin_two');
       if (rpcError) throw rpcError;
       setSelectedAdminTwoId('');
-      setUsersMessage('Jabatan Admin 2 berhasil dicabut.');
       await loadManagedUsers();
+      setUsersMessage('Jabatan Admin 2 berhasil dicabut.');
     } catch (reason: any) {
       setUsersError(reason?.message || 'Pencabutan Admin 2 gagal.');
     } finally {

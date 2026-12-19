@@ -67,30 +67,26 @@ type AttendanceMemberSortDetails = {
 
 const attendancePositionPriority = (position: string, member?: UserAccount, details?: AttendanceMemberSortDetails) => {
   const role = details?.role || member?.role;
-  const dewanJabatan = details?.dewan_jabatan || member?.dewanJabatan || "";
-  const normalizedPosition = String(position || "").toLocaleLowerCase("id");
+  const normalizedPosition = String(position || "").toLocaleLowerCase("id").trim();
   const memberStatus = String(details?.member_type || (member as any)?.statusKeanggotaan || (member as any)?.memberType || (member as any)?.member_type || "").toLocaleLowerCase("id");
-  if (role === "admin" || normalizedPosition.includes("admin pettalopo")) return 0;
-  if (role === "pembina" || normalizedPosition === "pembina" || normalizedPosition === "pembantu pembina") return 1;
-  if (role === "dewan" || member?.isDewan) {
-    return dewanJabatan.toLocaleLowerCase("id").includes("bidang") || normalizedPosition.includes("bidang") ? 3 : 2;
-  }
-  if (memberStatus.includes("purna") || normalizedPosition === "purna") return 5;
-  if (normalizedPosition.includes("tamu") || normalizedPosition.includes("undangan")) return 6;
-  if (normalizedPosition.includes("bidang")) return 3;
-  if (normalizedPosition.includes("dewan")) return 2;
-  return 4;
+  if (normalizedPosition.includes("pembantu pembina")) return 1;
+  if (role === "pembina" || normalizedPosition === "pembina") return 0;
+  if (role === "dewan" || member?.isDewan || normalizedPosition.includes("dewan")) return 2;
+  if (memberStatus.includes("purna") || normalizedPosition.includes("purna")) return 4;
+  if (normalizedPosition.includes("tamu") || normalizedPosition.includes("undangan")) return 5;
+  return 3;
 };
 
 const attendanceMemberPosition = (member?: UserAccount, fallback = "", details?: AttendanceMemberSortDetails) => {
   const role = details?.role || member?.role;
   const dewanJabatan = details?.dewan_jabatan || member?.dewanJabatan || "";
   const memberStatus = String(details?.member_type || (member as any)?.statusKeanggotaan || (member as any)?.memberType || (member as any)?.member_type || "").toLocaleLowerCase("id");
-  if (role === "admin") return "Admin Pettalopo Mobile";
-  if (role === "pembina") return "Pembina";
+  const position = String(member?.jabatan || fallback || "").toLocaleLowerCase("id");
+  if (position.includes("pembantu pembina")) return "Pembantu Pembina";
+  if (role === "pembina" || position === "pembina") return "Pembina";
   if (role === "dewan" || member?.isDewan) return dewanJabatan || "Dewan Ambalan";
-  if (memberStatus.includes("purna")) return "Purna";
-  if (!member) return fallback || "Anggota";
+  if (memberStatus.includes("purna")) return "Purna Ambalan";
+  if (!member) return attendanceGuestPositionLabel(fallback || "Anggota");
   return member.jabatan && member.jabatan !== "-" ? member.jabatan : "Anggota";
 };
 

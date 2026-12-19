@@ -191,7 +191,7 @@ function AuthenticatedApp() {
   const profileName = user.nama && !['Anggota Ambalan', 'Tamu Ambalan'].includes(user.nama)
     ? user.nama
     : user.nama || 'Anggota Ambalan';
-  const profileRole = isAdmin ? 'Admin' : user.role === 'dewan'
+  const profileRole = isPrimaryAdmin ? 'Admin Utama' : isAdmin ? 'Admin 2' : user.role === 'dewan'
     ? user.dewanJabatan || 'Dewan Ambalan'
     : user.role === 'pembina' ? 'Pembina' : user.jabatan && user.jabatan !== 'Pembina Gugus Depan' ? user.jabatan : 'Anggota Ambalan';
 

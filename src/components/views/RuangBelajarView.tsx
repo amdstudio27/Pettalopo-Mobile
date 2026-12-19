@@ -23,8 +23,7 @@ import { MateriBelajar } from '../../types';
 import { extractTextFromPdf, formatMateriCantik } from '../../utils/pdfExtractor';
 
 interface RuangBelajarViewProps {
-  isAdmin?: boolean;
-  onOpenQuiz?: () => void;
+  onBack?: () => void;
 }
 
 const polmekbinPenegakMateri: MateriBelajar = {
@@ -134,7 +133,7 @@ Polmekbin bukan sekadar urutan kenaikan tingkat. Polmekbin adalah peta proses pe
   penulis: 'Ruang Belajar Ambalan'
 };
 
-export const RuangBelajarView: React.FC<RuangBelajarViewProps> = ({ isAdmin = true, onOpenQuiz }) => {
+export const RuangBelajarView: React.FC<RuangBelajarViewProps> = ({ onBack }) => {
   const [materiList, setMateriList] = useState<MateriBelajar[]>(() => {
     const saved = localStorage.getItem('ambalan_ruang_belajar_v3');
     if (saved) {
@@ -245,7 +244,7 @@ Kompas bidik adalah alat navigasi yang digunakan untuk menentukan arah mata angi
     ];
   });
 
-  const [activeMateri, setActiveMateri] = useState<MateriBelajar | null>(materiList[0] || null);
+  const [activeMateri, setActiveMateri] = useState<MateriBelajar | null>(null);
   const [activeTabMode, setActiveTabMode] = useState<'ai' | 'original' | 'pdf'>('ai');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Semua');
@@ -467,46 +466,13 @@ Kompas bidik adalah alat navigasi yang digunakan untuk menentukan arah mata angi
   const fontClass = fontSize === 'sm' ? 'text-xs' : fontSize === 'lg' ? 'text-base' : 'text-sm';
 
   return (
-    <div className="space-y-4 pb-28">
-      <button type="button" onClick={onOpenQuiz} className="w-full flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-left">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-red-50 text-red-700"><GraduationCap size={21} /></span>
-        <span className="min-w-0 flex-1"><strong className="block text-sm font-bold text-slate-900">Kuis Pramuka</strong><small className="block text-xs text-slate-500">Uji pengetahuan kepramukaan</small></span>
-        <span className="text-slate-400">›</span>
-      </button>
-      
-      {/* Header Utama Ruang Belajar */}
-      <div className="bg-white rounded-3xl p-4 sm:p-5 border-2 border-amber-400 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-red-100 text-[#e51c24] border border-red-200">
-              Perpustakaan & Ruang Baca Digital
-            </span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-              Membaca Tanpa Buka PDF
-            </span>
-          </div>
-          <h1 className="text-base sm:text-lg font-black text-slate-900 mt-1 flex items-center gap-1.5">
-            <span>Ruang Belajar Materi Ambalan</span>
-          </h1>
-          <p className="text-xs text-slate-500 max-w-xl">
-            Unggah dokumen PDF, sistem akan membaca teksnya dan AI akan mempercantik tata letak bacaan secara rapi tanpa mengubah isi aslinya.
-          </p>
-        </div>
-
-        {isAdmin ? (
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="px-4 py-2.5 rounded-2xl bg-[#e51c24] hover:bg-[#c9141b] text-white text-xs font-black flex items-center gap-2 shadow-md border border-amber-400 active:scale-95 transition-transform shrink-0"
-          >
-            <FileUp className="w-4 h-4 text-amber-300" />
-            <span>+ Upload PDF / Tambah Materi</span>
-          </button>
-        ) : (
-          <span className="px-3.5 py-1.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-bold border border-slate-300 shrink-0">
-            Mode Anggota (Hanya Baca)
-          </span>
-        )}
-      </div>
+    <div className="space-y-3 pb-28">
+      <header className="sticky top-0 z-20 -mx-3.5 -mt-3 mb-2 flex h-14 items-center gap-3 bg-[#e51c24] px-4 text-white shadow-sm sm:-mx-4">
+        <button type="button" onClick={onBack} aria-label="Kembali" className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10">
+          <span className="text-2xl leading-none">‹</span>
+        </button>
+        <h1 className="text-base font-bold">Ruang Belajar</h1>
+      </header>
 
       {/* Filter Kategori & Pencarian */}
       <div className="space-y-2">
@@ -521,21 +487,7 @@ Kompas bidik adalah alat navigasi yang digunakan untuk menentukan arah mata angi
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition-colors ${
-                selectedCategory === cat
-                  ? 'bg-[#e51c24] text-white border border-amber-400 shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:border-amber-400'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+
       </div>
 
       {/* TAMPILAN PEMBACA MATERI UTAMA (LANGSUNG DIBACA TANPA BUKA PDF) */}
@@ -837,11 +789,6 @@ Kompas bidik adalah alat navigasi yang digunakan untuk menentukan arah mata angi
           )}
 
         </div>
-      ) : (
-        <div className="bg-white rounded-3xl p-8 border-2 border-dashed border-slate-200 text-center">
-          <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-          <p className="text-xs text-slate-500">Pilih salah satu materi di bawah untuk mulai membaca tanpa membuka PDF.</p>
-        </div>
       )}
 
       {/* DAFTAR MATERI PERPUSTAKAAN */}
@@ -909,251 +856,6 @@ Kompas bidik adalah alat navigasi yang digunakan untuk menentukan arah mata angi
           ))}
         </div>
       </div>
-
-      {/* MODAL UPLOAD DOKUMEN & AI FORMATTER */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-5 border-2 border-amber-400 shadow-2xl animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
-            
-            {/* Header Modal */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-red-100 flex items-center justify-center text-[#e51c24]">
-                  <FileUp className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-black text-slate-900">Upload Dokumen & Bacaan Materi</h2>
-                  <p className="text-[10px] text-slate-500">AI membaca teks PDF & mempercantik penulisan tanpa mengubah isi</p>
-                </div>
-              </div>
-              <button onClick={handleCloseModal} className="text-slate-400 hover:text-slate-600 p-1">
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSimpanMateri} className="mt-3.5 space-y-3.5">
-              
-              {/* 1. UPLOAD FILE PDF (AKAN DIBACA LANGSUNG OLEH SISTEM) */}
-              <div>
-                <label className="text-[11px] font-bold text-slate-800 block mb-1">
-                  Pilih Dokumen PDF (Sistem akan membaca isi file):
-                </label>
-                
-                <div 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="p-4 rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50/40 hover:bg-amber-50 cursor-pointer text-center space-y-1.5 transition-colors"
-                >
-                  {isReadingPdf ? (
-                    <div className="py-2 space-y-2">
-                      <Loader2 className="w-7 h-7 text-[#e51c24] animate-spin mx-auto" />
-                      <p className="text-xs font-bold text-slate-800">{pdfReadProgress}</p>
-                      <p className="text-[10px] text-slate-500">Mengekstrak teks halaman per halaman secara akurat...</p>
-                    </div>
-                  ) : uploadedPdf ? (
-                    <div className="space-y-1">
-                      <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-                        <CheckCircle2 className="w-5 h-5" />
-                      </div>
-                      <p className="text-xs font-black text-slate-900">
-                        {uploadedPdf.fileName}
-                      </p>
-                      <p className="text-[10px] text-emerald-700 font-bold">
-                        ✓ Berhasil Dibaca: {uploadedPdf.numPages || 1} Halaman ({uploadedPdf.wordCount?.toLocaleString() || 0} Kata diekstrak)
-                      </p>
-                      <span className="inline-block text-[9px] text-slate-400 underline mt-1">
-                        Klik untuk mengganti berkas PDF
-                      </span>
-                    </div>
-                  ) : (
-                    <>
-                      <FileUp className="w-7 h-7 text-[#e51c24] mx-auto" />
-                      <p className="text-xs font-bold text-slate-800">
-                        Pilih Berkas PDF Materi Pramuka
-                      </p>
-                      <p className="text-[10px] text-slate-500">
-                        Sistem akan membaca naskah PDF secara otomatis untuk dijadikan bahan bacaan di aplikasi
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/pdf, text/plain"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-
-                {uploadedPdf && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!window.confirm('Apakah Anda yakin ingin menghapus berkas PDF dari formulir ini?')) return;
-                      setUploadedPdf(null);
-                      setIsTeks('');
-                    }}
-                    className="mt-1 text-[10px] text-rose-600 font-bold hover:underline"
-                  >
-                    ✕ Hapus berkas PDF
-                  </button>
-                )}
-              </div>
-
-              {/* 2. PILIHAN OPSI PENULISAN: AI GENERATED vs ORIGINAL */}
-              <div>
-                <label className="text-[11px] font-bold text-slate-800 block mb-1">
-                  Format Penampilan Materi: *
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <div
-                    onClick={() => setTipePilihan('ai_generated')}
-                    className={`p-2.5 rounded-xl border-2 cursor-pointer transition-all ${
-                      tipePilihan === 'ai_generated'
-                        ? 'border-[#e51c24] bg-red-50/70 shadow-xs'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-black text-xs text-[#e51c24]">
-                      <Sparkles className="w-4 h-4 text-amber-500" />
-                      <span>AI Generated (Cantik)</span>
-                    </div>
-                    <p className="text-[10px] text-slate-600 mt-1 leading-snug">
-                      Mempercantik penulisan, judul & poin bacaan sesuai PDF <strong>tanpa mengubah makna asli</strong>.
-                    </p>
-                  </div>
-
-                  <div
-                    onClick={() => setTipePilihan('original')}
-                    className={`p-2.5 rounded-xl border-2 cursor-pointer transition-all ${
-                      tipePilihan === 'original'
-                        ? 'border-amber-400 bg-amber-50/70 shadow-xs'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 font-bold text-xs text-amber-950">
-                      <FileText className="w-4 h-4 text-amber-600" />
-                      <span>Format Asli (Original)</span>
-                    </div>
-                    <p className="text-[10px] text-slate-600 mt-1 leading-snug">
-                      Menyimpan teks apa adanya persis seperti naskah sumber tanpa penyesuaian visual.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* 3. JUDUL & KATEGORI */}
-              <div>
-                <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                  Judul Modul / Materi: *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={judul}
-                  onChange={(e) => setJudul(e.target.value)}
-                  placeholder="Contoh: Modul Teknik Pioneering & Ikatan Tiang"
-                  className="w-full px-3 py-2 border-2 border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                    Kategori:
-                  </label>
-                  <select
-                    value={kategori}
-                    onChange={(e) => setKategori(e.target.value)}
-                    className="w-full px-3 py-2 border-2 border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-amber-400"
-                  >
-                    <option value="Kepramukaan">Kepramukaan Umum</option>
-                    <option value="Pionering">Pionering & Tali Temali</option>
-                    <option value="Sandi & Morse">Sandi & Komunikasi</option>
-                    <option value="Sejarah & Adat">Sejarah & Adat Ambalan</option>
-                    <option value="P3K & Survival">P3K & Survival Rimba</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
-                    Penyusun / Penulis:
-                  </label>
-                  <input
-                    type="text"
-                    value={penulis}
-                    onChange={(e) => setPenulis(e.target.value)}
-                    placeholder="Contoh: Pembina / Dewan Ambalan"
-                    className="w-full px-3 py-2 border-2 border-slate-200 rounded-xl text-xs focus:outline-none focus:border-amber-400"
-                  />
-                </div>
-              </div>
-
-              {/* 4. TEKS HASIL EKSTRAKSI PDF / INPUT BEBAS */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-bold text-slate-700">
-                    Isi Materi Terbaca (Bebas Panjang Tanpa Batas):
-                  </label>
-                  {isiTeks && (
-                    <span className="text-[10px] text-slate-400 font-mono">
-                      {isiTeks.split(/\s+/).filter(Boolean).length} kata
-                    </span>
-                  )}
-                </div>
-                
-                <textarea
-                  rows={4}
-                  value={isiTeks}
-                  onChange={(e) => setIsTeks(e.target.value)}
-                  placeholder="Teks dari PDF yang diunggah akan otomatis terbaca dan terisi di sini. Anda juga dapat mengetik atau menempel materi tambahan..."
-                  className="w-full px-3 py-2 border-2 border-slate-200 rounded-xl text-xs focus:outline-none focus:border-amber-400 font-mono leading-relaxed"
-                />
-                
-                <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
-                  <Info className="w-3 h-3 text-amber-500 shrink-0" />
-                  <span>AI akan mempercantik tata letak bacaan ini agar nyaman dibaca langsung di HP tanpa harus membuka file PDF aslinya.</span>
-                </p>
-              </div>
-
-              {/* TOMBOL SIMPAN */}
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
-                >
-                  Batal
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={isProcessingAi || isReadingPdf || (!isiTeks.trim() && !uploadedPdf)}
-                  className="px-4 py-2 rounded-xl bg-[#e51c24] text-white text-xs font-black border border-amber-400 hover:bg-[#c9141b] flex items-center gap-1.5 shadow-sm active:scale-95 transition-transform disabled:opacity-50"
-                >
-                  {isProcessingAi ? (
-                    <>
-                      <Loader2 className="w-4 h-4 text-amber-300 animate-spin" />
-                      <span>AI Sedang Menata Bacaan...</span>
-                    </>
-                  ) : tipePilihan === 'ai_generated' ? (
-                    <>
-                      <Sparkles className="w-4 h-4 text-amber-300" />
-                      <span>Cantikkan Penulisan & Simpan</span>
-                    </>
-                  ) : (
-                    <>
-                      <FileCheck className="w-4 h-4 text-white" />
-                      <span>Simpan Naskah Asli</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-            </form>
-          </div>
-        </div>
-      )}
 
     </div>
   );

@@ -44,16 +44,15 @@ Deno.serve(async (request: Request) => {
   });
   const { data: adminProfile, error: adminProfileError } = await adminClient
     .from("member_profiles")
-    .select("id,email,role,member_status")
+    .select("id,email,role,admin_level,member_status")
     .eq("id", caller.id)
     .maybeSingle();
 
   if (
     adminProfileError ||
     !adminProfile ||
-    caller.email?.toLowerCase() !== "amirmadda10@gmail.com" ||
-    adminProfile.email?.toLowerCase() !== "amirmadda10@gmail.com" ||
     adminProfile.role !== "admin" ||
+    adminProfile.admin_level !== "utama" ||
     adminProfile.member_status !== "active"
   ) {
     return json(403, { error: "Hanya Admin Utama yang dapat menghapus akun." });
@@ -80,7 +79,7 @@ Deno.serve(async (request: Request) => {
 
   if (targetError) return json(500, { error: "Data akun gagal diperiksa." });
   if (!targetProfile) return json(404, { error: "Akun tidak ditemukan." });
-  if (targetProfile.role === "admin" || targetProfile.email?.toLowerCase() === "amirmadda10@gmail.com") {
+  if (targetProfile.role === "admin") {
     return json(403, { error: "Akun Admin Utama tidak dapat dihapus." });
   }
 

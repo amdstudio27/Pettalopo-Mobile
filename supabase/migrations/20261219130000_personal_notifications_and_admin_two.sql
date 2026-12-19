@@ -119,6 +119,14 @@ begin
     raise exception 'Only Admin Utama can change administrator assignment.';
   end if;
 
+  if old.admin_level is not null and not private.is_primary_admin() then
+    if new.role is distinct from old.role
+      or new.member_status is distinct from old.member_status
+      or new.email is distinct from old.email then
+      raise exception 'Only Admin Utama can change an administrator account.';
+    end if;
+  end if;
+
   if (select auth.uid()) = old.id and not private.is_admin() then
     if new.role is distinct from old.role
       or new.member_status is distinct from old.member_status
@@ -231,13 +239,13 @@ alter table public.ambalan_notifications
 drop policy if exists notifications_read_active on public.ambalan_notifications;
 create policy notifications_read_recipient_or_admin
   on public.ambalan_notifications for select to authenticated
-  using (recipient_id = (select auth.uid()) or (select private.is_admin()));
+  using (recipient_id = (select auth.uid()));
 
 drop policy if exists notifications_update_admin on public.ambalan_notifications;
 create policy notifications_update_own_read_state
   on public.ambalan_notifications for update to authenticated
-  using (recipient_id = (select auth.uid()) or (select private.is_admin()))
-  with check (recipient_id = (select auth.uid()) or (select private.is_admin()));
+  using (recipient_id = (select auth.uid()))
+  with check (recipient_id = (select auth.uid()));
 
 create or replace function private.handle_member_role_notification()
 returns trigger

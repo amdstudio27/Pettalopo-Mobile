@@ -627,7 +627,7 @@ function AuthenticatedApp() {
           )}
 
           {activeMenu === 'ruang_belajar' && (
-            <RuangBelajarView isAdmin={isAdmin} onOpenQuiz={() => navigateToMenu('quiz')} />
+            <RuangBelajarView onBack={navigateBack} />
           )}
 
           {activeMenu === 'quiz' && (

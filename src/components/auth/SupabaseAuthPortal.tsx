@@ -124,6 +124,7 @@ export const SupabaseAuthPortal: React.FC<PortalProps> = ({ open, onComplete, on
       email: user.email || '',
       nama: formatTitleCaseName(directory?.nama || profile.full_name || user.email?.split('@')[0] || 'Anggota'),
       role: profile.role === 'admin' ? 'admin' : profile.role === 'dewan' ? 'dewan' : profile.role === 'pembina' ? 'pembina' : 'anggota',
+      adminLevel: profile.admin_level === 'utama' || profile.admin_level === 'kedua' ? profile.admin_level : null,
       isDewan: directory?.is_dewan === true,
       dewanJabatan: directory?.dewan_jabatan || '',
       gudep: directory?.gudep || extra.gudep || '10-035',

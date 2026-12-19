@@ -24,7 +24,7 @@ declare
   v_primary_id uuid;
   v_count integer;
 begin
-  select count(*), min(id) into v_count, v_primary_id
+  select count(*) into v_count
   from public.member_profiles
   where lower(email) = 'amirmadda10@gmail.com'
     and role = 'admin'
@@ -32,6 +32,11 @@ begin
   if v_count <> 1 then
     raise exception 'Expected exactly one active primary administrator account; found %', v_count;
   end if;
+  select id into v_primary_id
+  from public.member_profiles
+  where lower(email) = 'amirmadda10@gmail.com'
+    and role = 'admin'
+    and member_status = 'active';
 
   insert into public.ambalan_admin_control(singleton, primary_admin_id)
   values (true, v_primary_id)
@@ -260,11 +265,17 @@ begin
     return new;
   end if;
 
-  update public.public_members
+  update public.public_members pm
     set role = case when new.role = 'dewan' then 'dewan' when new.role = 'admin' then 'admin' else 'anggota' end,
         is_dewan = (new.role = 'dewan'),
-        dewan_jabatan = case when new.role = 'dewan' then coalesce(profile_data ->> 'dewanJabatan', dewan_jabatan) else '' end
-    where uid = new.id;
+        dewan_jabatan = case
+          when new.role = 'dewan' then coalesce(
+            (select nullif(btrim(p.profile_data ->> 'dewanJabatan'), '') from public.member_profiles p where p.id = new.id),
+            pm.dewan_jabatan
+          )
+          else ''
+        end
+    where pm.uid = new.id;
 
   v_id := 'status-' || gen_random_uuid()::text;
   v_now_ms := floor(extract(epoch from clock_timestamp()) * 1000)::bigint;
@@ -294,7 +305,5 @@ create trigger notify_member_role_change
   after update of role on public.member_profiles
   for each row execute function private.handle_member_role_notification();
 
-drop policy if exists notifications_insert_admin on public.ambalan_notifications;
-create policy notifications_insert_admin_or_self
-  on public.ambalan_notifications for insert to authenticated
-  with check (recipient_id = (select auth.uid()) or (select private.is_admin()));
+-- Keep notification creation restricted to administrators; the role-change trigger
+-- runs as its table owner and does not need a client INSERT policy.

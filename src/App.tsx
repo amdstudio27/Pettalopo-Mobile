@@ -36,6 +36,8 @@ import {
   saveProgramKerjaItem,
   syncUserProfile,
   subscribeToAllMembers,
+  subscribeToAmbalanNotifications,
+  markAmbalanNotificationsRead,
   DEFAULT_ADMIN_ACCOUNT
 } from './services/supabaseService';
 
@@ -89,6 +91,7 @@ function AuthenticatedApp() {
   };
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AmbalanNotificationItem[]>([]);
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const [isUserManagementMode, setIsUserManagementMode] = useState(false);
   const quickMenuRef = useRef<HTMLDivElement | null>(null);
@@ -140,6 +143,12 @@ function AuthenticatedApp() {
     }
   }, [storedMenu]);
 
+  // Personal notifications are scoped to the authenticated recipient.
+  useEffect(() => {
+    if (!user.uid) { setNotifications([]); return; }
+    return subscribeToAmbalanNotifications(user.uid, setNotifications);
+  }, [user.uid]);
+
   // Live All Members in Ambalan
   const [allMembers, setAllMembers] = useState<UserAccount[]>([]);
   const [dewanPositions, setDewanPositions] = useState<Dewan8Position[]>(() => get8DewanPositions());
@@ -174,7 +183,9 @@ function AuthenticatedApp() {
   // Program Kerja List State
   const [programKerjaList, setProgramKerjaList] = useState<ProgramKerjaItem[]>([]);
 
-  const isAdmin = user.role === 'admin' && user.email?.toLowerCase() === 'amirmadda10@gmail.com';
+  const isAdmin = user.role === 'admin';
+  const isPrimaryAdmin = user.adminLevel === 'utama';
+  const unreadNotificationCount = notifications.filter((item) => item.unread).length;
   const profilePhoto = user.foto || (user as any).fotoUrl || (user as any).photoURL || (user as any).photo || (user as any).avatarUrl || '';
   const isSignedIn = !isAuthPortalOpen && !!user.uid;
   const profileName = user.nama && !['Anggota Ambalan', 'Tamu Ambalan'].includes(user.nama)
@@ -512,6 +523,7 @@ function AuthenticatedApp() {
                   </button>
                   <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsNotificationsOpen(true); }}>
                     <Bell size={17} /><span>Notifikasi</span>
+                    {unreadNotificationCount > 0 && <span className="ml-auto min-w-5 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold text-white">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}
                   </button>
                   <button type="button" role="menuitem" onClick={() => { setIsQuickMenuOpen(false); setIsUserManagementMode(false); navigateToMenu('keamanan_akun'); }}>
                     <ShieldCheck size={17} /><span>Keamanan dan Akun</span>
@@ -679,6 +691,7 @@ function AuthenticatedApp() {
               email={user.email || ''}
               userId={user.uid || ''}
               isAdmin={isAdmin}
+              isPrimaryAdmin={isPrimaryAdmin}
               mode={isUserManagementMode ? 'users' : 'security'}
               onBack={navigateBack}
               onLogout={handleLogout}
@@ -747,7 +760,8 @@ function AuthenticatedApp() {
         <NotificationsModal
           isOpen={isNotificationsOpen}
           onClose={() => setIsNotificationsOpen(false)}
-          notifications={[]}
+          notifications={notifications}
+          onMarkRead={(notificationId) => { void markAmbalanNotificationsRead(user.uid || '', notificationId).catch((error) => console.error('Mark notification read failed:', error)); }}
         />
 
         {/* Portal Login Supabase: pemeriksaan sesi berjalan di balik splash; formulir hanya tampil bila memang perlu login */}

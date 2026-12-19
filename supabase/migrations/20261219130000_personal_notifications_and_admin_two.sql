@@ -103,7 +103,7 @@ begin
   if tg_op = 'INSERT' then
     if new.role <> 'member'
       and (new.id is distinct from (select primary_admin_id from public.ambalan_admin_control where singleton = true)
-        or new.admin_level <> 'utama') then
+        or new.admin_level is distinct from 'utama') then
       raise exception 'Only the configured primary administrator can create an administrator account.';
     end if;
   elsif new.role is distinct from old.role then

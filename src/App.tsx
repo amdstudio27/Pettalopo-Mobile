@@ -26,6 +26,7 @@ import { ComingSoonView } from './components/views/ComingSoonView';
 import { KelolaAplikasiView } from './components/views/KelolaAplikasiView';
 import { ApkUpdater } from './components/ApkUpdater';
 import { supabase } from './lib/supabase';
+import { confirmDialog } from './lib/confirmDialog';
 import { SupabaseAuthPortal } from './components/auth/SupabaseAuthPortal';
 import { GuestAttendancePublicView } from './components/views/GuestAttendancePublicView';
 
@@ -211,7 +212,14 @@ function AuthenticatedApp() {
 
   // Logout dari Supabase Auth dan kembali ke halaman login
   const handleLogout = async () => {
-    if (!window.confirm('Apakah Anda yakin ingin keluar dari akun Anda?')) return;
+    const confirmed = await confirmDialog({
+      title: 'Keluar dari akun?',
+      message: 'Apakah Anda yakin ingin keluar dari akun Anda?',
+      confirmText: 'Keluar',
+      cancelText: 'Batal',
+      destructive: true
+    });
+    if (!confirmed) return;
     try {
       await supabase.auth.signOut();
     } catch (e) {

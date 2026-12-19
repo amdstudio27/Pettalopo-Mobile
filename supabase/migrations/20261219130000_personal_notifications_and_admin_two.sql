@@ -61,7 +61,7 @@ alter table public.member_profiles
   drop constraint if exists member_profiles_admin_level_role_check,
   add constraint member_profiles_admin_level_role_check
     check (
-      (role = 'admin' and admin_level in ('utama', 'kedua'))
+      (role = 'admin' and admin_level is not null and admin_level in ('utama', 'kedua'))
       or (role <> 'admin' and admin_level is null)
     );
 

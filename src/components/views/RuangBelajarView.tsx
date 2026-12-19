@@ -27,13 +27,124 @@ interface RuangBelajarViewProps {
   onOpenQuiz?: () => void;
 }
 
+const polmekbinPenegakMateri: MateriBelajar = {
+  id: 'mat-polmekbin-penegak-2013',
+  judul: 'Peta Jalan Biar Nggak Salah Arah di Ambalan',
+  kategori: 'Kepramukaan',
+  tipeFormat: 'ai_generated',
+  jumlahHalaman: 3,
+  totalKata: 430,
+  estimasiMenitBaca: 4,
+  isiMateriOriginal: `POLA DAN MEKANISME PEMBINAAN PRAMUKA PENEGAK (POLMEKBIN)
+
+Memasuki usia Penegak (16–20 tahun) merupakan tahap peralihan dari peserta didik yang mengikuti kegiatan menjadi pribadi yang mulai belajar memimpin dan memikul tanggung jawab. Arah pembinaan ini dirangkum dalam Pola dan Mekanisme Pembinaan Pramuka Penegak (Polmekbin), berdasarkan Keputusan Kwartir Nasional Gerakan Pramuka Nomor 176 Tahun 2013.
+
+Pola merupakan kerangka kegiatan pembinaan, sedangkan mekanisme adalah tahapan proses yang terarah. Pembinaan berlangsung melalui gugus depan (Ambalan), Satuan Karya Pramuka (Saka), dan kwartir dengan menerapkan Sistem Among, Prinsip Dasar Kepramukaan, serta Metode Kepramukaan.
+
+SASARAN PEMBINAAN
+
+Pembinaan Penegak mengembangkan lima ranah: spiritual, emosional, sosial, intelektual, dan fisik. Prosesnya didukung oleh SKU, SKK, dan SPG. Hasil pembinaan antara lain terlihat dari kemampuan untuk:
+• Melaksanakan ibadah secara teratur, bersyukur, dan menghormati keyakinan orang lain.
+• Membangun komunikasi yang sehat dengan keluarga dan masyarakat.
+• Mengenali serta mengendalikan emosi diri sendiri dan menghargai perasaan orang lain.
+
+TAHAPAN PERJALANAN DI AMBALAN
+
+1. TAMU AMBALAN
+Masa pengenalan dan adaptasi paling lama tiga bulan. Tamu Ambalan mengikuti latihan rutin, mengenal kehidupan Ambalan, dan menyesuaikan diri dengan adat yang berlaku.
+
+2. CALON PENEGAK
+Ditetapkan melalui upacara sederhana dan dialog. Masa calon sekurang-kurangnya enam bulan. Calon Penegak memiliki hak bicara tetapi belum memiliki hak suara, menyelesaikan SKU Bantara, serta mendapat pendamping kanan untuk penguatan moral dan pendamping kiri untuk keterampilan.
+
+3. PENEGAK BANTARA
+Dilantik setelah menyelesaikan SKU Bantara dan mengucapkan Tri Satya. Pada tahap ini Penegak mulai mengabdi, menempuh SKK, dapat mengikuti pembinaan di Saka tanpa meninggalkan gugus depan, dan mempersiapkan diri menuju tingkat Laksana.
+
+4. PENEGAK LAKSANA
+Dicapai setelah menyelesaikan SKU Laksana dan mengulang janji Tri Satya. Penegak Laksana mengembangkan kepemimpinan melalui kegiatan bakti, memperdalam SKK dan kegiatan Saka, mengikuti kursus, serta membantu membina Pramuka Siaga dan Penggalang.
+
+PERJALANAN LANJUTAN
+
+Pembinaan dapat berlanjut menuju Pramuka Penegak Garuda. Menjelang usia sekitar 21 tahun, seorang Penegak mulai mempersiapkan peran berikutnya di masyarakat, melanjutkan ke golongan Pandega, atau mengambil peran sebagai Pembina sesuai ketentuan dan kesiapan dirinya.
+
+MENJAGA LATIHAN TETAP HIDUP
+
+Tantangan zaman dijawab melalui kemitraan, pendidikan yang efektif, dan kegiatan inovatif berbasis potensi lokal. Di gugus depan, kegiatan dapat berupa kewirausahaan, pelestarian lingkungan, Pramuka Peduli, napak tilas, pengembaraan, forum Penegak, dan kegiatan prestasi.
+
+Pada tingkat kwartir, kesempatan pengembangan dapat berupa LPK, KPDK, Raimuna, Perkemahan Wirakarya, Musppanitra, Jota-Joti, serta pelatihan SAR. Seluruh kegiatan perlu ditopang evaluasi, pemutakhiran data potensi, dan standar latihan yang terarah agar pembinaan Ambalan tetap relevan.
+
+PENUTUP
+
+Polmekbin bukan sekadar urutan kenaikan tingkat. Polmekbin adalah peta proses pembinaan agar setiap Penegak tumbuh bertahap: mengenal Ambalan, membentuk karakter, mengasah kecakapan, mengabdi, dan siap mengambil tanggung jawab yang lebih besar.`,
+  isiMateriAi: `## Polmekbin Penegak: peta jalan pembinaan
+
+Memasuki usia Penegak (16–20 tahun) merupakan tahap peralihan dari peserta didik yang mengikuti kegiatan menjadi pribadi yang mulai belajar memimpin dan memikul tanggung jawab. Arah pembinaan ini dirangkum dalam **Pola dan Mekanisme Pembinaan Pramuka Penegak (Polmekbin)** berdasarkan Keputusan Kwartir Nasional Gerakan Pramuka Nomor 176 Tahun 2013.
+
+**Pola** merupakan kerangka kegiatan pembinaan, sedangkan **mekanisme** adalah tahapan proses yang terarah. Pembinaan berlangsung melalui gugus depan (Ambalan), Satuan Karya Pramuka (Saka), dan kwartir dengan menerapkan Sistem Among, Prinsip Dasar Kepramukaan, serta Metode Kepramukaan.
+
+## Sasaran pembinaan
+
+Pembinaan Penegak mengembangkan lima ranah: spiritual, emosional, sosial, intelektual, dan fisik. Prosesnya didukung oleh SKU, SKK, dan SPG. Hasil pembinaan antara lain terlihat dari kemampuan untuk:
+
+- Melaksanakan ibadah secara teratur, bersyukur, dan menghormati keyakinan orang lain.
+- Membangun komunikasi yang sehat dengan keluarga dan masyarakat.
+- Mengenali serta mengendalikan emosi diri sendiri dan menghargai perasaan orang lain.
+
+## Tahapan perjalanan di Ambalan
+
+### 1. Tamu Ambalan
+Masa pengenalan dan adaptasi paling lama **tiga bulan**. Tamu Ambalan mengikuti latihan rutin, mengenal kehidupan Ambalan, dan menyesuaikan diri dengan adat yang berlaku.
+
+### 2. Calon Penegak
+Ditetapkan melalui upacara sederhana dan dialog. Masa calon sekurang-kurangnya **enam bulan**. Calon Penegak memiliki hak bicara tetapi belum memiliki hak suara, menyelesaikan SKU Bantara, serta mendapat pendamping kanan untuk penguatan moral dan pendamping kiri untuk keterampilan.
+
+### 3. Penegak Bantara
+Dilantik setelah menyelesaikan SKU Bantara dan mengucapkan Tri Satya. Pada tahap ini Penegak mulai mengabdi, menempuh SKK, dapat mengikuti pembinaan di Saka tanpa meninggalkan gugus depan, dan mempersiapkan diri menuju tingkat Laksana.
+
+### 4. Penegak Laksana
+Dicapai setelah menyelesaikan SKU Laksana dan mengulang janji Tri Satya. Penegak Laksana mengembangkan kepemimpinan melalui kegiatan bakti, memperdalam SKK dan kegiatan Saka, mengikuti kursus, serta membantu membina Pramuka Siaga dan Penggalang.
+
+## Perjalanan lanjutan
+
+Pembinaan dapat berlanjut menuju **Pramuka Penegak Garuda**. Menjelang usia sekitar 21 tahun, seorang Penegak mulai mempersiapkan peran berikutnya di masyarakat, melanjutkan ke golongan Pandega, atau mengambil peran sebagai Pembina sesuai ketentuan dan kesiapan dirinya.
+
+## Menjaga latihan tetap hidup
+
+Tantangan zaman dijawab melalui kemitraan, pendidikan yang efektif, dan kegiatan inovatif berbasis potensi lokal.
+
+Di gugus depan, kegiatan dapat berupa kewirausahaan, pelestarian lingkungan, Pramuka Peduli, napak tilas, pengembaraan, forum Penegak, dan kegiatan prestasi.
+
+Pada tingkat kwartir, kesempatan pengembangan dapat berupa LPK, KPDK, Raimuna, Perkemahan Wirakarya, Musppanitra, Jota-Joti, serta pelatihan SAR. Seluruh kegiatan perlu ditopang evaluasi, pemutakhiran data potensi, dan standar latihan yang terarah agar pembinaan Ambalan tetap relevan.
+
+## Penutup
+
+Polmekbin bukan sekadar urutan kenaikan tingkat. Polmekbin adalah peta proses pembinaan agar setiap Penegak tumbuh bertahap: mengenal Ambalan, membentuk karakter, mengasah kecakapan, mengabdi, dan siap mengambil tanggung jawab yang lebih besar.`,
+  ringkasan: 'Panduan tahapan pembinaan Penegak berdasarkan Polmekbin: mulai dari Tamu Ambalan, Calon Penegak, Bantara, Laksana, hingga persiapan pengabdian lanjutan.',
+  poinPenting: [
+    'Pembinaan Penegak mengembangkan ranah spiritual, emosional, sosial, intelektual, dan fisik.',
+    'Tamu Ambalan menjalani masa pengenalan paling lama tiga bulan.',
+    'Calon Penegak menjalani masa sekurang-kurangnya enam bulan dan menuntaskan SKU Bantara.',
+    'Penegak Bantara dan Laksana melanjutkan pembinaan melalui pengabdian, SKK, Saka, dan kegiatan kepemimpinan.',
+    'Kegiatan Ambalan perlu relevan dengan potensi lokal dan dievaluasi secara berkala.'
+  ],
+  tipsPramuka: [
+    'Gunakan tahapan ini sebagai panduan pembinaan, bukan sekadar formalitas kenaikan tingkat.',
+    'Sesuaikan kegiatan latihan dengan kebutuhan anggota dan potensi lingkungan Ambalan.'
+  ],
+  tanggalDibuat: '2026-12-19',
+  penulis: 'Ruang Belajar Ambalan'
+};
+
 export const RuangBelajarView: React.FC<RuangBelajarViewProps> = ({ isAdmin = true, onOpenQuiz }) => {
   const [materiList, setMateriList] = useState<MateriBelajar[]>(() => {
     const saved = localStorage.getItem('ambalan_ruang_belajar_v3');
     if (saved) {
-      try { return JSON.parse(saved); } catch {}
+      try {
+        const parsed = JSON.parse(saved) as MateriBelajar[];
+        return [polmekbinPenegakMateri, ...parsed.filter((item) => item.id !== polmekbinPenegakMateri.id)];
+      } catch {}
     }
     return [
+      polmekbinPenegakMateri,
       {
         id: 'mat-1',
         judul: 'Buku Pedoman Adat Ambalan & Kepemimpinan Penegak',

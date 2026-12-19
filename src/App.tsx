@@ -29,7 +29,7 @@ import { supabase } from './lib/supabase';
 import { SupabaseAuthPortal } from './components/auth/SupabaseAuthPortal';
 import { GuestAttendancePublicView } from './components/views/GuestAttendancePublicView';
 
-import { ActiveMenu, ProgramKerjaItem, UserAccount } from './types';
+import { ActiveMenu, ProgramKerjaItem, UserAccount, AmbalanNotificationItem } from './types';
 import { get8DewanPositions, subscribeTo8DewanPositions, Dewan8Position, isUserInDewan } from './data/dewanStructure';
 import {
   subscribeToProgramKerja,
@@ -143,12 +143,6 @@ function AuthenticatedApp() {
     }
   }, [storedMenu]);
 
-  // Personal notifications are scoped to the authenticated recipient.
-  useEffect(() => {
-    if (!user.uid) { setNotifications([]); return; }
-    return subscribeToAmbalanNotifications(user.uid, setNotifications);
-  }, [user.uid]);
-
   // Live All Members in Ambalan
   const [allMembers, setAllMembers] = useState<UserAccount[]>([]);
   const [dewanPositions, setDewanPositions] = useState<Dewan8Position[]>(() => get8DewanPositions());
@@ -161,6 +155,12 @@ function AuthenticatedApp() {
     nama: 'Tamu Ambalan',
     role: 'anggota'
   }));
+
+  // Personal notifications are scoped to the authenticated recipient.
+  useEffect(() => {
+    if (!user.uid) { setNotifications([]); return; }
+    return subscribeToAmbalanNotifications(user.uid, setNotifications);
+  }, [user.uid]);
 
   // Pertahankan login: jangan buka modal login jika user sudah login / memiliki sesi
   // Wajib validasi sesi Supabase; data akun lokal hanya cache, bukan bukti login.

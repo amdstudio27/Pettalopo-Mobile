@@ -159,7 +159,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPr
   };
 
   const handleDeleteManagedUser = async (member: ManagedMember) => {
-    if (!isAdmin || member.id === userId || member.role === 'admin') return;
+    if (!isPrimaryAdmin || member.id === userId || member.role === 'admin') return;
     const confirmed = window.confirm(
       `Hapus akun ${member.email}? Akun tidak dapat digunakan lagi, tetapi riwayat presensi, evaluasi, dan chat tetap dipertahankan. Email yang sama dapat mendaftar kembali.`
     );
@@ -347,7 +347,7 @@ export const KeamananAkunView: React.FC<Props> = ({ email, userId, isAdmin, isPr
                             {' • '}
                             {member.member_status === 'active' ? 'Aktif' : member.member_status === 'pending' ? 'Menunggu persetujuan' : member.member_status === 'rejected' ? 'Ditolak' : member.member_status === 'suspended' ? 'Ditangguhkan' : 'Tidak aktif'}
                           </p>
-                          {member.role !== 'admin' && member.id !== userId && (
+                          {isPrimaryAdmin && member.role !== 'admin' && member.id !== userId && (
                             <label className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-slate-600">
                               Peran akun
                               <select
